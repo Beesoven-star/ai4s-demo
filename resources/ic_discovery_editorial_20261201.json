@@ -1,0 +1,434 @@
+{
+  "version": 1,
+  "edited_on": "2026-12-01",
+  "items": {
+    "00ebf3a6bc26a3263652918c": {
+      "content_type": "paper",
+      "source_url": "https://doi.org/10.1109/jssc.2026.3751307",
+      "published_date": null,
+      "introduction": "这项研究面向边缘 AI，结合 SRAM 存内计算与自适应动态范围，关注存储阵列中运算的电路实现。",
+      "reading_notes": {
+        "basis": "bibliography",
+        "points": [{"label": "证据范围", "text": "当前依据题名。适用的计算精度、输入分布和能效测试条件需查原文。"}]
+      }
+    },
+    "0b69bb2d5c3d0ddf4c94a217": {
+      "content_type": "paper",
+      "source_url": "https://doi.org/10.1109/tcad.2026.3757225",
+      "published_date": null,
+      "introduction": "TAGFM 针对融合图神经网络与 Transformer 的模型设计硬件加速器，把图拓扑纳入架构设计。",
+      "reading_notes": {
+        "basis": "bibliography",
+        "points": [{"label": "证据范围", "text": "当前依据题名。拓扑如何参与调度、支持哪些图模型以及和哪些架构比较，需查原文。"}]
+      }
+    },
+    "37574f9826a792cd9491d1b8": {
+      "content_type": "paper",
+      "source_url": "https://doi.org/10.1109/tcad.2026.3755980",
+      "published_date": null,
+      "introduction": "WFH-BFs 用软硬件协同设计应对自适应 SoC 在深度神经网络推理时的位翻转故障。",
+      "reading_notes": {
+        "basis": "bibliography",
+        "points": [{"label": "证据范围", "text": "当前依据题名。故障注入的位置、强度和推理系统所用模型需查原文。"}]
+      }
+    },
+    "4b1490dbb97afe0813e7206f": {
+      "content_type": "paper",
+      "source_url": "https://doi.org/10.1109/tvlsi.2026.3753600",
+      "published_date": null,
+      "introduction": "这项工作设计基于 SRAM 的存内计算加速器，目标是在同一加速器上同时执行推理和训练。",
+      "reading_notes": {
+        "basis": "bibliography",
+        "points": [{"label": "证据范围", "text": "当前依据题名。并行执行的范围、支持的训练环节和资源开销需查原文。"}]
+      }
+    },
+    "52f94f5902572faecd87a4f2": {
+      "content_type": "paper",
+      "source_url": "https://doi.org/10.1109/tcad.2026.3756008",
+      "published_date": null,
+      "introduction": "HARD-DPO 面向采用阻变存储器（RRAM）的大语言模型加速器，把硬件因素纳入直接偏好优化。",
+      "reading_notes": {
+        "basis": "bibliography",
+        "points": [{"label": "证据范围", "text": "当前依据题名。考虑了哪些器件误差、使用何种硬件验证方式以及模型效果需查原文。"}]
+      }
+    },
+    "dc78d71b00cb2218d3f564de": {
+      "content_type": "paper",
+      "source_url": "https://doi.org/10.1109/jssc.2026.3754030",
+      "published_date": null,
+      "introduction": "PipeDCIM 将流水线用于数字存内计算宏单元，并为高性能 AI 场景提出相应的设计优化框架。",
+      "reading_notes": {
+        "basis": "bibliography",
+        "points": [{"label": "证据范围", "text": "当前依据题名。流水线划分、设计优化目标和工作负载需查原文。"}]
+      }
+    },
+    "00b3f203ddb3fb4f699811cb": {
+      "content_type": "paper",
+      "source_url": "https://doi.org/10.1145/3820661",
+      "published_date": "2026-11-27",
+      "introduction": "作者把模拟电路教材拆成知识点，再组织成问题、推理、解法和答案，用来训练指令模型。训练后的 32B 模型在指定问答基准上达到 84.59% 准确率。",
+      "reading_notes": {
+        "basis": "abstract",
+        "points": [
+          {"label": "主要发现", "text": "在 AMSBench-TQA 上，训练后的 32B 指令模型比初始模型提高 15.67 个百分点。加入 KL 散度正则化的监督微调比单独微调提高 2.71 个百分点。"},
+          {"label": "研究方法", "text": "作者用多智能体流程构建结构化教材问答，对比持续预训练、监督微调和正则化的贡献，并补做一项运算放大器设计任务。"},
+          {"label": "证据范围", "text": "准确率来自指定问答基准。摘要只提到运算放大器任务展示，跨电路类型和工艺的设计表现需另行核对。"}
+        ]
+      }
+    },
+    "44a83f93ef9f8beab1460781": {
+      "content_type": "paper",
+      "source_url": "https://doi.org/10.1145/3843771",
+      "published_date": "2026-11-27",
+      "introduction": "视频解码没有干净参考帧时，作者根据图像失真的轻量特征，在线判断下游目标检测是否仍可接受。实验覆盖 H.264 低分辨率视频和两种 YOLO 检测器。",
+      "reading_notes": {
+        "basis": "abstract",
+        "points": [
+          {"label": "研究问题", "text": "硬件老化或电压变化导致的解码错误可能在帧间传播。论文用下游检测性能来定义可接受程度。"},
+          {"label": "主要发现", "text": "在 176 × 144 视频上，作者报告面向 YOLOv3 和 YOLOv7 的在线判定准确率分别为 89.48% 和 93.21%。"},
+          {"label": "证据范围", "text": "这里的准确率对应视频可接受性的判定。更高分辨率、其他编码器或其他视觉任务需要重新标定和验证。"}
+        ]
+      }
+    },
+    "86f905cffb410c7f587dff0d": {
+      "content_type": "paper",
+      "source_url": "https://doi.org/10.1145/3863954",
+      "published_date": "2026-11-27",
+      "introduction": "RelFACT 从晶体管应力预测器件老化后的单元延迟，再沿版图后的时序路径传播。作者在一个工业级 20 nm 以下 FinFET 工艺库上报告，单元延迟和转换时间的平均绝对百分比误差均低于 2.5%。",
+      "reading_notes": {
+        "basis": "abstract",
+        "points": [
+          {"label": "研究方法", "text": "用标准单元拓扑和输入信号相关性刻画细粒度应力，再用图注意力模型估计单元在老化后的延迟和输出转换时间。"},
+          {"label": "证据范围", "text": "2.5% 是指定工艺库上的单元级预测误差。摘要还报告了对其他工艺角和 45 nm 工艺库的适配，使用前需核对目标库所需的数据量和路径级误差。"}
+        ]
+      }
+    },
+    "d00ad4e04cfae963268c5d89": {
+      "content_type": "paper",
+      "source_url": "https://doi.org/10.1145/3831704",
+      "published_date": "2026-11-27",
+      "introduction": "作者提供可定制的开源 HBM 控制器，支持调整内存命令调度和带宽分配，并用软硬件协同验证辅助 FPGA 集成和性能分析。",
+      "reading_notes": {
+        "basis": "abstract",
+        "points": [
+          {"label": "研究问题", "text": "现有专有控制器的内部调度规则和可调参数有限，增加了验证新内存管理策略的难度。"},
+          {"label": "研究方法", "text": "实现可针对负载调整的控制器，并通过软件辅助分析和调试，检查实际集成中的功能正确性。"},
+          {"label": "证据范围", "text": "摘要称性能具有竞争力，未给出明确的吞吐量、延迟和对比基线。比较其他实现时需核对 FPGA 平台和测试负载。"}
+        ]
+      }
+    },
+    "d963e6852904fe98c6b86fd7": {
+      "content_type": "paper",
+      "source_url": "https://doi.org/10.1145/3800960",
+      "published_date": "2026-11-27",
+      "introduction": "DFC-Trans 把 FFT 中的矩阵转置交给硬件自动分块，并支持 16 至 128 位的多种数据粒度。作者在 128K 点 FFT 上报告了相对 Intel MKL 和 NVIDIA cuFFT 的加速。",
+      "reading_notes": {
+        "basis": "abstract",
+        "points": [
+          {"label": "研究方法", "text": "将自动分块与直接内存访问结合，再通过寄存器轮换和读写方向切换实现流水线转置。"},
+          {"label": "主要发现", "text": "在作者的 128K 点 FFT 实验中，相比 Intel MKL 和 NVIDIA cuFFT 分别最高加速 2.26 倍和 3.47 倍。"},
+          {"label": "证据范围", "text": "加速比来自指定 FFT 规模及软件基线。比较时还需查看硬件平台、数据精度、传输开销和其他输入规模。"}
+        ]
+      }
+    },
+    "6d435e99c9ea535313b7650e": {
+      "content_type": "paper",
+      "source_url": "https://doi.org/10.1145/3862466",
+      "published_date": "2026-11-24",
+      "introduction": "MLDHLS 收集 10 个标准高层综合应用、3,000 多个完成实现的设计，并补入循环合并和平坦化指令，用于评估预测结果和搜索设计空间。",
+      "reading_notes": {
+        "basis": "abstract",
+        "points": [
+          {"label": "研究问题", "text": "已有训练集常缺完整的功耗、性能、面积数据，或缺少部分循环优化指令。"},
+          {"label": "主要发现", "text": "作者统计，平均 27.7% 的帕累托前沿设计依赖循环合并或平坦化才能在性能及资源方面保持竞争力。"},
+          {"label": "证据范围", "text": "比例来自论文所用应用和指令组合。用于其他 HLS 任务时，需核对目标器件、工具设置和功耗覆盖。"}
+        ]
+      }
+    },
+    "0db22fb0f026079ddb930e6a": {
+      "content_type": "paper",
+      "source_url": "https://doi.org/10.1145/3821440",
+      "published_date": "2026-11-12",
+      "introduction": "作者把异构多核上的任务放置、频率和电源状态放进同一个优化问题，在截止时间与能耗约束内提高允许近似执行的任务质量。",
+      "reading_notes": {
+        "basis": "abstract",
+        "points": [
+          {"label": "研究方法", "text": "先用混合整数规划求最优解，再把问题拆成分配频率、安排任务和调整计算量等步骤，以贪心算法降低求解开销。"},
+          {"label": "证据范围", "text": "作者在仿真里报告服务质量和任务可调度性改善。部署时仍需核对负载、处理器的实际变频支持和电源状态转换成本。"}
+        ]
+      }
+    },
+    "d54555cea51a6ccbc8750478": {
+      "content_type": "paper",
+      "source_url": "https://doi.org/10.1145/3821441",
+      "published_date": "2026-11-12",
+      "introduction": "THGC 用异构图保留网表里的元件、引脚和连接关系，预测缺失连线。作者用三个基准的 6,195 个电路评估了预测效果。",
+      "reading_notes": {
+        "basis": "abstract",
+        "points": [
+          {"label": "研究方法", "text": "作者用类型感知的距离编码捕捉较远的连接关系，并在训练中同时约束图拓扑与元件语义的一致性。"},
+          {"label": "主要发现", "text": "作者报告曲线下面积（AUC）相对所选对比方法最高提高 47.51%。"},
+          {"label": "证据范围", "text": "AUC 反映指定基准上的候选连线排序。工程使用仍需用既有电气规则验证候选连线。"}
+        ]
+      }
+    },
+    "641ce9eb38da0990b81a0893": {
+      "content_type": "paper",
+      "source_url": "https://doi.org/10.1145/3822410",
+      "published_date": "2026-11-12",
+      "introduction": "作者为一维硅光联合变换相关器建立仿真模型，测量各模块的非理想行为如何影响卷积网络分类准确率。",
+      "reading_notes": {
+        "basis": "abstract",
+        "points": [
+          {"label": "研究方法", "text": "先根据仿真拟合传递函数，再用一个参数改变理想与实际行为的混合比例，同时跟踪模块输出的信噪失真比和端到端分类表现。"},
+          {"label": "证据范围", "text": "评估采用一维相关器模型和 CIFAR-10 分类任务。更换器件、工艺或网络后，模块的误差敏感度可能变化。"}
+        ]
+      }
+    },
+    "4b7aa5c5606db310662f85d1": {
+      "content_type": "paper",
+      "source_url": "https://doi.org/10.1145/3827618",
+      "published_date": "2026-11-11",
+      "introduction": "多芯粒 GPU 同时处理多个任务时，应用放在同一芯粒或不同芯粒会改变带宽利用率和内存竞争。LA-Scheduler 根据负载特征动态选择放置方式。",
+      "reading_notes": {
+        "basis": "abstract",
+        "points": [
+          {"label": "研究方法", "text": "用轻量 k-means 聚类识别负载特征，再根据运行时规则决定应用共置还是分散。"},
+          {"label": "主要发现", "text": "作者报告，相比固定同芯粒调度和固定跨芯粒调度，系统吞吐量分别平均提高 13.51% 和 7.14%。"},
+          {"label": "证据范围", "text": "吞吐量收益来自文中评估平台与多程序负载，可结合实际芯粒间互连和内存配置复核。"}
+        ]
+      }
+    },
+    "5325345507b1d53b34c7621a": {
+      "content_type": "paper",
+      "source_url": "https://doi.org/10.1145/3829370",
+      "published_date": "2026-11-11",
+      "introduction": "Chiplet-Escape 用逐阶段优化处理芯粒间单层高密度逃逸布线的障碍物和线网分配，减少反复拆线重布。",
+      "reading_notes": {
+        "basis": "abstract",
+        "points": [
+          {"label": "研究方法", "text": "每个阶段都确定全部线网的走向，下一阶段从上一阶段的完整配置继续优化。"},
+          {"label": "主要发现", "text": "在论文实验中，与作者选用的商业布线器相比，运行时间减少 88%。"},
+          {"label": "证据范围", "text": "比较限定在论文所用的布线问题。应用到其他封装工艺前可核对规则、障碍物分布和布通率。"}
+        ]
+      }
+    },
+    "a4924bc1fc9ff78b787bade2": {
+      "content_type": "paper",
+      "source_url": "https://doi.org/10.1145/3830468",
+      "published_date": "2026-11-11",
+      "introduction": "SLM-Arch 用解析模型比较小语言模型加速器在不同数据流和工艺下的延迟、能耗，并在面积约束内搜索计算阵列和存储配置。",
+      "reading_notes": {
+        "basis": "abstract",
+        "points": [
+          {"label": "研究方法", "text": "估算时把重复数据访问、处理单元之间的通信和 DRAM 操作分别计入，用于比较阵列尺寸、片上容量、带宽和数据流的组合。"},
+          {"label": "证据范围", "text": "论文在 28 nm CMOS、7 nm FinFET 等设置下分析设计取舍。最佳阵列和带宽随模型、数据流、工艺和面积预算变化。"}
+        ]
+      }
+    },
+    "f5cc230be4446deaedcddce9": {
+      "content_type": "news",
+      "source_url": "https://www.thelec.net/news/articleView.html?idxno=16017",
+      "published_date": "2026-12-01",
+      "introduction": "据 THE ELEC 报道，Synopsys 与韩国 AI 半导体无晶圆厂产业协会开展芯片设计人才培养合作。",
+      "reading_notes": {"basis": "source_intro", "points": [
+        {"label": "证据范围", "text": "公开标题和简介确认合作方向，未列出课程内容、参与企业范围或实施日期。"}
+      ]}
+    },
+    "332c84422a6464274c9d3daa": {
+      "content_type": "news",
+      "source_url": "https://www.thelec.net/news/articleView.html?idxno=16018",
+      "published_date": "2026-12-01",
+      "introduction": "据 THE ELEC 报道，ASICLAND 与 Funzin 合作，拟在航空航天和物理 AI 中寻找可采用定制芯片的应用。",
+      "reading_notes": {"basis": "source_intro", "points": [
+        {"label": "证据范围", "text": "来源简介描述的是合作与应用探索。具体芯片、目标指标和交付节点尚待披露。"}
+      ]}
+    },
+    "970e2dcffb71e66cd24a51be": {
+      "content_type": "news",
+      "source_url": "https://www.thelec.net/news/articleView.html?idxno=16030",
+      "published_date": "2026-12-01",
+      "introduction": "THE ELEC 转述 Yole Group 预测，电源管理芯片（PMIC）市场到 2031 年年增幅约为 10%。",
+      "reading_notes": {"basis": "source_intro", "points": [
+        {"label": "证据范围", "text": "10% 是研究机构的预测，公开简介未给出起算年份、细分市场和测算假设。"}
+      ]}
+    },
+    "a2fec2a187e1075e8fd5c258": {
+      "content_type": "news",
+      "source_url": "https://www.thelec.net/news/articleView.html?idxno=16060",
+      "published_date": "2026-12-01",
+      "introduction": "据 THE ELEC 转述，SEMIFIVE 宣布签下一份约 280 亿韩元的数据中心 ASIC 新合同。",
+      "reading_notes": {"basis": "source_intro", "points": [
+        {"label": "证据范围", "text": "金额为公司披露的合同规模，公开简介未给出验收、出货或收入确认节点。"}
+      ]}
+    },
+    "ceba51557b02b0789d7ef702": {
+      "content_type": "news",
+      "source_url": "https://www.thelec.net/news/articleView.html?idxno=16040",
+      "published_date": "2026-12-01",
+      "introduction": "THE ELEC 报道，NAND 闪存价格开始下降，PC DRAM 涨势放缓，两类产品的价格走势出现分化。",
+      "reading_notes": {"basis": "source_intro", "points": [
+        {"label": "证据范围", "text": "简介只提供方向，未细分现货与合约价。PC DRAM 数据也无法直接用于推断 HBM 报价。"}
+      ]}
+    },
+    "d4471e06892542ac2ef03946": {
+      "content_type": "news",
+      "source_url": "https://www.thelec.net/news/articleView.html?idxno=16055",
+      "published_date": "2026-12-01",
+      "introduction": "THE ELEC 报道称，三星代工业务的光掩模订单增长 25%，并提到新芯片开发订单增加。",
+      "reading_notes": {"basis": "source_intro", "points": [
+        {"label": "证据范围", "text": "25% 来自报道标题，公开简介未给出比较期间。光掩模订单反映投入开发的活动，仍需额外的投产与交付资料来判断产量。"}
+      ]}
+    },
+    "37ce017651b672be643722db": {
+      "content_type": "news",
+      "source_url": "https://www.ijiwei.com/n/1149601",
+      "published_date": "2026-12-01",
+      "introduction": "爱集微梳理半导体设备订单与交付之间的差距，将质量流量控制器、特种钢材和高端传感器列为部分设备的供应瓶颈。",
+      "reading_notes": {"basis": "source_intro", "points": [
+        {"label": "主要动态", "text": "报道指出部分精密零部件交期拉长，并提到流量控制器、静电卡盘和陶瓷件的国产供应进入验证窗口。"},
+        {"label": "证据范围", "text": "这里是媒体对行业的观察。供应商交期、客户验证结果和实际交付仍需分设备和部件核对。"}
+      ]}
+    },
+    "47ad391728b5fcd5a62bbe8e": {
+      "content_type": "news",
+      "source_url": "https://www.ijiwei.com/n/1149464",
+      "published_date": "2026-12-01",
+      "introduction": "爱集微报道，光芯片后道设备商圣昊光电已提交上市辅导备案。报道称公司截至 2026 年 9 月的在手订单超过 23 亿元。",
+      "reading_notes": {"basis": "source_intro", "points": [
+        {"label": "证据范围", "text": "上市进度处于辅导备案环节。报道里的订单规模、收入目标和最终履约需要分别核对。"}
+      ]}
+    },
+    "463012457a5f3bb44d34dc56": {
+      "content_type": "news",
+      "source_url": "https://www.eetimes.com/before-quantum-computers-scale-someone-has-to-test-the-chips/",
+      "published_date": "2026-12-01",
+      "introduction": "EE Times 介绍 QuantaMap 与 OrangeQS 关注的两项量子芯片测试工作：测量量子比特性能，以及寻找可能影响性能的物理缺陷。",
+      "reading_notes": {"basis": "source_intro", "points": [
+        {"label": "证据范围", "text": "公开简介没有给出缺陷检测限、测量误差或大批量测试吞吐量。"}
+      ]}
+    },
+    "92ab925d83eeb743e3dc88cf": {
+      "content_type": "news",
+      "source_url": "https://news.mynavi.jp/techplus/article/20261201-5448241/",
+      "published_date": "2026-12-01",
+      "introduction": "TECH+ 报道，揖斐电计划为日本岐阜县大野基地追加约 1,715 亿日元设备投资，用于扩充 GPU 所用高性能封装基板产能。",
+      "reading_notes": {"basis": "source_intro", "points": [
+        {"label": "主要动态", "text": "公司计划在大野基地 Cell8 工厂安装生产设备，从 2030 财年起分步投用并启动量产。"},
+        {"label": "证据范围", "text": "报道确认的是设备投资和量产计划。新增产能规模、工厂投产和实际产量可分别跟踪。"}
+      ]}
+    },
+    "d9164e1bc3933568fdbc10e2": {
+      "content_type": "news",
+      "source_url": "https://news.mynavi.jp/techplus/article/20261201-5447957/",
+      "published_date": "2026-12-01",
+      "introduction": "TECH+ 转述 imec 在 ITF Japan 2026 的主题演讲。演讲认为，继续提高 AI 系统性能需要同时优化逻辑、存储、互连、封装和算法。",
+      "reading_notes": {"basis": "source_intro", "points": [
+        {"label": "证据范围", "text": "这项材料是机构对技术路线的判断，公开简介未附具体系统的性能对比。"}
+      ]}
+    },
+    "ed9725bd053e9984a71d400b": {
+      "content_type": "news",
+      "source_url": "https://news.mynavi.jp/techplus/article/20261201-5449215/",
+      "published_date": "2026-12-01",
+      "introduction": "TECH+ 报道，Connectec Japan 发布面向三维堆叠封装的横向导热结构 C2HRT，目标是把含散热机构的模组厚度控制在约 3–5 毫米。",
+      "reading_notes": {"basis": "source_intro", "points": [
+        {"label": "主要动态", "text": "据报道，公司计划于 2026 年 12 月的 SEMICON Japan 展示结构样品，并于 2027 年第一季度开始提供样品。"},
+        {"label": "证据范围", "text": "3–5 毫米是企业披露的目标。评估效果还需要热阻、功耗密度和相同边界条件下的对照。"}
+      ]}
+    },
+    "df5d11a5a042bbb6745a575b": {
+      "content_type": "news",
+      "source_url": "https://semiengineering.com/chip-industry-technical-paper-roundup-dec-1/",
+      "published_date": "2026-12-01",
+      "introduction": "Semiconductor Engineering 汇总了细间距硅通孔三维堆叠 HBM、EUV 后续光学、RTL 生成验证及模拟电路优化等近期研究。",
+      "reading_notes": {"basis": "source_intro", "points": [
+        {"label": "证据范围", "text": "此条是论文索引。判断各项技术证据时，可从原文分别打开论文，核对作者摘要和对比条件。"}
+      ]}
+    },
+    "73839368fbdc2037edc41ebc": {
+      "content_type": "news",
+      "source_url": "https://news.mynavi.jp/techplus/article/20261201-5448299/",
+      "published_date": "2026-12-01",
+      "introduction": "TECH+ 报道，Microchip 计划拆分数据中心解决方案部门，以 PMC Solutions 运营，并恢复 PMC 品牌。",
+      "reading_notes": {"basis": "source_intro", "points": [
+        {"label": "主要动态", "text": "据公司方案，新部门拟于 2027 年 4 月开始独立运营，并计划推进首次公开募股。"},
+        {"label": "证据范围", "text": "独立运营和上市均是公布的时间表，仍需查公司后续披露。"}
+      ]}
+    },
+    "2134fb3a3668006c39f9ce9a": {
+      "content_type": "news",
+      "source_url": "https://semiengineering.com/coarse-grained-data-access-in-3d-stacked-hbm-on-gpu-with-fine-pitch-tsvs-imec-sk-hynix/",
+      "published_date": "2026-12-01",
+      "introduction": "Semiconductor Engineering 摘介 imec 与 SK hynix America 的论文，研究将 HBM 三维堆叠在 GPU 上时，细间距硅通孔与粗粒度数据访问如何配合。",
+      "reading_notes": {"basis": "source_intro", "points": [
+        {"label": "主要动态", "text": "研究针对 GPU 算力与可用内存带宽之间的差距，把硅通孔集成约束和数据访问方式放在一起分析。"},
+        {"label": "证据范围", "text": "当前材料是媒体摘引的论文片段。具体带宽、互连间距和验证方式需回到论文核对。"}
+      ]}
+    },
+    "7932cd36a1172dbd07837558": {
+      "content_type": "news",
+      "source_url": "https://semiengineering.com/optimizing-analog-circuits-with-reinforcement-tuned-small-language-models-mit-adi-ibm/",
+      "published_date": "2026-12-01",
+      "introduction": "Semiconductor Engineering 摘介 MIT、Analog Devices 与 IBM Research 的 SLIC 论文。研究用强化微调让小语言模型结合仿真反馈，逐轮调整模拟电路。",
+      "reading_notes": {"basis": "source_intro", "points": [
+        {"label": "证据范围", "text": "已收录片段交代了多轮仿真和专有工艺设计套件带来的部署限制。模型规模、测试电路和基线需核对论文。"}
+      ]}
+    },
+    "9011ae3e830abf855a7b9985": {
+      "content_type": "news",
+      "source_url": "https://semiengineering.com/verifier-controlled-multi-agent-ai-for-rtl-generation-repair-and-optimization-imec/",
+      "published_date": "2026-12-01",
+      "introduction": "Semiconductor Engineering 摘介 imec 的 ChipArc 论文。该研究把验证器的反馈用于多智能体生成、修复和优化 RTL，关注功能正确性及实现成本。",
+      "reading_notes": {"basis": "source_intro", "points": [
+        {"label": "证据范围", "text": "摘要片段说明了设计目标。通过率、时序和面积收益需结合完整论文中的任务与验证流程复核。"}
+      ]}
+    },
+    "6ce66c38eab4442bcff63c0c": {
+      "content_type": "news",
+      "source_url": "https://www.trendforce.com/news/2026/12/01/news-nokia-places-multiple-repeat-orders-for-aixtrons-inp-epitaxy-systems-with-deliveries-scheduled-throughout-2027/",
+      "published_date": "2026-12-01",
+      "introduction": "TrendForce 转述 AIXTRON 公告称，诺基亚追加订购磷化铟外延设备，拟于 2027 年分批交付。",
+      "reading_notes": {"basis": "source_intro", "points": [
+        {"label": "证据范围", "text": "当前材料支持订单与预定交付时间。设备数量、实际装机和产能释放进度需补充出处。"}
+      ]}
+    },
+    "90702772d1befeda3d78956b": {
+      "content_type": "news",
+      "source_url": "https://www.trendforce.com/news/2026/11/30/news-tsmcs-latest-roadmap-signals-most-customers-may-stay-on-2nm-until-a14-with-a16-mainly-for-ai-chips/",
+      "published_date": "2026-12-01",
+      "introduction": "TrendForce 解读台积电先进工艺路线图，认为多数客户可能在 A14 之前继续采用 2 nm 系列，A16 则主要面向 AI 芯片。",
+      "reading_notes": {"basis": "source_intro", "points": [
+        {"label": "证据范围", "text": "客户切换节奏属于媒体依据路线图作出的判断，实际采用情况需结合客户或代工厂后续披露。"}
+      ]}
+    },
+    "708ee7ce5c1657d5be1d4f3a": {
+      "content_type": "news",
+      "source_url": "https://semiengineering.com/balancing-customization-and-standardization-in-risc-v-designs/",
+      "published_date": "2026-11-30",
+      "introduction": "Semiconductor Engineering 讨论 RISC-V 自定义指令的工程取舍：指令可以针对应用定制，内核兼容性和工具链碎片化也会增加维护成本。",
+      "reading_notes": {"basis": "source_intro", "points": [
+        {"label": "证据范围", "text": "公开简介提供的是设计取舍。具体性能收益和工具链投入需按应用与指令扩展核对。"}
+      ]}
+    },
+    "002764c7ca4a5110197bb9ae": {
+      "content_type": "news",
+      "source_url": "https://news.mynavi.jp/techplus/article/20261130-5445074/",
+      "published_date": "2026-11-30",
+      "introduction": "TECH+ 报道，Resonac 开发面向面板级封装的 RR-X 感光绝缘膜，称已验证 1.5/1.5 微米线宽和线距条件下的绝缘可靠性。",
+      "reading_notes": {"basis": "source_intro", "points": [
+        {"label": "主要动态", "text": "企业同时披露直径 10 微米互连孔的连接可靠性，目标是在 2027 年开始量产。"},
+        {"label": "证据范围", "text": "可靠性为企业披露结果。公开简介未说明长期测试条件、制造良率和客户认证。"}
+      ]}
+    },
+    "2d8837c1a8bbe550d58e1148": {
+      "content_type": "news",
+      "source_url": "https://news.mynavi.jp/techplus/kikaku/20261130-5217748/",
+      "published_date": "2026-11-30",
+      "introduction": "TECH+ 采访 SCREEN Semiconductor Solutions 负责人，讨论 AI 需求和制造流程复杂化对设备厂商提出的要求，涉及设备研发与人才培养。",
+      "reading_notes": {"basis": "source_intro", "points": [
+        {"label": "证据范围", "text": "该材料记录设备企业对市场与研发的看法，未披露具体设备的产线验证结果。"}
+      ]}
+    }
+  }
+}

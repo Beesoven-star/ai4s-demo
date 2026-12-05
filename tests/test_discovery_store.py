@@ -187,6 +187,17 @@ class DiscoveryStoreTests(unittest.TestCase):
         self.assertEqual(self.query()["total"], 1)
         self.assertEqual(len(self.query()["items"][0]["source_records"]), 3)
 
+    def test_affiliations_follow_current_publication_source(self):
+        preprint = {**self.paper, 'url': 'https://arxiv.org/abs/2311.04837',
+                    'venue_type': 'preprint', 'affiliations': ['Original Lab']}
+        journal = {**self.paper, 'venue_type': 'journal', 'publication_status': 'journal_metadata'}
+        self.put([preprint, journal])
+        self.assertNotIn('affiliations', self.query()['items'][0])
+        self.put([{**journal, 'affiliations': ['New Lab']}, preprint])
+        self.assertEqual(self.query()['items'][0]['affiliations'], ['New Lab'])
+        self.put([{**journal, 'affiliations': ['Corrected Lab']}])
+        self.assertEqual(self.query()['items'][0]['affiliations'], ['Corrected Lab'])
+
     def test_date_errors_and_run_history(self):
         for filters in ({"date_from": "2026-02-30"}, {"date_from": "2026-11-06", "date_to": "2026-11-01"}, {"date_basis": "other"}):
             with self.assertRaises(ValueError):

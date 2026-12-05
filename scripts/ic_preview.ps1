@@ -24,16 +24,58 @@ if ($Stop) {
 
 function Test-ICReady {
     try {
-        $response = Invoke-RestMethod "$baseUrl/ic-exploration-20261110.json" -TimeoutSec 2
-        return ($response.schema_version -eq 'ic-exploration-1.0' -and $response.counts.included -eq 163)
+        $standards = Invoke-RestMethod "$baseUrl/api/standards" -TimeoutSec 3
+        $analysis = Invoke-RestMethod "$baseUrl/api/analysis/options" -TimeoutSec 3
+        return [bool]($standards.families -and $analysis.tracks -and $analysis.today)
     } catch { return $false }
 }
-if (-not (Test-ICReady)) {
-    if (-not (Test-Path -LiteralPath (Join-Path $projectRoot 'web\dist\ic-exploration-20261110.json'))) {
-        throw 'Build the frontend first: npm.cmd run build in web.'
+
+function Assert-ICPreviewIdle {
+    $runs = Invoke-RestMethod "$baseUrl/api/analysis/runs" -TimeoutSec 5
+    $collection = Invoke-RestMethod "$baseUrl/api/discovery/collection" -TimeoutSec 5
+    if (($runs | Where-Object { $_.status -eq 'running' }) -or $collection.job.status -eq 'running') {
+        throw 'The IC workbench is running an analysis or collection. Run the launcher again when the job finishes.'
     }
-    $listener = Get-NetTCPConnection -State Listen -LocalPort 8001 -ErrorAction SilentlyContinue
-    if ($listener) { throw 'Port 8001 is already in use.' }
+}
+
+if (-not (Test-Path -LiteralPath (Join-Path $projectRoot 'web\dist\index.html'))) {
+    throw 'Build the frontend first: npm.cmd run build in web.'
+}
+$ready = Test-ICReady
+$listener = Get-NetTCPConnection -State Listen -LocalAddress '127.0.0.1' -LocalPort 8001 -ErrorAction SilentlyContinue
+if ($listener) {
+    $recordedId = 0
+    $owned = $false
+    if ((Test-Path -LiteralPath $pidPath) -and
+        [int]::TryParse((Get-Content -LiteralPath $pidPath -Raw).Trim(), [ref]$recordedId) -and
+        $recordedId -eq $listener.OwningProcess) {
+        $existing = Get-CimInstance Win32_Process -Filter "ProcessId = $recordedId"
+        $owned = $existing.CommandLine -and $existing.CommandLine.IndexOf($runnerPath, [StringComparison]::OrdinalIgnoreCase) -ge 0
+    }
+
+    if ($owned) {
+        $started = $existing.CreationDate.ToUniversalTime()
+        $backendSources = @(Get-ChildItem -LiteralPath (Join-Path $projectRoot 'src') -File -Recurse -Filter '*.py')
+        $backendSources += Get-Item -LiteralPath $runnerPath
+        $changed = $backendSources | Where-Object { $_.LastWriteTimeUtc -gt $started } | Select-Object -First 1
+        if (-not $ready -or $changed) {
+            Assert-ICPreviewIdle
+            Write-Host 'Restarting IC workbench to load the current backend.'
+            Stop-Process -Id $recordedId -ErrorAction Stop
+            if (Get-Process -Id $recordedId -ErrorAction SilentlyContinue) {
+                Wait-Process -Id $recordedId -Timeout 5 -ErrorAction SilentlyContinue
+            }
+            $ready = $false
+        }
+    } elseif (-not $ready) {
+        throw 'Port 8001 is already in use by a process that does not belong to this IC workbench.'
+    }
+}
+
+if (-not $ready) {
+    if (Get-NetTCPConnection -State Listen -LocalPort 8001 -ErrorAction SilentlyContinue) {
+        throw 'Port 8001 is already in use.'
+    }
     New-Item -ItemType Directory -Force -Path (Join-Path $runtimePath 'logs') | Out-Null
     $startOptions = @{
         FilePath = $pythonPath

@@ -16,7 +16,7 @@ def check_export(tmp_path):
         'id': 'pages-fixture', 'content_type': 'paper', 'origin': 'collected',
         'title': 'AI accelerator hardware design', 'source': 'Public journal',
         'url': 'https://example.org/paper', 'published_at': '2026-11-01',
-        'collected_at': '2026-11-02T00:00:00+08:00', 'topics': [], 'methods': [], 'views': [],
+        'collected_at': '2026-11-01T16:00:00Z', 'topics': [], 'methods': [], 'views': [],
         'library': {'notes': marker}, 'source_records': [{'api_key': marker}], 'api_key': marker,
     }
     run = {
@@ -26,11 +26,12 @@ def check_export(tmp_path):
     }
     with sqlite3.connect(database) as connection:
         connection.executescript('''
-            CREATE TABLE discovery_items(payload TEXT,created_at TEXT,published_date TEXT,id TEXT);
+            CREATE TABLE discovery_items(payload TEXT,created_at TEXT,published_date TEXT,collected_date TEXT,id TEXT);
             CREATE TABLE personal_library(notes TEXT);
             CREATE TABLE research_analysis_runs(id TEXT,created_at TEXT,payload TEXT);
         ''')
-        connection.execute('INSERT INTO discovery_items VALUES (?,?,?,?)', (json.dumps(item), '2026-11-02', '2026-11-01', item['id']))
+        connection.execute('INSERT INTO discovery_items VALUES (?,?,?,?,?)',
+                           (json.dumps(item), '2026-11-02', '2026-11-01', '2026-11-02', item['id']))
         connection.execute('INSERT INTO personal_library VALUES (?)', (marker,))
         connection.execute('INSERT INTO research_analysis_runs VALUES (?,?,?)', ('completed', '2026-11-03', json.dumps(run)))
         connection.execute('INSERT INTO research_analysis_runs VALUES (?,?,?)', ('failed', '2026-11-03', json.dumps({**run, 'status': 'failed'})))
@@ -44,6 +45,8 @@ def check_export(tmp_path):
     assert len(result['reports']) == 1
     assert result['reports'][0]['sources'][0]['excerpt'] == 'Public abstract'
     assert result['facets']['total'] == 1
+    assert result['facets']['latest_paper_dates']['all'] == '2026-11-01'
+    assert result['facets']['latest_paper_collected_dates']['all'] == '2026-11-02'
 
 
 class PagesExportTest(unittest.TestCase):

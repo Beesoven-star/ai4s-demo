@@ -9,8 +9,10 @@ import { IS_STATIC } from '../static-mode'
 const route = useRoute()
 const mainLinks = computed(() => [
   { label: '热点与技术观察', to: '/', active: route.name === 'home' },
-  { label: '技术专题与评价', to: '/explore/ic', active: route.name === 'ic-exploration' },
+  { label: '技术专题与评价', to: '/explore/ic', active: route.name === 'ic-exploration' || route.name === 'ic-technology-topic' },
+  ...(!IS_STATIC && workspace.domain === 'ic' ? [{ label: '标准进展', to: '/standards', active: route.name === 'standards' }] : []),
   { label: '每日发现', to: workspace.domain === 'ic' ? '/discover?content_type=news' : '/discover', active: route.path.startsWith('/discover') },
+  ...(!IS_STATIC && workspace.domain === 'ic' ? [{ label: '在研问题', to: '/research-questions', active: route.name === 'research-questions' }] : []),
   { label: '我的收藏', to: '/library', active: route.name === 'library' },
 ])
 const weekly = computed(() => isWeeklyPath(route.path))

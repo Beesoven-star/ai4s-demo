@@ -1,5 +1,6 @@
 """Immutable evidence sets and cited, explicitly provisional research reports."""
 import asyncio
+from contextlib import closing
 from copy import deepcopy
 from collections import Counter
 from datetime import date, datetime
@@ -12,11 +13,14 @@ import uuid
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from src import discovery, analysis_connection
-from src.ic_research import analyze, BY_ID
+from src import discovery, analysis_connection, ic_topics
+from src.ic_observations import classify_for_observation
+from src.ic_research import analyze, BY_ID, TOPICS, TRACKS
 from src.analysis_evidence import CitationValidationError, evidence_catalog, resolve_evidence
 
 MAX_SOURCES = 80
+TECH_PREFIX = 'tech:'
+RESEARCH_TRACKS = {'any_ai': '两类 AI 交叉研究', **TRACKS}
 NEWS_AI = re.compile(r'\b(?:AI|LLMs?|machine learning|deep learning|neural|reinforcement learning|neuromorphic)\b|人工智能|大模型|机器学习|深度学习|强化学习|神经网络|智能体|AI(?=[\u4e00-\u9fff])|(?<=[\u4e00-\u9fff])AI',re.I)
 
 
@@ -29,8 +33,8 @@ class Filters(BaseModel):
     include_news: bool = True
     literature_scope: Literal['main','all','archive'] = 'main'
     news_scope: Literal['main','all','archive'] = 'main'
-    research_track: Literal['','any_ai','ai_for_ic','ic_for_ai','general_ic'] = ''
-    topic: str = Field(default='',max_length=10)
+    research_track: str = Field(default='', max_length=96)
+    topic: str = Field(default='', max_length=96)
     keyword: str = Field(default='',max_length=300)
 
     @model_validator(mode='after')
@@ -42,13 +46,32 @@ class Filters(BaseModel):
             raise ValueError('单次筛选范围最多十年')
         if not self.include_papers and not self.include_news:
             raise ValueError('请至少选择文献或新闻')
-        if self.topic and self.topic not in BY_ID:
+        if self.research_track and self.research_track not in RESEARCH_TRACKS and not self.research_track.startswith(TECH_PREFIX):
+            raise ValueError('研究主线无效')
+        if self.topic.startswith(TECH_PREFIX):
+            if self.research_track in RESEARCH_TRACKS:
+                raise ValueError('专题与研究主线不一致')
+        elif self.topic and self.topic not in BY_ID:
             raise ValueError('研究专题无效')
-        if self.topic and self.research_track and self.research_track not in ('any_ai',BY_ID[self.topic]['track']):
+        elif self.topic and self.research_track and self.research_track not in ('any_ai',BY_ID[self.topic]['track']):
             raise ValueError('专题与研究主线不一致')
-        if self.topic and self.research_track=='any_ai' and BY_ID[self.topic]['track']=='general_ic':
+        if self.topic in BY_ID and self.research_track == 'any_ai' and BY_ID[self.topic]['track'] == 'general_ic':
             raise ValueError('专题与研究主线不一致')
         return self
+
+
+def filter_options(db_path=None, *, catalog=None):
+    if catalog is None:
+        catalog = ic_topics.discovery_catalog(db_path)
+    tracks = [{'id': TECH_PREFIX + row['id'], 'name': row['name'], 'group': 'technology'}
+              for row in catalog['categories']]
+    tracks.extend({'id': key, 'name': name, 'group': 'research'} for key, name in RESEARCH_TRACKS.items())
+    topics = [{'id': TECH_PREFIX + row['id'], 'name': row['name'], 'group': 'technology',
+               'track_ids': [TECH_PREFIX + category for category in row['category_ids']]}
+              for row in catalog['topics'] if row['status'] != 'merged']
+    topics.extend({**row, 'group': 'research', 'track_ids': [row['track']] +
+                   (['any_ai'] if row['track'] != 'general_ic' else [])} for row in TOPICS)
+    return {'tracks': tracks, 'topics': topics, 'max_sources': MAX_SOURCES, 'today': discovery._now()[:10]}
 
 
 def news_analysis(item):
@@ -74,13 +97,35 @@ def _plain(value):
 
 
 def select(filters: Filters, db_path=None):
+    track_id = filters.research_track.removeprefix(TECH_PREFIX)
+    topic_id = filters.topic.removeprefix(TECH_PREFIX)
+    tech_track = track_id != filters.research_track
+    tech_topic = topic_id != filters.topic
+    catalog = ic_topics.discovery_catalog(db_path) if tech_track or tech_topic else None
+    if catalog is not None:
+        choices = filter_options(catalog=catalog)
+        track = next((row for row in choices['tracks'] if row['id'] == filters.research_track), None)
+        topic = next((row for row in choices['topics'] if row['id'] == filters.topic), None)
+        if filters.research_track and not track:
+            raise ValueError('研究主线无效')
+        if filters.topic and not topic:
+            raise ValueError('研究专题已调整，请重新选择')
+        if topic and track and track['id'] not in topic['track_ids']:
+            raise ValueError('专题与研究主线不一致')
+    else:
+        track = {'name': RESEARCH_TRACKS[track_id]} if track_id else None
+        topic = BY_ID.get(topic_id)
+    filter_labels = {'research_track': track['name'] if track else '全部集成电路资料',
+                     'topic': topic['name'] if topic else '全部专题'}
+
     conn = discovery._connect(db_path)
     try:
-        records = [json.loads(row[0]) for row in conn.execute('SELECT payload FROM discovery_items')]
+        records = [(json.loads(row[0]), row[1]) for row in
+                   conn.execute('SELECT payload, collected_date FROM discovery_items')]
     finally:
         conn.close()
     sources, excluded = [], Counter()
-    for item in records:
+    for item, collected_date in records:
         paper = item['content_type']=='paper'
         if not (filters.include_papers if paper else filters.include_news):
             continue
@@ -96,11 +141,19 @@ def select(filters: Filters, db_path=None):
         tracks = analysis['tracks']
         if filters.research_track=='any_ai' and not set(tracks)&{'ai_for_ic','ic_for_ai'}:
             continue
-        if filters.research_track and filters.research_track!='any_ai' and filters.research_track not in tracks:
+        if track_id and not tech_track and track_id != 'any_ai' and track_id not in tracks:
             continue
-        if filters.topic and filters.topic not in analysis['topic_ids']:
+        if topic_id and not tech_topic and topic_id not in analysis['topic_ids']:
             continue
-        raw_date = item.get('published_at') if filters.date_basis=='published' else str(item.get('collected_at') or '')[:10]
+        source_topics = analysis['topics']
+        if catalog is not None:
+            observation = classify_for_observation({**item, 'ic_ai': analysis}, catalog=catalog)
+            if tech_track and all(row['id'] != track_id for row in observation['categories']):
+                continue
+            if tech_topic and all(row['id'] != topic_id for row in observation['topics']):
+                continue
+            source_topics = list(dict.fromkeys([*source_topics, *(row['name'] for row in observation['topics'])]))
+        raw_date = item.get('published_at') if filters.date_basis=='published' else collected_date
         if not raw_date or not re.fullmatch(r'\d{4}-\d{2}-\d{2}',raw_date):
             excluded['incomplete_publication_date'] += 1
             continue
@@ -122,14 +175,15 @@ def select(filters: Filters, db_path=None):
             'published_at','publication_month','publication_year','collected_at','venue_type')}
         source.update(venue=item.get('venue_name') or item.get('journal'), excerpt=text[:4000],
                       evidence_quality=quality, excerpt_truncated=len(text)>4000,
-                      tracks=tracks, topics=analysis['topics'], classification_basis='reviewed' if paper and analysis.get('reviewed_on') else 'title_brief_rules')
-        sources.append(source)
-    sources.sort(key=lambda s:(s.get('published_at') or '',s['id']),reverse=True)
+                      tracks=tracks, topics=source_topics, classification_basis='reviewed' if paper and analysis.get('reviewed_on') else 'title_brief_rules')
+        sources.append((day, source))
+    sources.sort(key=lambda entry: (entry[0], entry[1]['id']), reverse=True)
+    sources = [source for _, source in sources]
     for i,source in enumerate(sources,1):
         source['ref'] = f'S{i:03d}'
     payload = {'filters':filters.model_dump(mode='json'), 'sources':sources}
     fingerprint = hashlib.sha256(json.dumps(payload,sort_keys=True,ensure_ascii=False).encode()).hexdigest()
-    return {**payload, 'fingerprint':fingerprint,'total':len(sources),'counts':dict(Counter(s['content_type'] for s in sources)),
+    return {**payload, 'filter_labels':filter_labels, 'fingerprint':fingerprint,'total':len(sources),'counts':dict(Counter(s['content_type'] for s in sources)),
             'excluded':dict(excluded),'max_sources':MAX_SOURCES}
 
 
@@ -217,6 +271,9 @@ class AnalysisService:
         conn=discovery._connect(self.db_path)
         try:
             conn.execute('CREATE TABLE IF NOT EXISTS research_analysis_runs (id TEXT PRIMARY KEY, created_at TEXT NOT NULL, payload TEXT NOT NULL)')
+            conn.execute('''CREATE TABLE IF NOT EXISTS research_questions (
+                run_id TEXT PRIMARY KEY, saved_at TEXT NOT NULL, payload TEXT NOT NULL
+            )''')
             rows=conn.execute('SELECT payload FROM research_analysis_runs').fetchall()
             for row in rows:
                 run=json.loads(row[0])
@@ -239,10 +296,39 @@ class AnalysisService:
     def get(self,run_id):
         conn=discovery._connect(self.db_path)
         try:
-            row=conn.execute('SELECT payload FROM research_analysis_runs WHERE id=?',(run_id,)).fetchone()
-            return json.loads(row[0]) if row else None
+            row=conn.execute('''SELECT runs.payload, questions.run_id IS NOT NULL AS saved
+                FROM research_analysis_runs AS runs LEFT JOIN research_questions AS questions
+                ON questions.run_id=runs.id WHERE runs.id=?''',(run_id,)).fetchone()
+            return {**json.loads(row['payload']), 'question_saved': bool(row['saved'])} if row else None
         finally:
             conn.close()
+
+    def save_question(self, run_id):
+        run = self.get(run_id)
+        if run is None:
+            raise KeyError(run_id)
+        report = run.get('report') or {}
+        if run['status'] != 'success' or not report.get('research_question'):
+            raise ValueError('请从已完成且通过引用核验的报告收录问题')
+        question = Question.model_validate(report['research_question']).model_dump()
+        referenced = set(question['question']['source_ids']) | set(question['motivation']['source_ids'])
+        source_fields = ('ref', 'id', 'title', 'source', 'url', 'published_at',
+                         'content_type', 'venue_type', 'evidence_quality')
+        sources = [{key: source.get(key) for key in source_fields}
+                   for source in run.get('sources', ()) if source['ref'] in referenced]
+        saved_at = discovery._now()
+        saved = {'run_id': run_id, 'saved_at': saved_at, 'report_title': report['title'],
+                 **question, 'sources': sources, 'limitations': report.get('limitations', [])}
+        with closing(discovery._connect(self.db_path)) as conn, conn:
+            conn.execute('''INSERT INTO research_questions (run_id, saved_at, payload) VALUES (?, ?, ?)
+                ON CONFLICT(run_id) DO NOTHING''', (run_id, saved_at, json.dumps(saved, ensure_ascii=False)))
+            return json.loads(conn.execute('SELECT payload FROM research_questions WHERE run_id=?',
+                                           (run_id,)).fetchone()[0])
+
+    def list_questions(self):
+        with closing(discovery._connect(self.db_path)) as conn:
+            return [json.loads(row[0]) for row in conn.execute(
+                'SELECT payload FROM research_questions ORDER BY saved_at DESC, run_id DESC')]
 
     def history(self):
         conn=discovery._connect(self.db_path)
@@ -277,7 +363,8 @@ class AnalysisService:
         sources=deepcopy(previous.get('sources') or [])
         if not 2<=len(sources)<=MAX_SOURCES:
             raise ValueError('原分析材料不完整，请重新筛选')
-        snapshot={'filters':deepcopy(previous['filters']),'total':previous['matched_count']}
+        snapshot={'filters':deepcopy(previous['filters']),'total':previous['matched_count'],
+                  'filter_labels':previous.get('filter_labels')}
         return self._launch(snapshot,sources,retry_of=run_id)
 
     def _launch(self,snapshot,sources,*,retry_of=None):
@@ -292,6 +379,8 @@ class AnalysisService:
              'counts':dict(Counter(s['content_type'] for s in sources)), 'model':cfg['model'],'service_url':cfg['base_url'],
              'sources':sources,'report':None,'error':None,'retry_of':retry_of,
              'generation_policy':analysis_connection.generation_policy(cfg)}
+        if snapshot.get('filter_labels'):
+            run['filter_labels'] = snapshot['filter_labels']
         run['citation_policy'] = 'source_evidence_ids_v1'
         self._save(run)
         self.active_id=run['id']
@@ -343,14 +432,16 @@ def export_markdown(run):
     def esc(value):
         return re.sub(r'([\\`*\[\]<>_!#])',r'\\\1',str(value)).replace('\n',' ')
     report=run['report']
-    tracks={'':'全部集成电路资料','any_ai':'两类AI交叉研究','ai_for_ic':'AI用于芯片设计',
-            'ic_for_ai':'芯片用于AI计算','general_ic':'通用集成电路研究'}
+    filters = run['filters']
+    labels = run.get('filter_labels') or {
+        'research_track': RESEARCH_TRACKS.get(filters['research_track'], filters['research_track'] or '全部集成电路资料'),
+        'topic': BY_ID.get(filters['topic'], {}).get('name', filters['topic'] or '全部专题'),
+    }
     lines=[f"# {esc(report['title'])}", '', '模型分析草稿，待人工核验。候选问题尚需系统检索确认新颖性。',
            f"生成时间：{run['created_at']}；模型：{esc(run['model'])}。",
            f"筛选范围：{run['filters']['date_from']} 至 {run['filters']['date_to']}；日期依据："+
            ('发表日' if run['filters']['date_basis']=='published' else '收录日'),
-           '研究主线：'+tracks.get(run['filters']['research_track'],'全部集成电路资料')+'；专题：'+
-               (BY_ID[run['filters']['topic']]['name'] if run['filters']['topic'] else '全部专题'),
+           '研究主线：'+esc(labels['research_track'])+'；专题：'+esc(labels['topic']),
            '关键词：'+esc(run['filters']['keyword'] or '未限定'),
            f"匹配 {run['matched_count']} 条，实际分析 {run['source_count']} 条。",'']
     if run.get('usage'):

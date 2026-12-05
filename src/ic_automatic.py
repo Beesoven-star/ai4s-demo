@@ -362,7 +362,8 @@ def _select_updates(drafts, db_path):
                 }
                 if draft.get('week_end'):
                     context[kind].update(week_from=draft['date_from'], week_end=draft['week_end'],
-                                         coverage_through=draft['date_to'])
+                                         coverage_through=draft['date_to'],
+                                         new_entry_slots=max(0, ENTRY_LIMITS[kind] - len(latest['entries'])) if latest else ENTRY_LIMITS[kind])
                     if latest:
                         previous = context[kind]['previous']
                         previous.update(title=latest['title'], intro=latest['intro'], published_at=latest['published_at'])
@@ -396,7 +397,8 @@ def _model_prompt(run, editions, candidates, evidence, catalog, context):
     weekly_context = context.get('weekly', {})
     week_rules = ''
     if weekly_context.get('week_end'):
-        week_rules = '普通周报按自然周组织，资料范围以 week_from 至 coverage_through 为准。'
+        week_rules = ('普通周报按自然周组织，资料范围以 week_from 至 coverage_through 为准。'
+                      '用一个具体技术问题统摄选材。新增条目数最多为 new_entry_slots。')
         if weekly_context.get('previous'):
             schema['weekly'] = {'entries': [edition['entries'][0] | {'update_entry': None}], 'change': edition['change']}
             week_rules += (
@@ -481,6 +483,8 @@ def _validated(result, drafts, inputs, candidates, evidence, catalog, context):
         previous_entries = previous['entries'] if previous else []
         occupied = {key: row['number'] for row in previous_entries for key in row['source_ids']}
         updated = set()
+        open_slots = max(0, ENTRY_LIMITS[kind] - len(previous_entries))
+        omitted_sources = set()
         for entry in report.entries:
             ids = set(entry.source_ids)
             if previous and not ids.intersection(context[kind]['changed']):
@@ -489,7 +493,6 @@ def _validated(result, drafts, inputs, candidates, evidence, catalog, context):
                 raise ValueError('模型引用了未提供或重复的出处')
             if not set(entry.topic_ids) <= topic_ids or not set(entry.category_ids) <= category_ids:
                 raise ValueError('模型引用了目录中不存在的分类')
-            used.update(ids)
             supported = {topic['id'] for key in ids for topic in candidates[key]['classification']['topics']}
             fields = entry.model_dump()
             target = fields.pop('update_entry')
@@ -502,9 +505,17 @@ def _validated(result, drafts, inputs, candidates, evidence, catalog, context):
                 if target is not None:
                     updated.add(target)
                     fields['update_entry'] = target
+                elif open_slots:
+                    open_slots -= 1
+                else:
+                    omitted_sources.update(ids)
+                    continue
+            used.update(ids)
             fields['topic_ids'] = list(dict.fromkeys(key for key in entry.topic_ids if key in supported))
             entries.append(fields)
         change = report.change
+        if change and change.source_id in omitted_sources and change.source_id not in used:
+            continue
         if not change or change.source_id not in context[kind]['changed'] or change.source_id not in used:
             raise ValueError(f'{kind} 新版缺少已引用的新增进展出处')
         material = evidence[change.source_id]

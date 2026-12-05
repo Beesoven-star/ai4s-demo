@@ -69,8 +69,10 @@ def _sync(config: Dict) -> None:
 
 def _mirror_reports(src: str, dest: str):
     """全量镜像 push-*.md:新增/更新复制,目标侧多余文件删除。返回 (added, removed) 文件名列表"""
-    os.makedirs(dest, exist_ok=True)
     src_files = {f for f in os.listdir(src) if f.startswith("push-") and f.endswith(".md")}
+    if not src_files:
+        return [], []
+    os.makedirs(dest, exist_ok=True)
     dst_files = {f for f in os.listdir(dest) if f.startswith("push-") and f.endswith(".md")}
 
     added: List[str] = []
@@ -93,6 +95,7 @@ def _git(repo: str, *args: str, check: bool = True, timeout: int = _GIT_TIMEOUT)
         ["git", "-C", repo, *args],
         check=check,
         capture_output=True,
-        text=True,
+        encoding="utf-8",
+        errors="replace",
         timeout=timeout,
     )

@@ -81,6 +81,7 @@
         "^new associate editor"
       ],
       "issn": "0018-9200",
+      "include_registered_without_day": true,
       "url": "https://api.crossref.org/journals/0018-9200/works",
       "homepage": "https://sscs.ieee.org/publications/ieee-journal-of-solid-state-circuits-jssc/",
       "journal_name": "IEEE Journal of Solid-State Circuits",
@@ -102,6 +103,7 @@
       "kind": "crossref_journal",
       "content_type": "paper",
       "issn": "0278-0070",
+      "include_registered_without_day": true,
       "url": "https://api.crossref.org/journals/0278-0070/works",
       "homepage": "https://ieee-ceda.org/publications/tcad",
       "journal_name": "IEEE Transactions on Computer-Aided Design of Integrated Circuits and Systems",
@@ -123,6 +125,7 @@
       "kind": "crossref_journal",
       "content_type": "paper",
       "issn": "1063-8210",
+      "include_registered_without_day": true,
       "url": "https://api.crossref.org/journals/1063-8210/works",
       "homepage": "https://sscs.ieee.org/Publications/",
       "journal_name": "IEEE Transactions on Very Large Scale Integration (VLSI) Systems",

@@ -72,10 +72,11 @@ class TestCalculatePushTimes:
         assert 17 in hours
 
     def test_calculate_with_offset(self, sample_config):
-        times = calculate_push_times(["0 8 * * *"], offset_days=1, config=sample_config)
-        assert len(times) == 1
-        expected_date = (datetime.now(timezone.utc) + timedelta(days=1)).date()
-        assert times[0].date() == expected_date
+        utc_time = datetime(2026, 12, 1, 16, tzinfo=timezone.utc)
+        with patch("main.datetime", wraps=datetime) as clock:
+            clock.now.side_effect = lambda tz: utc_time.astimezone(tz)
+            times = calculate_push_times(["0 8 * * *"], offset_days=1, config=sample_config)
+        assert times == [datetime(2026, 12, 3, 8, tzinfo=timezone(timedelta(hours=8)))]
 
     def test_calculate_invalid_cron(self, sample_config):
         times = calculate_push_times(["invalid cron"], config=sample_config)

@@ -346,10 +346,19 @@ class ObservationEditorTests(unittest.TestCase):
             self.assertEqual(complete.await_count, 2)
             self.assertEqual(ic_editor.publications('weekly', self.database), [updated])
 
+            extra_at_limit = add('thursday', '2026-11-26', 'An independent company reported a new prototype.')
+            with patch.dict(ic_automatic.ENTRY_LIMITS, {'weekly': 2}):
+                complete.return_value = response(extra_at_limit, '新样机')
+                stage('thursday', '2026-11-26')
+                self.assertTrue(asyncio.run(worker.process_next()))
+                self.assertIn('"new_entry_slots":0', complete.call_args.args[0])
+                self.assertEqual(ic_editor.publications('weekly', self.database), [updated])
+
             correction = add('friday', '2026-11-27', 'The company completed validation of the first prototype.')
             complete.return_value = response(correction, '原型完成验证', target=1)
             stage('friday', '2026-11-27')
-            self.assertTrue(asyncio.run(worker.process_next()))
+            with patch.dict(ic_automatic.ENTRY_LIMITS, {'weekly': 2}):
+                self.assertTrue(asyncio.run(worker.process_next()))
             latest, = ic_editor.publications('weekly', self.database)
             self.assertEqual(latest['title'], initial['title'])
             self.assertEqual(latest['entries'][0]['source']['id'], correction)

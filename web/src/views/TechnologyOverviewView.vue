@@ -126,7 +126,7 @@ onBeforeUnmount(() => {
           <p v-else-if="edition && view.id==='weekly' && weeklyPublication?.selected_version==='original'" class="mt-2 text-sm text-stone-600 dark:text-stone-400">集成电路 · {{ edition.window.date_from }} 至 {{ edition.window.date_to }}</p>
         </div>
         <div class="flex flex-wrap gap-4 pt-1 text-sm font-medium text-accent">
-          <RouterLink to="/discover?content_type=news" class="hover:underline">查看最新资讯 →</RouterLink>
+          <RouterLink :to="{ name: 'discover', query: { content_type: 'news' } }" class="hover:underline">每日发现 →</RouterLink>
         </div>
       </div>
       <div class="mt-4 flex flex-wrap gap-x-3 gap-y-1" role="group" aria-label="技术观察视图">
@@ -157,7 +157,7 @@ onBeforeUnmount(() => {
               <p class="mt-2 max-w-3xl text-sm leading-7 text-stone-700 sm:text-base dark:text-stone-300">{{ edition.weekly_story.overview }}</p>
             </section>
             <section class="min-w-0 divide-y divide-stone-200 rounded-lg border border-stone-200 bg-white dark:divide-stone-800 dark:border-stone-800 dark:bg-stone-900" aria-label="本周技术进展">
-              <p v-if="!highlights.length" class="p-5 text-sm text-stone-600 dark:text-stone-400">本期暂无已整理的简报条目。可从「查看排行」浏览已有动态。</p>
+              <p v-if="!highlights.length" class="p-5 text-sm text-stone-600 dark:text-stone-400">本期暂无进展条目。</p>
               <article v-for="(highlight, index) in highlights" :key="highlight.event_id" class="px-4 py-5 sm:px-6">
                 <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
                   <span v-if="index === 0" class="font-semibold text-accent">本周重点</span>
@@ -189,7 +189,7 @@ onBeforeUnmount(() => {
           <ObservationArchive weekly :editions="weeklyPublication.editions" :selected-day="weeklyPublication.selected_day"
             :latest-day="weeklyPublication.editions[0]?.date" />
           <aside v-if="weeklyPublication.selected_version==='original' && storyTopics.length" class="min-w-0 border-t-2 border-accent pt-3" aria-labelledby="weekly-topics">
-            <h3 id="weekly-topics" class="font-serif text-xl font-bold">沿着本周问题继续读</h3>
+            <h3 id="weekly-topics" class="font-serif text-xl font-bold">相关专题</h3>
             <div class="mt-1 divide-y divide-stone-200 dark:divide-stone-800">
               <article v-for="technology in storyTopics" :key="technology.id" class="py-3">
                 <h4 class="font-semibold"><RouterLink :to="topicLink(technology)" class="hover:text-accent hover:underline">{{ technology.name }}</RouterLink></h4>

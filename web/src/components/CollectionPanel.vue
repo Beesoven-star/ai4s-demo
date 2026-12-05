@@ -52,6 +52,7 @@ let pollController: AbortController | undefined
 let actionController: AbortController | undefined
 let requestVersion = 0
 let seenFinishedId = ''
+const openedAt = Date.now()
 
 const running = computed(() => state.value?.job?.status === 'running')
 const job = computed(() => state.value?.job)
@@ -113,7 +114,9 @@ function applyState(value: CollectionState, resetSettings = false) {
   if (firstLoad || resetSettings) Object.assign(settings, value.settings)
   if (value.job && value.job.status !== 'running' && value.job.id !== seenFinishedId) {
     seenFinishedId = value.job.id
-    emit('completed')
+    if (!firstLoad || (value.job.finished_at && Date.parse(value.job.finished_at) >= openedAt)) {
+      emit('completed')
+    }
   }
 }
 
@@ -238,7 +241,7 @@ onBeforeUnmount(() => {
         <div class="min-w-0 flex-1 basis-40"><label for="collection-to" class="mb-2 block text-xs text-stone-600 dark:text-stone-300">采集结束日期</label><input id="collection-to" v-model="dates.date_to" type="date" required :min="dates.date_from" :max="state.today" class="collection-input" /></div>
         <button type="submit" :disabled="busy || running || !state.available" class="min-h-[42px] bg-accent px-5 py-2 text-sm font-medium text-white hover:bg-accent-soft disabled:cursor-default disabled:opacity-50">{{ running ? '采集进行中…' : busy ? '正在提交…' : '立即采集' }}</button>
       </form>
-      <p class="mt-2 text-xs leading-5 text-stone-400">日期指来源发表日期。立即采集会联网更新资料库；下方查询只筛选库内资料。</p>
+      <p class="mt-2 text-xs leading-5 text-stone-500">按发表或发布日采集，部分期刊同时按 DOI 登记日补查题录。</p>
 
       <div v-if="job" class="mt-4 border-l-2 border-accent/40 bg-stone-50 px-4 py-3 dark:bg-stone-950/50">
         <div class="flex flex-wrap items-center justify-between gap-2" role="status" aria-live="polite">

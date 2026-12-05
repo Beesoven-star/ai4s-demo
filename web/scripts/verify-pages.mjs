@@ -67,6 +67,8 @@ if (!process.env.PAGES_TEST_STORE) {
       assert(topic.events.length && topic.evaluation?.finding.references.length, 'The topic page must contain its evidence')
       assert((await briefing.getICObservations()).report, 'Daily view defaults to the latest exported report')
       assert((await editor.getPublishedWeekly()).report, 'Weekly archive has a published report')
+      const invalidWeek = await editor.getPublishedWeekly('2026-99-99')
+      assert.equal(invalidWeek.selected_day, (await editor.getPublishedWeekly()).selected_day)
       const analysis = await server.ssrLoadModule('/src/api/analysis.ts')
       const options = await analysis.analysisRequest('/options')
       const filters = { date_from: snapshot.facets.publication_audit.recent_start, date_to: options.today,
@@ -76,6 +78,11 @@ if (!process.env.PAGES_TEST_STORE) {
       assert(preview.total > 0, 'Static analysis must return selectable materials')
       assert.equal(preview.counts.paper + preview.counts.news, preview.total)
       assert(preview.sources.every(source => source.published_at >= filters.date_from && source.published_at <= filters.date_to))
+      const collectedPreview = await analysis.analysisRequest('/preview', { ...filters, date_basis: 'collected', literature_scope: 'all' })
+      const { collectionDay } = await server.ssrLoadModule('/src/api/static-data.ts')
+      const observedDays = collectedPreview.sources.map(source => collectionDay(source.collected_at))
+      assert(observedDays.every(day => day >= filters.date_from && day <= filters.date_to))
+      assert.deepEqual(observedDays, [...observedDays].sort().reverse())
       const archiveRuns = await analysis.analysisRequest('/runs')
       assert.equal(archiveRuns.length, snapshot.reports.length)
       if (archiveRuns.length) assert.equal((await analysis.analysisRequest('/runs/' + archiveRuns[0].id)).report.title, snapshot.reports[0].report.title)
@@ -103,6 +110,18 @@ if (!process.env.PAGES_TEST_STORE) {
       assert.equal(main.total, snapshot.facets.main_papers)
       const archive = await api.listDiscoveryItems({ content_type: 'paper', literature_scope: 'archive' })
       assert.equal(archive.total, snapshot.facets.archive_papers)
+      const candidates = await api.listDiscoveryItems({ content_type: 'paper', literature_scope: 'all' })
+      assert.equal(candidates.total, snapshot.facets.papers - snapshot.facets.excluded_papers)
+      const collectedDay = snapshot.facets.latest_paper_collected_dates?.all
+      if (collectedDay) {
+        const collected = await api.listDiscoveryItems({ content_type: 'paper', literature_scope: 'all',
+          date_basis: 'collected', date_from: collectedDay, date_to: collectedDay })
+        const dayFormat = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Shanghai' })
+        const expected = snapshot.items.filter(item => item.content_type === 'paper' && item.ic_ai.scope !== 'excluded'
+          && item.collected_at && dayFormat.format(new Date(item.collected_at)) === collectedDay)
+        assert.equal(collected.total, expected.length)
+        assert(collected.items.every(item => dayFormat.format(new Date(item.collected_at)) === collectedDay))
+      }
       const news = await api.listDiscoveryItems({ content_type: 'news' })
       assert.equal(news.total, snapshot.facets.news)
       const unknown = await api.listDiscoveryItems({ content_type: 'paper', literature_scope: 'all', publication_period: 'month_only' })

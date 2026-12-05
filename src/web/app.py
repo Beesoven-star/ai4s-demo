@@ -14,6 +14,7 @@ from src.web import workdocs as workdocs_mod
 from src.web.discovery import router as discovery_router
 from src.web.analysis import router as analysis_router
 from src.web.ic_editor import router as ic_editor_router
+from src.web.standards import router as standards_router
 from src.web.reports import STREAM_SECTION_KEYS, load_report, scan_reports, scan_section
 from src.web.schemas import (
     ReportDetail,
@@ -69,7 +70,7 @@ def create_app() -> FastAPI:
     async def lifespan(app):
         from src.research_analysis import AnalysisService
         from src.ic_editor import initialize
-        from src import ic_automatic, ic_news_analysis, ic_paper_analysis, ic_topic_evaluation
+        from src import ic_automatic, ic_news_analysis, ic_paper_analysis, ic_topic_evaluation, standards_progress
         from src.ic_reading_jobs import ReadingWorker
         is_ic = os.environ.get('DNEWS_RESEARCH_DOMAIN') == 'ic'
         service = CollectionService(default_enabled=os.environ.get("DNEWS_DISCOVERY_AUTO") == "1",
@@ -81,6 +82,7 @@ def create_app() -> FastAPI:
             ic_paper_analysis.initialize(service.db_path)
             ic_news_analysis.initialize(service.db_path)
             ic_topic_evaluation.initialize(service.db_path)
+            standards_progress.initialize(service.db_path)
             observation_worker = ic_automatic.ObservationWorker(service.db_path, service.config_path)
             service.on_finished = observation_worker.after_collection
             workers = [
@@ -88,6 +90,7 @@ def create_app() -> FastAPI:
                 ReadingWorker(service.db_path, ic_paper_analysis.process_next),
                 ReadingWorker(service.db_path, ic_news_analysis.process_next, service.config_path),
                 ReadingWorker(service.db_path, ic_topic_evaluation.process_next, interval=45),
+                ReadingWorker(service.db_path, standards_progress.process_next, interval=60),
             ]
             for worker in workers:
                 worker.start()
@@ -106,6 +109,7 @@ def create_app() -> FastAPI:
     app.include_router(discovery_router)
     app.include_router(analysis_router)
     app.include_router(ic_editor_router)
+    app.include_router(standards_router)
 
     @app.get("/api/health")
     async def health():
@@ -217,6 +221,8 @@ def create_app() -> FastAPI:
 
     @app.get("/{full_path:path}")
     async def spa_fallback(full_path: str):
+        if full_path == 'api' or full_path.startswith('api/'):
+            raise HTTPException(status_code=404, detail='接口不存在')
         index = dist / "index.html"
         if not index.is_file():
             return JSONResponse(

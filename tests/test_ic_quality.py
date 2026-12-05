@@ -6,7 +6,7 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 from src import discovery, library
-from src.ic_research import analyze, curated_reviews, scope_of
+from src.ic_research import analyze, curated_reviews, latest_paper_collected_dates, latest_paper_dates, scope_of
 from src.news_sources import parse_article, collect_html
 from src.publication_timing import assess
 
@@ -19,6 +19,21 @@ class ICQualityTests(unittest.TestCase):
         self.assertEqual(kind(publication_month='2026-11',collected_at='2026-11-14'),'month_only')
         self.assertEqual(kind(collected_at='2026-11-14'),'unknown')
         self.assertEqual(kind(published_at='2026-11-15'),'future')
+
+    def test_scope_freshness_separates_publication_and_collection_dates(self):
+        papers = [
+            ({'published_at': '2026-11-19', 'collected_date': '2026-11-20'}, 'main'),
+            ({'published_at': '2026-11-27', 'collected_date': '2026-11-28'}, 'archive'),
+            ({'publication_month': '2026-11', 'collected_date': '2026-11-29'}, 'archive'),
+            ({'published_at': '2026-11-30', 'collected_date': '2026-12-01'}, 'excluded'),
+            ({'published_at': '2027-01-01', 'collected_date': '2027-01-02'}, 'main'),
+        ]
+        self.assertEqual(latest_paper_dates(papers, '2026-12-01'), {
+            'main': '2026-11-19', 'all': '2026-11-27', 'archive': '2026-11-27', 'excluded': '2026-11-30',
+        })
+        self.assertEqual(latest_paper_collected_dates(papers, '2026-12-01'), {
+            'main': '2026-11-20', 'all': '2026-11-29', 'archive': '2026-11-29', 'excluded': '2026-12-01',
+        })
 
     def test_review_is_bound_to_identity_and_title_and_new_items_stay_pending(self):
         identity,review=next((i,r) for i,r in curated_reviews().items() if r['title'].startswith('TopoSizing'))
@@ -53,6 +68,9 @@ class ICQualityTests(unittest.TestCase):
                 library.update_record(identity,{'is_favorite':True,'notes':'Keep review note','reading_status':'reading'},db_path=db)
                 for scope in ('archive','pending','excluded'):
                     self.assertEqual(discovery.list_items(literature_scope=scope,db_path=db)['total'],1)
+                candidates = discovery.list_items(content_type='paper', literature_scope='all',
+                    date_basis='collected', date_from='2026-11-14', db_path=db)
+                self.assertEqual(candidates['total'], 3)
                 self.assertEqual(discovery.list_items(literature_scope='all',publication_period='month_only',db_path=db)['total'],3)
                 self.assertEqual(discovery.list_items(literature_scope='all',date_from='2026-11-01',db_path=db)['total'],0)
                 self.assertEqual(discovery.list_items(literature_scope='all',date_from='2026-11-01',date_basis='collected',db_path=db)['total'],4)

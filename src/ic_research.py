@@ -4,7 +4,7 @@ import json
 import re
 from pathlib import Path
 
-VERSION = 'ic-review-20261114-v2'
+VERSION = 'ic-review-20261201'
 TRACKS = {'ai_for_ic':'AI用于芯片设计', 'ic_for_ai':'芯片用于AI计算', 'general_ic':'通用集成电路研究'}
 TOPICS = [
     {'id':'A1','track':'ai_for_ic','name':'LLM辅助RTL设计、验证与修复', 'focus':'以生成模型和工具反馈改进RTL生成、验证、调试和代码恢复。'},
@@ -23,8 +23,11 @@ BY_ID = {topic['id']:topic for topic in TOPICS}
 
 @lru_cache(maxsize=1)
 def curated_reviews():
-    path=Path(__file__).resolve().parents[1]/'resources/ic_paper_review_20261114.json'
-    return json.loads(path.read_text(encoding='utf-8'))['reviews'] if path.exists() else {}
+    resources = Path(__file__).resolve().parents[1] / 'resources'
+    reviews = {}
+    for path in sorted(resources.glob('ic_paper_review_????????.json')):
+        reviews.update(json.loads(path.read_text(encoding='utf-8'))['reviews'])
+    return reviews
 
 def reviewed_analysis(item,review):
     topic_ids=review['topic_ids']
@@ -47,14 +50,25 @@ def scope_matches(payload,scope):
     return int(scope_of(from_payload(payload))==scope)
 
 
-def latest_paper_dates(papers, today):
+def _latest_paper_days(papers, today, field):
     dates = {}
     for paper, scope in papers:
-        day = paper.get('published_at')
+        day = paper.get(field)
         if day and day <= today:
-            for key in (scope, 'all'):
-                dates[key] = max(day, dates.get(key, ''))
+            dates[scope] = max(day, dates.get(scope, ''))
+            if scope != 'excluded':
+                dates['all'] = max(day, dates.get('all', ''))
     return dates
+
+
+def latest_paper_dates(papers, today):
+    return _latest_paper_days(papers, today, 'published_at')
+
+
+def latest_paper_collected_dates(papers, today):
+    return _latest_paper_days(papers, today, 'collected_date')
+
+
 AI = re.compile(r'\b(?:LLMs?|large language models?|language models?|machine learning|deep learning|neural(?:[- ]network)?s?|reinforcement learning|graph neural|artificial intelligence|generative (?:AI|models?)|AI|DNNs?|CNNs?|neuromorphic|spiking|autoencoders?|GNNs?|bayesian optimization)\b', re.I)
 LEARNING = re.compile(r'\b(?:(?:LLMs?|large language models?|language models?)[- ](?:based|guided|driven|assisted|orchestrated|augmented|training)|machine learning(?!\s*(?:\(|applications|workloads))|deep learning|reinforcement learning|graph neural|graph networks?|(?:deep|recurrent|convolutional) neural networks?|(?:using|via|based on).{0,35}neural networks?|neural[- ]network[- ]based|[CD]NN[- ]based|physics[- ]informed|generative (?:AI|models?)|AI[- ](?:aided|assisted|driven|based)|GNNs?|autoencoders?|bayesian optimization|flow matching|XGBoost|knowledge distillation|agentic|multi[- ]agent|transformer[- ]based|fine[- ]tuning|train\w*.{0,25}LLMs?)\b', re.I)
 DESIGN = {

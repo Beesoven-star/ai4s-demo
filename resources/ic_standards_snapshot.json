@@ -1,0 +1,391 @@
+{
+  "verified_on": "2026-12-05",
+  "events": [
+    {
+      "source": "ucie",
+      "family": "ucie",
+      "version": "4.0",
+      "status": "released",
+      "revision": "",
+      "date": "2026-11-12",
+      "title": "UCIe Consortium Advances from Chiplet Connectivity to System-Level Integration with UCIe 4.0 Specification",
+      "url": "https://www.uciexpress.org/_files/ugd/0c1418_970201e6ba294a0fa690ae864082fc46.pdf"
+    },
+    {
+      "source": "ucie",
+      "family": "ucie",
+      "version": "3.0",
+      "status": "released",
+      "revision": "",
+      "date": "2025-08-05",
+      "title": "UCIe Consortium Releases 3.0 Specification With 64 GT/s Performance and Enhanced Manageability",
+      "url": "https://www.uciexpress.org/_files/ugd/8dc731_ae67289d0ec646cdba5c1aee245538b3.pdf"
+    },
+    {
+      "source": "ucie",
+      "family": "ucie",
+      "version": "2.0",
+      "status": "released",
+      "revision": "",
+      "date": "2024-08-06",
+      "title": "UCIe Consortium Releases 2.0 Specification Supporting Manageability System Architecture and 3D Packaging",
+      "url": "https://www.uciexpress.org/_files/ugd/0c1418_c9fb71cbbd4644e3b73b123216fa2e52.pdf"
+    },
+    {
+      "source": "ucie",
+      "family": "ucie",
+      "version": "1.1",
+      "status": "released",
+      "revision": "",
+      "date": "2023-08-08",
+      "title": "UCIe™ (Universal Chiplet Interconnect Express™) Consortium Releases its 1.1 Specification",
+      "url": "https://www.uciexpress.org/_files/ugd/0c1418_8d510315b6634eba9cb42817f7602460.pdf"
+    },
+    {
+      "source": "pcie_catalog",
+      "family": "pcie",
+      "version": "7.1",
+      "status": "released",
+      "revision": "",
+      "date": "2026-09-17",
+      "title": "PCI Express Base Specification Revision 7.1",
+      "url": "https://pcisig.com/specification/pci-express-base-specification-revision-71"
+    },
+    {
+      "source": "pcie_catalog",
+      "family": "pcie",
+      "version": "6.5",
+      "status": "released",
+      "revision": "",
+      "date": "2026-09-17",
+      "title": "PCI Express Base Specification Revision 6.5",
+      "url": "https://pcisig.com/specification/pci-express-base-specification-revision-65"
+    },
+    {
+      "source": "pcie_catalog",
+      "family": "pcie",
+      "version": "6.4",
+      "status": "released",
+      "revision": "",
+      "date": "2025-06-11",
+      "title": "PCI Express Base Specification Revision 6.4",
+      "url": "https://pcisig.com/PCIExpress/Spec/Base/_6.4"
+    },
+    {
+      "source": "pcie_catalog",
+      "family": "pcie",
+      "version": "7.0",
+      "status": "released",
+      "revision": "",
+      "date": "2025-06-11",
+      "title": "PCI Express Base Specification Revision 7.0",
+      "url": "https://pcisig.com/PCIExpress/Spec/Base/_7.0"
+    },
+    {
+      "source": "pcie_catalog",
+      "family": "pcie",
+      "version": "6.3",
+      "status": "released",
+      "revision": "",
+      "date": "2025-01-15",
+      "title": "PCI Express Base Specification Revision 6.3",
+      "url": "https://pcisig.com/PCIExpress/Spec/Base/_6.3"
+    },
+    {
+      "source": "pcie_catalog",
+      "family": "pcie",
+      "version": "6.2",
+      "status": "released",
+      "revision": "",
+      "date": "2024-02-12",
+      "title": "PCI Express Base Specification Revision 6.2",
+      "url": "https://pcisig.com/PCIExpress/Specs/Base/_6.2"
+    },
+    {
+      "source": "pcie_catalog",
+      "family": "pcie",
+      "version": "6.1",
+      "status": "released",
+      "revision": "",
+      "date": "2023-07-24",
+      "title": "PCI Express Base Specification Revision 6.1",
+      "url": "https://pcisig.com/PCIExpress/Specs/Base/_6.1"
+    },
+    {
+      "source": "pcie_catalog",
+      "family": "pcie",
+      "version": "6.0.1",
+      "status": "released",
+      "revision": "",
+      "date": "2022-09-13",
+      "title": "PCI Express Base Specification Revision 6.0.1, Version 1.0",
+      "url": "https://pcisig.com/PCIExpress/Specs/Base/_6.0.1_1.0"
+    },
+    {
+      "source": "pcie_catalog",
+      "family": "pcie",
+      "version": "6.0",
+      "status": "released",
+      "revision": "",
+      "date": "2022-01-11",
+      "title": "PCI Express Base Specification Revision 6.0, Version 1.0",
+      "url": "https://pcisig.com/PCIExpress/Specs/Base/_6.0_1.0"
+    },
+    {
+      "source": "pcie_catalog",
+      "family": "pcie",
+      "version": "5.0",
+      "status": "released",
+      "revision": "",
+      "date": "2019-05-28",
+      "title": "PCI Express Base Specification Revision 5.0, Version 1.0",
+      "url": "https://pcisig.com/PCIExpress/Specs/Base/_5.0_1.0"
+    },
+    {
+      "source": "pcie_catalog",
+      "family": "pcie",
+      "version": "4.0",
+      "status": "released",
+      "revision": "",
+      "date": "2017-10-05",
+      "title": "PCI Express Base Specification Revision 4.0, Version 1.0",
+      "url": "https://pcisig.com/PCIExpress/Specs/Base/_4.0_1.0"
+    },
+    {
+      "source": "pcie_catalog",
+      "family": "pcie",
+      "version": "3.1a",
+      "status": "released",
+      "revision": "",
+      "date": "2015-12-07",
+      "title": "PCI Express Base Specification Revision 3.1a",
+      "url": "https://pcisig.com/PCIExpress/Specs/Base/_3.1a"
+    },
+    {
+      "source": "pcie_catalog",
+      "family": "pcie",
+      "version": "3.0",
+      "status": "released",
+      "revision": "",
+      "date": "2010-11-10",
+      "title": "PCI Express Base Specification Revision 3.0",
+      "url": "https://pcisig.com/PCIExpress/Specs/Base/_3.0"
+    },
+    {
+      "source": "pcie_catalog",
+      "family": "pcie",
+      "version": "2.1",
+      "status": "released",
+      "revision": "",
+      "date": "2009-03-04",
+      "title": "PCI Express Base Specification Revision 2.1",
+      "url": "https://pcisig.com/PCIExpress/Specs/Base/_2.1"
+    },
+    {
+      "source": "pcie_catalog",
+      "family": "pcie",
+      "version": "2.0",
+      "status": "released",
+      "revision": "",
+      "date": "2006-12-20",
+      "title": "PCI Express Base Specification Revision 2.0",
+      "url": "https://pcisig.com/PCIExpress/Specs/Base/_2.0"
+    },
+    {
+      "source": "pcie_catalog",
+      "family": "pcie",
+      "version": "1.1",
+      "status": "released",
+      "revision": "",
+      "date": "2005-03-08",
+      "title": "PCI Express Base Specification Revision 1.1",
+      "url": "https://pcisig.com/PCIExpress/Specs/Base/_1.1"
+    },
+    {
+      "source": "pcie_newsroom",
+      "family": "pcie",
+      "version": "8.0",
+      "status": "draft",
+      "revision": "0.5",
+      "date": "2026-05-01",
+      "title": "PCIe® 8.0 Specification, Draft 0.5 Now Available: On Track for 256.0 GT/s Transfer Speeds by 2028",
+      "url": "https://pcisig.com/blog/pcier-80-specification-draft-05-now-available-track-2560-gts-transfer-speeds-2028"
+    },
+    {
+      "source": "pcie_releases",
+      "family": "pcie",
+      "version": "8.0",
+      "status": "announced",
+      "revision": "",
+      "date": "2025-08-05",
+      "title": "PCI-SIG® Announces PCI Express® 8.0 Specification to Reach 256.0 GT/s",
+      "url": "https://pcisig.com/newsroom/news-releases"
+    },
+    {
+      "source": "pcie_releases",
+      "family": "pcie",
+      "version": "7.0",
+      "status": "released",
+      "revision": "",
+      "date": "2025-06-11",
+      "title": "PCI-SIG® Releases PCIe® 7.0 Specification to Support the Bandwidth Demands of Artificial Intelligence at 128.0 GT/s Transfer Rates",
+      "url": "https://pcisig.com/newsroom/news-releases"
+    },
+    {
+      "source": "jedec_news",
+      "family": "ddr",
+      "version": "6",
+      "status": "announced",
+      "revision": "",
+      "date": "2026-11-18",
+      "title": "JEDEC® Previews Next-Generation DDR6 DRAM: Higher Performance, Greater Capacity, Improved Power Efficiency and Data-Center-Class Reliability",
+      "url": "https://www.jedec.org/news/pressreleases/jedec%C2%AE-previews-next-generation-ddr6-dram-higher-performance-greater-capacity"
+    },
+    {
+      "source": "jedec_news",
+      "family": "hbm",
+      "version": "4",
+      "status": "released",
+      "revision": "",
+      "date": "2026-07-13",
+      "title": "New JEDEC® SPHBM4 Standard Enables HBM4-Class Bandwidth on Organic Substrates",
+      "url": "https://www.jedec.org/news/pressreleases/new-jedec%C2%AE-sphbm4-standard-enables-hbm4-class-bandwidth-organic-substrates",
+      "document": "JESD330-4",
+      "series": "SPHBM"
+    },
+    {
+      "source": "jedec_memory",
+      "family": "hbm",
+      "version": "4",
+      "status": "released",
+      "revision": "",
+      "date": "2026-06",
+      "title": "Standard Package High Bandwidth Memory (SPHBM4) DRAM",
+      "url": "https://www.jedec.org/standards-documents/docs/jesd330-4",
+      "document": "JESD330-4",
+      "series": "SPHBM",
+      "edition": "1.0"
+    },
+    {
+      "source": "jedec_memory",
+      "family": "hbm",
+      "version": "4",
+      "status": "released",
+      "revision": "",
+      "date": "2025-12",
+      "title": "High Bandwidth Memory (HBM4) DRAM",
+      "url": "https://www.jedec.org/standards-documents/docs/jesd270-4a",
+      "document": "JESD270-4A",
+      "edition": "1.1"
+    },
+    {
+      "source": "jedec_memory",
+      "family": "ddr",
+      "version": "5",
+      "status": "released",
+      "revision": "",
+      "date": "2025-11",
+      "title": "DDR5 SDRAM",
+      "url": "https://www.jedec.org/standards-documents/docs/jesd79-5d",
+      "document": "JESD79-5D",
+      "edition": "1.41"
+    },
+    {
+      "source": "jedec_news",
+      "family": "hbm",
+      "version": "4",
+      "status": "released",
+      "revision": "",
+      "date": "2025-04-16",
+      "title": "JEDEC and Industry Leaders Release the HBM4 Standard",
+      "url": "https://business.times-online.com/times-online/article/bizwire-2025-4-16-jedec-and-industry-leaders-collaborate-to-release-jesd270-4-hbm4-standard-advancing-bandwidth-efficiency-and-capacity-for-ai-and-hpc",
+      "document": "JESD270-4"
+    },
+    {
+      "source": "jedec_memory",
+      "family": "hbm",
+      "version": "3",
+      "status": "released",
+      "revision": "",
+      "date": "2025-04",
+      "title": "High Bandwidth Memory (HBM3) DRAM",
+      "url": "https://www.jedec.org/standards-documents/docs/jesd238b01",
+      "document": "JESD238B.01"
+    },
+    {
+      "source": "jedec_news",
+      "family": "hbm",
+      "version": "4",
+      "status": "announced",
+      "revision": "",
+      "date": "2024-07-10",
+      "title": "JEDEC Approaches Finalization of the HBM4 Standard",
+      "url": "https://markets.chroniclejournal.com/chroniclejournal/article/bizwire-2024-7-10-jedec-approaches-finalization-of-hbm4-standard-eyes-future-innovations"
+    },
+    {
+      "source": "jedec_news",
+      "family": "ddr",
+      "version": "5",
+      "status": "released",
+      "revision": "",
+      "date": "2024-04-17",
+      "title": "JEDEC Publishes the DDR5 SDRAM Standard Update",
+      "url": "https://markets.financialcontent.com/wss/article/bizwire-2024-4-17-jedec-updates-jesd79-5c-ddr5-sdram-standard-elevating-performance-and-security-for-next-gen-technologies",
+      "document": "JESD79-5C"
+    },
+    {
+      "source": "jedec_news",
+      "family": "hbm",
+      "version": "3",
+      "status": "released",
+      "revision": "",
+      "date": "2022-01-27",
+      "title": "JEDEC Publishes HBM3",
+      "url": "https://markets.financialcontent.com/wedbush/article/bizwire-2022-1-27-jedec-publishes-hbm3-update-to-high-bandwidth-memory-hbm-standard",
+      "document": "JESD238"
+    },
+    {
+      "source": "jedec_news",
+      "family": "ddr",
+      "version": "5",
+      "status": "released",
+      "revision": "",
+      "date": "2021-10-26",
+      "title": "JEDEC Publishes a DDR5 SDRAM Standard Update",
+      "url": "https://markets.chroniclejournal.com/chroniclejournal/article/bizwire-2021-10-26-jedec-publishes-update-to-ddr5-sdram-standard-used-in-high-performance-computing-applications",
+      "document": "JESD79-5A"
+    },
+    {
+      "source": "jedec_memory",
+      "family": "ddr",
+      "version": "4",
+      "status": "released",
+      "revision": "",
+      "date": "2021-07",
+      "title": "DDR4 SDRAM Standard",
+      "url": "https://www.jedec.org/standards-documents/docs/jesd79-4a",
+      "document": "JESD79-4D"
+    },
+    {
+      "source": "jedec_news",
+      "family": "ddr",
+      "version": "5",
+      "status": "released",
+      "revision": "",
+      "date": "2020-07-14",
+      "title": "JEDEC Publishes the DDR5 Standard",
+      "url": "https://www.jedec.org/news/pressreleases/jedec-publishes-new-ddr5-standard-advancing-next-generation-high-performance",
+      "document": "JESD79-5"
+    },
+    {
+      "source": "jedec_memory",
+      "family": "hbm",
+      "version": "5",
+      "status": "development",
+      "revision": "",
+      "date": "",
+      "title": "HBM5 in development at JEDEC",
+      "url": "https://www.jedec.org/category/technology-focus-area/main-memory-ddr-sdram"
+    }
+  ]
+}

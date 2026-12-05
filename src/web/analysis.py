@@ -1,19 +1,49 @@
 """Evidence preview, model connection, and asynchronous analysis API."""
+import os
+
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import Response
 from pydantic import BaseModel, ConfigDict, Field
 
-from src import analysis_connection
-from src.research_analysis import Filters, MAX_SOURCES, select, export_markdown
+from src import analysis_connection, research_question_followup
+from src.research_analysis import Filters, MAX_SOURCES, select, export_markdown, filter_options
 
 router=APIRouter(prefix='/api/analysis',tags=['research analysis'])
 
 
+def require_research_questions():
+    if os.environ.get('DNEWS_RESEARCH_DOMAIN') != 'ic':
+        raise HTTPException(404, '当前工作台不提供在研问题')
+
+
+@router.get('/questions')
+def research_questions(request: Request):
+    require_research_questions()
+    return request.app.state.research_analysis.list_questions()
+
+
+@router.get('/questions/follow-up')
+def research_question_materials(request: Request):
+    require_research_questions()
+    service = request.app.state.research_analysis
+    return {'lookback_days': research_question_followup.LOOKBACK_DAYS,
+            'questions': research_question_followup.for_questions(service.db_path, service.list_questions())}
+
+
+@router.post('/runs/{run_id}/question')
+def save_question(run_id: str, request: Request):
+    require_research_questions()
+    try:
+        return request.app.state.research_analysis.save_question(run_id)
+    except KeyError:
+        raise HTTPException(404, '分析记录不存在')
+    except ValueError:
+        raise HTTPException(409, '请从已完成且通过引用核验的报告收录问题')
+
+
 @router.get('/options')
-async def options():
-    from src.ic_research import TOPICS
-    from src.discovery import _now
-    return {'topics':TOPICS,'max_sources':MAX_SOURCES,'today':_now()[:10]}
+def options(request: Request):
+    return filter_options(request.app.state.research_analysis.db_path)
 
 
 @router.get('/connection')
@@ -41,8 +71,11 @@ async def test_connection():
 
 
 @router.post('/preview')
-async def preview(filters:Filters):
-    return select(filters)
+def preview(filters: Filters, request: Request):
+    try:
+        return select(filters, request.app.state.research_analysis.db_path)
+    except ValueError as error:
+        raise HTTPException(422, str(error)) from error
 
 
 class Start(BaseModel):

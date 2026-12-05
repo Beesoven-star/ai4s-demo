@@ -165,7 +165,7 @@ def _feed_doi(node: ET.Element) -> str | None:
     return None
 
 
-def parse_feed(payload: bytes | str, source: dict, collected_at: str) -> list[dict]:
+def parse_feed(payload: bytes | str, source: dict, collected_at: str, *, base_url: str = '') -> list[dict]:
     root = ET.fromstring(payload)
     atom = root.tag == f"{{{NS['atom']}}}feed"
     if not atom and root.tag.rsplit("}", 1)[-1].lower() not in {"rss", "rdf", "rdf:rdf"}:
@@ -193,7 +193,7 @@ def parse_feed(payload: bytes | str, source: dict, collected_at: str) -> list[di
         if source["content_type"] == "news":
             words = abstract.split()
             abstract = " ".join(words[:140]) + (" …" if len(words) > 140 else "")
-        url = _safe_url(url)
+        url = _safe_url(urljoin(base_url, url) if base_url and url else url)
         if not title or not url:
             continue
         published = parse_date(raw_date, target_timezone=publication_timezone)
@@ -227,7 +227,12 @@ def parse_feed(payload: bytes | str, source: dict, collected_at: str) -> list[di
             if doi:
                 item["doi"] = doi
             item["date_kind"] = "arxiv_first_submission" if published else "unknown"
-            item["authors"] = [n.findtext("atom:name", default="", namespaces=NS) for n in node.findall("atom:author", NS)]
+            authors = node.findall("atom:author", NS)
+            item["authors"] = [author.findtext("atom:name", default="", namespaces=NS) for author in authors]
+            affiliations = [plain_text(''.join(value.itertext())) for author in authors
+                            for value in author.findall("arxiv:affiliation", NS)]
+            if names := list(dict.fromkeys(filter(None, affiliations))):
+                item['affiliations'] = names
             item["publication_status"] = "preprint_record"
             item["updated_at_source"] = _feed_value(node, "atom:updated") or None
         results.append(item)
@@ -278,6 +283,7 @@ def parse_crossref(payload: bytes | str, source: dict, collected_at: str) -> lis
             continue
         abstract = clean_abstract(record.get("abstract", ""))
         published, date_kind, year = _crossref_date(record)
+        authors = [author for author in (record.get('author') or []) if isinstance(author, dict)]
         item = {
             "title": title, "url": url, "source": source["name"],
             "journal": plain_text((record.get("container-title") or [""])[0]),
@@ -286,9 +292,13 @@ def parse_crossref(payload: bytes | str, source: dict, collected_at: str) -> lis
             "collected_at": collected_at, "summary": abstract[:1200],
             "abstract_text": abstract or None, "summary_kind": "source",
             "topics": [], "methods": [], "views": [], "relevance": "pending",
-            "authors": [" ".join(filter(None, [a.get("given"), a.get("family")])) for a in record.get("author", [])],
+            "authors": [" ".join(filter(None, [a.get("given"), a.get("family")])) for a in authors],
             "verification_note": "由 Crossref 公开元数据采集，原始出处为 DOI 链接；来源范围初筛，尚未核验全文。" + (" 来源未提供摘要。" if not abstract else ""),
         }
+        affiliations = [plain_text(value.get('name')) for author in authors for value in (author.get('affiliation') or [])
+                        if isinstance(value, dict)]
+        if names := list(dict.fromkeys(filter(None, affiliations))):
+            item['affiliations'] = names
         _journal_venue(item, source)
         item['publication_dates'] = {key: record[key].get('date-parts') for key in
             ('published-online', 'published-print', 'published', 'issued') if isinstance(record.get(key), dict)}
@@ -397,7 +407,8 @@ def request_bytes(url: str, timeout: int = 15, max_bytes: int = 6000000) -> byte
 
 
 def _collect_crossref_journal(source: dict, start: date, end: date, collected_at: str,
-                              timeout: int, max_bytes: int, run_info: dict) -> list[dict]:
+                              timeout: int, max_bytes: int, run_info: dict,
+                              *, date_basis: str = 'pub') -> list[dict]:
     issn = str(source.get("issn") or "").strip().upper()
     endpoint = str(source.get("url") or "").rstrip("/")
     if not re.fullmatch(r"\d{4}-\d{3}[\dX]", issn) or endpoint != f"https://api.crossref.org/journals/{issn}/works":
@@ -408,6 +419,7 @@ def _collect_crossref_journal(source: dict, start: date, end: date, collected_at
         raise ValueError("期刊分页 rows 必须在 1 至 1000 之间，max_pages 必须在 1 至 100 之间")
     coverage = {
         "issn": issn, "window_start": start.isoformat(), "window_end": end.isoformat(),
+        "date_basis": 'publication' if date_basis == 'pub' else 'registration',
         "traversal_sort": "indexed",
         "rows": rows, "max_pages": max_pages, "pages_fetched": 0,
         "items_fetched": 0, "total_results": None, "complete": False, "stop_reason": "in_progress",
@@ -420,7 +432,7 @@ def _collect_crossref_journal(source: dict, start: date, end: date, collected_at
         if page:
             time.sleep(1)
         params = {
-            "filter": f"from-pub-date:{start.isoformat()},until-pub-date:{end.isoformat()},type:journal-article",
+            "filter": f"from-{date_basis}-date:{start.isoformat()},until-{date_basis}-date:{end.isoformat()},type:journal-article",
             # Crossref rejects publication-date sorts when a cursor is used.
             "sort": "indexed", "order": "desc", "rows": rows, "cursor": cursor,
         }
@@ -458,8 +470,9 @@ def _collect_crossref_journal(source: dict, start: date, end: date, collected_at
             "missing_cursor_before_total": "尚未读完总数但未返回后续游标",
             "repeated_cursor_before_total": "后续游标重复，已停止重复请求",
         }[coverage["stop_reason"]]
+        window = '发表日期窗口' if date_basis == 'pub' else 'DOI 登记窗口'
         run_info["coverage_warning"] = (
-            f"{reason}；本轮仅读取期刊日期窗口内 {coverage['items_fetched']}/{coverage['total_results']} 条元数据，"
+            f"{reason}；本轮仅读取期刊{window}内 {coverage['items_fetched']}/{coverage['total_results']} 条元数据，"
             "不能视为完整扫描；零条相关结果也不代表窗口内没有相关论文。"
         )
     return items
@@ -519,7 +532,23 @@ def collect_source(source: dict, settings: dict, start: date, end: date, collect
             params = {"query.title": query, "filter": f"from-pub-date:{start.isoformat()},until-pub-date:{end.isoformat()},type:journal-article", "rows": source.get("max_results", 35)}
             items.extend(parse_crossref(request_bytes(source["url"] + "?" + urlencode(params), timeout, max_bytes), source, collected_at))
     elif kind == "crossref_journal":
-        items = _collect_crossref_journal(source, start, end, collected_at, timeout, max_bytes, run_info if run_info is not None else {})
+        journal_info = run_info if run_info is not None else {}
+        items = _collect_crossref_journal(source, start, end, collected_at, timeout, max_bytes, journal_info)
+        if source.get('include_registered_without_day'):
+            # A recent DOI deposit can carry only a publication year or month.
+            # Keep that precision even when registration supplies a full day.
+            registration_info = {}
+            try:
+                registered = _collect_crossref_journal(
+                    source, start, end, collected_at, timeout, max_bytes, registration_info, date_basis='created')
+                undated = [item for item in registered if not item['published_at']]
+                registration_info['coverage']['without_publication_day'] = len(undated)
+                items.extend(undated)
+            except (OSError, ValueError) as exc:
+                registration_info['coverage_warning'] = f'按 DOI 登记日补查失败：{exc}'
+            journal_info['coverage']['registration'] = registration_info['coverage']
+            if warning := registration_info.get('coverage_warning'):
+                journal_info['coverage_warning'] = ' '.join(filter(None, [journal_info.get('coverage_warning'), warning]))
     elif kind == 'crossref_conference':
         items = _collect_crossref_conference(source, start, end, collected_at, timeout, max_bytes, run_info if run_info is not None else {})
     elif kind == "feed":

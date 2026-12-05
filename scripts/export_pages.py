@@ -9,20 +9,21 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from src.ic_research import analyze, latest_paper_dates, TOPICS, TRACKS, VERSION
+from src.ic_research import analyze, latest_paper_collected_dates, latest_paper_dates, TOPICS, TRACKS, VERSION
 from src.publication_timing import assess, statistics
-from src.research_analysis import news_analysis
+from src.research_analysis import filter_options, news_analysis
 from src.ic_briefing import briefing, event_briefs_by_source, load_snapshot
 from src.ic_observations import classify_for_observation, export_daily_editions, public_catalog
 from src.ic_paper_notes import paper_reading_notes
 from src.ic_editor import publications
+from src.ic_discovery_editorial import apply_editorial
 from src import ic_hotspots, ic_topic_evaluation, ic_topics
 
-ITEM_FIELDS = '''id content_type origin sample_role title authors source journal venue_type venue_name
+ITEM_FIELDS = '''id content_type origin sample_role title authors affiliations source journal venue_type venue_name
 conference_year track url doi arxiv_id published_at publication_year publication_month news_genre
 news_scope news_scope_reason publication_status date_kind collected_at summary summary_kind
 abstract_text abstract_provenance reading_notes topics methods views relevance verification_note verification_mode'''.split()
-RUN_FIELDS = 'id status created_at finished_at filters matched_count source_count counts model report'.split()
+RUN_FIELDS = 'id status created_at finished_at filters filter_labels matched_count source_count counts model report'.split()
 SOURCE_FIELDS = '''ref id content_type title source url doi arxiv_id published_at publication_month
 publication_year collected_at venue_type venue excerpt excerpt_truncated evidence_quality tracks topics classification_basis'''.split()
 TOPIC_FIELDS = '''id name overview question follow_up seeded established category_id
@@ -63,16 +64,20 @@ def export_snapshot(database, output, *, published_analysis=None):
     connection.row_factory = sqlite3.Row
     try:
         connection.execute('BEGIN')
-        rows = connection.execute('SELECT payload,created_at FROM discovery_items ORDER BY published_date DESC,created_at DESC,id').fetchall()
+        rows = connection.execute('SELECT payload,created_at,collected_date FROM discovery_items ORDER BY published_date DESC,created_at DESC,id').fetchall()
         items = []
+        paper_collection_days = []
         for row in rows:
             raw = json.loads(row['payload'])
             item = pick(raw, ITEM_FIELDS)
             item['created_at'] = row['created_at']
             item['ic_ai'] = analyze(raw)
+            if raw['content_type'] == 'paper':
+                paper_collection_days.append(({'collected_date': row['collected_date']}, item['ic_ai']['scope']))
             item['observation_classification'] = classify_for_observation({**raw, 'ic_ai': item['ic_ai']}, catalog=catalog)
             if reading_notes := paper_reading_notes(raw):
                 item['reading_notes'] = reading_notes
+            apply_editorial(item)
             selection = item['ic_ai'] if raw['content_type'] == 'paper' else news_analysis(raw)
             item['analysis_classification'] = pick(selection, ('tracks', 'topic_ids', 'topics', 'scope', 'reviewed_on'))
             item['publication_timing'] = assess(raw, today)
@@ -106,6 +111,7 @@ def export_snapshot(database, output, *, published_analysis=None):
         'venues': sorted({item.get('venue_name') or item.get('journal') for item in items if item.get('venue_name') or item.get('journal')}),
         'literature_scopes': dict(scopes), 'main_papers': scopes['main'], 'archive_papers': scopes['archive'],
         'latest_paper_dates': latest_paper_dates(((item, item['ic_ai']['scope']) for item in papers), today.isoformat()),
+        'latest_paper_collected_dates': latest_paper_collected_dates(paper_collection_days, today.isoformat()),
         'pending_papers': scopes['pending'], 'excluded_papers': scopes['excluded'],
         'publication_audit': statistics([item for item in papers if item['ic_ai']['scope'] != 'excluded'], today),
     }
@@ -118,7 +124,7 @@ def export_snapshot(database, output, *, published_analysis=None):
     }
     snapshot = {
         'schema_version': 1, 'exported_at': stamp.isoformat(timespec='seconds'), 'items': items,
-        'facets': facets, 'reports': reports,
+        'facets': facets, 'reports': reports, 'analysis_options': filter_options(catalog=catalog),
         'exploration': {
             'version': VERSION, 'screened_on': today.isoformat(), 'tracks': TRACKS, 'counts': counts,
             'topics': [{**topic, 'count': sum(topic['id'] in item['ic_ai']['topic_ids'] for item in main)} for topic in TOPICS],

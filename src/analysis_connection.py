@@ -61,8 +61,8 @@ def connection_path():
     return Path(os.environ.get('DNEWS_ANALYSIS_CONNECTION') or ROOT/'.runtime'/'analysis-connection.json')
 
 
-def _stored():
-    path = connection_path()
+def _stored(path=None):
+    path = Path(path) if path else connection_path()
     return json.loads(path.read_text(encoding='utf-8')) if path.exists() else {}
 
 
@@ -71,8 +71,8 @@ def _defaults():
     return {'model': read_settings()['model'], 'base_url':'https://api.deepseek.com'}
 
 
-def credentials():
-    cfg = {**_defaults(), **_stored()}
+def credentials(path=None):
+    cfg = {**_defaults(), **_stored(path)}
     # An OpenAI credential must never be sent to a different vendor by default.
     key = cfg.get('api_key','')
     if not key and urlsplit(cfg['base_url']).hostname == 'api.deepseek.com':

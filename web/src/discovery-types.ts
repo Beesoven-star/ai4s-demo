@@ -20,10 +20,11 @@ export interface PersonalRecord {
 }
 
 export interface DiscoveryItem {
+  editorial_intro?: string
   analysis_classification?: { tracks: string[]; topic_ids: string[]; topics: string[]; scope: string; reviewed_on?: string }
   publication_timing?: {kind: string; label: string; as_of: string; recent_start: string; note: string}
   abstract_provenance?: {source: string; url: string}[]
-  reading_notes?: { basis: 'report' | 'report_excerpt' | 'report_summary' | 'news_listing' | 'source_intro' | 'abstract' | 'abstract_excerpt' | 'abstract_notes_excerpt'; points: { label: string; text: string }[] }
+  reading_notes?: { basis: 'report' | 'report_excerpt' | 'report_summary' | 'news_listing' | 'source_intro' | 'abstract' | 'abstract_excerpt' | 'abstract_notes_excerpt' | 'bibliography'; points: { label: string; text: string }[] }
   published_source_check?: { status: 'original' | 'original_summary' | 'metadata' | 'listing' | 'excerpt' | 'headline'; genre?: string | null; summary?: string; boundary?: string }
   event_briefs?: (WeeklyHighlight & { title: string; sources: { id: string; name: string }[] })[]
   observation_classification?: ICObservationClassification
@@ -35,6 +36,7 @@ export interface DiscoveryItem {
   sample_role?: string
   title: string
   authors?: string[]
+  affiliations?: string[]
   source: string
   journal?: string | null
   venue_type?: 'journal' | 'conference' | 'preprint' | null
@@ -98,6 +100,7 @@ export interface DiscoveryFacets {
   excluded_papers?: number
   literature_scopes?: Record<string,number>
   latest_paper_dates?: Record<string, string>
+  latest_paper_collected_dates?: Record<string, string>
   publication_audit?: {as_of: string; recent_start: string; counts: Record<string,number>; collection_days: Record<string,number>}
   domain?: string
   research_tracks?: Record<string,string>

@@ -1,5 +1,6 @@
 """Verify evidence selection, trustworthy citations and durable analysis jobs."""
 import asyncio
+from contextlib import closing
 from datetime import datetime, timedelta
 import json
 import os
@@ -8,8 +9,8 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import AsyncMock, patch
 
-from src import analysis_connection as connection, discovery
-from src.research_analysis import AnalysisService, Filters, export_markdown, news_analysis, select, validate_report, prompt_for
+from src import analysis_connection as connection, discovery, ic_topics
+from src.research_analysis import AnalysisService, Filters, export_markdown, filter_options, news_analysis, select, validate_report, prompt_for
 from src.analysis_evidence import CitationValidationError, evidence_catalog, original_quote, report_claims
 
 
@@ -57,12 +58,59 @@ class AnalysisTests(unittest.TestCase):
                 'approach':['Compare a controlled baseline.'],'validation':['Measure quality and time.']},
             'limitations':['Only selected metadata and abstracts were available.']}
 
+    def test_promotes_only_completed_report_questions_and_keeps_referenced_material(self):
+        service = AnalysisService(self.db)
+        sources = self.snapshot()['sources']
+        report = self.model_report(sources)
+        run = {'id': 'completed-run', 'created_at': discovery._now(), 'status': 'success',
+               'report': report, 'sources': sources}
+        service._save(run)
+        service._save({**run, 'id': 'failed-run', 'status': 'failed'})
+        self.assertFalse(service.get(run['id'])['question_saved'])
+        self.assertEqual(service.list_questions(), [])
+        with self.assertRaises(ValueError):
+            service.save_question('failed-run')
+        with self.assertRaises(KeyError):
+            service.save_question('missing-run')
+        saved = service.save_question(run['id'])
+        reopened = AnalysisService(self.db)
+        self.assertTrue(reopened.get(run['id'])['question_saved'])
+        self.assertEqual(reopened.save_question(run['id']), saved)
+        self.assertEqual(reopened.list_questions(), [saved])
+        self.assertEqual(saved['question']['text'], report['research_question']['question']['text'])
+        self.assertEqual(saved['question']['evidence'][0]['quote'],
+                         report['research_question']['question']['evidence'][0]['quote'])
+        self.assertEqual([source['ref'] for source in saved['sources']], [sources[0]['ref']])
+        self.assertEqual(saved['sources'][0]['evidence_quality'], sources[0]['evidence_quality'])
+        self.assertEqual(saved['limitations'], report['limitations'])
+
     def test_track_filter_applies_to_papers_and_news(self):
         filters=self.filters.model_copy(update={'research_track':'ai_for_ic'})
         data=select(filters,self.db)
         self.assertEqual(data['counts'],{'paper':1,'news':1})
         self.assertFalse(any(s['title']==self.hardware['title'] for s in data['sources']))
         self.assertNotIn('library',data['sources'][0])
+
+    def test_new_technology_topic_appears_and_selects_linked_material(self):
+        self.assertNotIn('tech:new-memory', {row['id'] for row in filter_options(self.db)['topics']})
+        material = next(row for row in self.snapshot()['sources'] if row['url'] == self.hardware['url'])
+        ic_topics.initialize(self.db)
+        topic = {'id': 'new-memory', 'name': 'Server memory interfaces', 'category_id': 'memory', 'seeded': False,
+                 'events': [{'id': 'progress', 'title': 'Memory interface progress', 'date': self.recent,
+                             'sources': [{'id': material['id'], 'title': material['title']}]}]}
+        with closing(discovery._connect(self.db)) as db, db:
+            db.execute('INSERT INTO ic_technology_topics VALUES (?, ?)', (topic['id'], json.dumps(topic)))
+        options = filter_options(self.db)
+        self.assertIn('tech:memory', {row['id'] for row in options['tracks']})
+        self.assertEqual(next(row for row in options['topics'] if row['id'] == 'tech:new-memory')['track_ids'],
+                         ['tech:memory'])
+        filters = self.filters.model_copy(update={'research_track': 'tech:memory', 'topic': 'tech:new-memory'})
+        result = select(filters, self.db)
+        self.assertEqual([row['id'] for row in result['sources']], [material['id']])
+        self.assertEqual(result['filter_labels']['topic'], topic['name'])
+        self.assertIn(topic['name'], result['sources'][0]['topics'])
+        with self.assertRaisesRegex(ValueError, '专题与研究主线不一致'):
+            select(filters.model_copy(update={'research_track': 'tech:power'}), self.db)
 
     def test_chinese_and_general_design_news_get_conservative_track_labels(self):
         self.assertEqual(news_analysis({**self.news,'title':'AI驱动芯片设计新进展','abstract_text':'','summary':''})['tracks'],['ai_for_ic'])
@@ -87,6 +135,20 @@ class AnalysisTests(unittest.TestCase):
         collected=select(self.filters.model_copy(update={'date_basis':'collected'}),self.db)
         self.assertEqual(collected['total'],5)
         self.assertIn(self.old,[s['published_at'] for s in collected['sources']])
+
+    def test_collection_date_uses_shanghai_day_and_orders_by_collection(self):
+        yesterday = self.today - timedelta(days=1)
+        late = {**self.paper, 'url': 'https://example.org/late-import', 'doi': '10.1234/late-import',
+                'published_at': None, 'collected_at': f'{yesterday}T16:00:00Z'}
+        early = {**self.paper, 'url': 'https://example.org/early-import', 'doi': '10.1234/early-import',
+                 'published_at': self.today.isoformat(), 'collected_at': f'{yesterday}T15:59:59Z'}
+        discovery.upsert_items([late, early], db_path=self.db)
+        filters = self.filters.model_copy(update={'date_basis': 'collected', 'date_from': self.today})
+        today = select(filters, self.db)
+        self.assertIn(late['url'], [source['url'] for source in today['sources']])
+        self.assertNotIn(early['url'], [source['url'] for source in today['sources']])
+        ordered = select(filters.model_copy(update={'date_from': yesterday}), self.db)['sources']
+        self.assertEqual(ordered[-1]['url'], early['url'])
 
     def test_citations_must_exist_and_quotes_match_snapshotted_source(self):
         sources=self.snapshot()['sources']

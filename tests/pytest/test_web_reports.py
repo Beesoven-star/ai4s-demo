@@ -487,11 +487,14 @@ def test_scan_section_aggregates_across_reports(tmp_path):
 
 def test_parse_real_archived_reports():
     """用 news-data/ 真实归档文件做冒烟:全部可解析、标题非空、板块非空"""
-    data_dir = Path(__file__).parent.parent.parent / "news-data"
-    if not data_dir.is_dir():
+    project = Path(__file__).resolve().parents[2]
+    data_dir = project / "news-data"
+    if not any(data_dir.glob("push-*.md")):
+        data_dir = project / "AI4S-Daily-HTML" / "public" / "reports"
+    if not any(data_dir.glob("push-*.md")):
         import pytest
 
-        pytest.skip("news-data 不存在")
+        pytest.skip("本机没有旧版 Markdown 归档样本")
 
     reports = scan_reports(str(data_dir))
     assert reports, "news-data 中应至少有一份报告"

@@ -63,6 +63,25 @@ class DiscoveryCollectorTests(unittest.TestCase):
         self.assertEqual(item["publication_year"], 2025)
         self.assertEqual(item["summary"], "")
 
+    def test_author_affiliations_preserve_only_declared_institutions(self):
+        response = {'status': 'ok', 'message': {'items': [{
+            'title': ['A chip design paper'], 'DOI': '10.1234/affiliations',
+            'publisher': 'Example Press',
+            'author': [
+                {'given': 'Jane', 'family': 'Doe', 'affiliation': [{'name': 'Example EDA Lab'}, {'name': 'Example University'}]},
+                {'given': 'John', 'family': 'Doe', 'affiliation': [{'name': 'Example EDA Lab'}, {'id': []}]},
+            ],
+        }]}}
+        paper = parse_crossref(json.dumps(response), {'name': 'Crossref'}, self.now)[0]
+        self.assertEqual(paper['affiliations'], ['Example EDA Lab', 'Example University'])
+        payload = ('<feed xmlns="http://www.w3.org/2005/Atom" xmlns:arxiv="http://arxiv.org/schemas/atom">'
+                   '<entry><id>https://arxiv.org/abs/2610.10000</id><title>RTL design</title>'
+                   '<link rel="alternate" href="https://arxiv.org/abs/2610.10000"/>'
+                   '<author><name>Jane Doe</name><arxiv:affiliation>Example EDA Lab</arxiv:affiliation></author>'
+                   '</entry></feed>')
+        preprint = parse_feed(payload, {'name': 'arXiv', 'kind': 'arxiv', 'content_type': 'paper'}, self.now)[0]
+        self.assertEqual(preprint['affiliations'], ['Example EDA Lab'])
+
     def test_window_and_relevance_are_separate_conditions(self):
         start, end = date(2026, 10, 8), date(2026, 11, 6)
         self.assertTrue(in_window({"published_at": "2026-10-08"}, start, end))
@@ -235,6 +254,37 @@ class JournalCollectorTests(unittest.TestCase):
         self.assertTrue(info["coverage"]["complete"])
         self.assertEqual(info["coverage"]["total_results"], 0)
         self.assertNotIn("coverage_warning", info)
+
+    def test_registered_paper_keeps_its_publication_precision(self):
+        info = {}
+        registered = json.loads(self.response(['Molecular representation', 'Molecular property prediction'], 2))
+        first = registered['message']['items'][0]
+        first.pop('published-online')
+        first['published'] = {'date-parts': [[2026]]}
+        first['created'] = {'date-parts': [[2026, 11, 3]]}
+        payloads = [self.response([], 0), json.dumps(registered).encode()]
+        source = {**self.source, 'include_registered_without_day': True, 'initial_literature_scope': 'archive'}
+        with patch('scripts.collect_discovery.request_bytes', side_effect=payloads) as request:
+            items = self.collect(source, info)
+        self.assertEqual(len(items), 1)
+        self.assertEqual(items[0]['title'], 'Molecular representation')
+        self.assertIsNone(items[0]['published_at'])
+        self.assertEqual(items[0]['publication_year'], 2026)
+        self.assertEqual(items[0]['date_kind'], 'year_only')
+        self.assertEqual(items[0]['ingestion_scope'], 'archive')
+        self.assertIn('from-created-date:2026-10-08', parse_qs(urlparse(request.call_args.args[0]).query)['filter'][0])
+        self.assertEqual(info['coverage']['registration']['without_publication_day'], 1)
+
+    def test_registration_error_preserves_primary_results(self):
+        info = {}
+        source = {**self.source, 'include_registered_without_day': True}
+        payloads = [self.response(['Molecular representation'], 1), OSError('Temporary failure')]
+        with patch('scripts.collect_discovery.request_bytes', side_effect=payloads):
+            items = self.collect(source, info)
+        self.assertEqual([item['title'] for item in items], ['Molecular representation'])
+        self.assertTrue(info['coverage']['complete'])
+        self.assertFalse(info['coverage']['registration']['complete'])
+        self.assertIn('按 DOI 登记日补查失败', info['coverage_warning'])
 
     def test_cursor_termination_does_not_claim_complete_before_total(self):
         cases = [

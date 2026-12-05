@@ -11,6 +11,7 @@ from starlette.concurrency import run_in_threadpool
 from src import discovery as store
 from src import library
 from src.discovery_collection import CollectionBusyError
+from src.ic_discovery_editorial import apply_editorial
 
 
 router = APIRouter(prefix="/api/discovery", tags=["discovery"])
@@ -143,12 +144,16 @@ async def discovery_items(
     offset: int = Query(0, ge=0),
 ):
     try:
-        return store.list_items(
+        result = store.list_items(
             q=q, content_type=content_type, topic=topic, date_from=date_from,
             date_to=date_to, date_basis=date_basis, origin=origin,
             limit=limit, offset=offset, venue=venue, publication_kind=publication_kind, research_track=research_track,
             literature_scope=literature_scope, publication_period=publication_period, news_scope=news_scope,
         )
+        if os.environ.get('DNEWS_RESEARCH_DOMAIN') == 'ic':
+            for item in result['items']:
+                apply_editorial(item)
+        return result
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
@@ -158,16 +163,18 @@ async def discovery_item(item_id: str):
     item = store.get_item(item_id)
     if item is None:
         raise HTTPException(status_code=404, detail="资料条目不存在")
-    if os.environ.get('DNEWS_RESEARCH_DOMAIN') == 'ic':
+    is_ic = os.environ.get('DNEWS_RESEARCH_DOMAIN') == 'ic'
+    if is_ic:
         from src.ic_observations import classify_for_observation
         from src.ic_topics import discovery_catalog
         from src.ic_paper_analysis import read_notes
         from src.ic_paper_notes import paper_reading_notes
         item['observation_classification'] = classify_for_observation(item, catalog=discovery_catalog())
-        if item['content_type'] == 'paper':
+        apply_editorial(item)
+        if item['content_type'] == 'paper' and 'editorial_intro' not in item:
             if reading_notes := read_notes(item_id) or paper_reading_notes(item):
                 item['reading_notes'] = reading_notes
-    if item['content_type'] == 'news' and os.environ.get('DNEWS_RESEARCH_DOMAIN') == 'ic':
+    if item['content_type'] == 'news' and is_ic:
         from src.ic_briefing import event_briefs_for_source
         from src.ic_editor import published_source_check
         from src.ic_news_analysis import read_notes

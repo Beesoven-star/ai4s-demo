@@ -4,11 +4,15 @@ import { useRoute } from 'vue-router'
 import { getTechnologyTopic, type TechnologyEvent, type TechnologyTopicDetail } from '../api/ic-editor'
 import { newsGenreLabel, readingBasisLabel, safeExternalUrl } from '../api/discovery'
 import { unreadTopicEvents, useTopicFollow } from '../composables/useTopicFollow'
+import { topicEvidenceMarkdown } from '../topic-evidence-export'
+import TopicEvaluationCard from '../components/TopicEvaluationCard.vue'
 
 const props = defineProps<{ topicId: string }>()
 const topic = ref<TechnologyTopicDetail | null>(null)
 const error = ref('')
 const unreadIds = ref<string[]>([])
+const selectingEvidence = ref(false)
+const selectedEvents = ref<string[]>([])
 const route = useRoute()
 const { followed, seen, error: followError, setFollowed, markViewed } = useTopicFollow(() => props.topicId)
 let controller: AbortController | undefined
@@ -27,7 +31,11 @@ async function load() {
     if (!request.signal.aborted) error.value = cause instanceof Error ? cause.message : '读取专题失败'
   }
 }
-watch(() => props.topicId, load, { immediate: true })
+watch(() => props.topicId, () => {
+  selectingEvidence.value = false
+  selectedEvents.value = []
+  void load()
+}, { immediate: true })
 watch([topic, followed], ([record, isFollowed]) => {
   unreadIds.value = []
   if (!record || record.id !== props.topicId || !isFollowed) return
@@ -46,6 +54,20 @@ watch([topic, () => route.query.progress], async ([record, progress]) => {
 function evidenceUrl(event: TechnologyEvent, sourceId: string) {
   const source = event.sources.find(row => row.id === sourceId)
   return source ? safeExternalUrl(source.url) : null
+}
+
+function exportEvidence() {
+  const current = topic.value
+  if (!current) return
+  const events = current.events.filter(event => selectedEvents.value.includes(event.id))
+  if (!events.length) return
+  const file = new Blob([topicEvidenceMarkdown(current, events)], { type: 'text/markdown;charset=utf-8' })
+  const url = URL.createObjectURL(file)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = current.name.replace(/[<>:"/\\|?*]/g, '_') + ' - 证据.md'
+  link.click()
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
 onBeforeUnmount(() => controller?.abort())
@@ -76,17 +98,42 @@ onBeforeUnmount(() => controller?.abort())
         <p v-if="followError" role="alert" class="mt-2 text-sm text-red-700 dark:text-red-400">{{ followError }}</p>
         <RouterLink v-if="topic.merged_into" :to="{ name: 'ic-technology-topic', params: { topicId: topic.merged_into } }"
           class="mt-3 inline-block text-sm text-accent hover:underline">前往合并后的专题 →</RouterLink>
+        <p v-if="topic.question?.trim()" class="mt-3 text-sm font-medium leading-6">{{ topic.question }}</p>
+        <details v-if="topic.overview?.trim() || topic.follow_up?.trim()" class="mt-3 text-sm">
+          <summary class="w-fit cursor-pointer text-accent">研究范围与待验证事项</summary>
+          <p v-if="topic.overview?.trim()" class="mt-2 break-words leading-7 text-stone-700 dark:text-stone-300">{{ topic.overview }}</p>
+          <p v-if="topic.follow_up?.trim()" class="mt-2 break-words leading-7 text-stone-700 dark:text-stone-300"><strong class="mr-2 font-medium">待验证</strong>{{ topic.follow_up }}</p>
+        </details>
+        <details v-if="topic.evaluation" class="mt-3 text-sm">
+          <summary class="w-fit cursor-pointer text-accent">查看技术评价</summary>
+          <TopicEvaluationCard :evaluation="topic.evaluation" />
+        </details>
       </header>
       <section aria-labelledby="topic-events">
-        <div class="mb-3 flex flex-wrap items-baseline gap-x-3 gap-y-1">
-          <h3 id="topic-events" class="font-serif text-xl font-bold">{{ topic.status === 'history' ? '历史时间线与出处' : '时间线与出处' }}</h3>
-          <p v-if="topic.events.length" class="text-sm text-stone-600 dark:text-stone-400">共 {{ topic.events.length }} 条进展</p>
+        <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+            <h3 id="topic-events" class="font-serif text-xl font-bold">进展与出处</h3>
+            <p v-if="topic.events.length" class="text-sm text-stone-600 dark:text-stone-400">{{ topic.events.length }} 条</p>
+          </div>
+          <button v-if="topic.events.length" type="button" :aria-expanded="selectingEvidence" aria-controls="topic-evidence-controls"
+            class="rounded-md border border-stone-300 px-3 py-1.5 text-sm text-accent dark:border-stone-700"
+            @click="selectingEvidence = !selectingEvidence">{{ selectingEvidence ? '取消导出' : '导出证据' }}</button>
         </div>
-        <p v-if="!topic.events.length" class="text-sm text-stone-600 dark:text-stone-400">暂无可显示的进展。</p>
+        <div v-show="selectingEvidence" id="topic-evidence-controls" class="mb-3 flex flex-wrap items-center gap-3 text-sm">
+          <span aria-live="polite">已选 {{ selectedEvents.length }} 条</span>
+          <button type="button" class="text-accent hover:underline" @click="selectedEvents = topic.events.map(event => event.id)">全选</button>
+          <button v-if="selectedEvents.length" type="button" class="text-accent hover:underline" @click="selectedEvents = []">清空</button>
+          <button type="button" class="rounded-md bg-accent px-3 py-1.5 text-white disabled:opacity-50"
+            :disabled="!selectedEvents.length" @click="exportEvidence">下载 Markdown</button>
+        </div>
+        <p v-if="!topic.events.length" class="text-sm text-stone-600 dark:text-stone-400">暂无进展</p>
         <ol v-else class="divide-y divide-stone-200 rounded-lg border border-stone-200 bg-white dark:divide-stone-800 dark:border-stone-800 dark:bg-stone-900">
           <li v-for="event in topic.events" :id="'topic-progress-' + event.id" :key="event.id" tabindex="-1"
             class="scroll-mt-4 p-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent sm:p-5">
             <p class="text-xs text-stone-600 dark:text-stone-400"><time :datetime="event.date">{{ event.date }}</time><span v-if="unreadIds.includes(event.id)" class="ml-2 font-semibold text-accent">新进展</span></p>
+            <label v-if="selectingEvidence" class="mt-2 inline-flex items-center gap-2 text-sm text-stone-700 dark:text-stone-300">
+              <input v-model="selectedEvents" type="checkbox" :value="event.id" :aria-label="'导出：' + event.title">纳入导出
+            </label>
             <h4 class="mt-1 break-words font-semibold">{{ event.title }}</h4>
             <p v-if="event.stage" class="mt-1 text-sm font-medium text-stone-700 dark:text-stone-300">{{ event.stage }}</p>
             <p v-if="event.summary" class="mt-2 text-sm leading-7 text-stone-700 dark:text-stone-300">{{ event.summary }}</p>

@@ -17,7 +17,7 @@ def _git_ok(repo, *args):
 def _make_site_repo(tmp_path):
     """建 bare 远端 + 克隆出静态站仓库结构,返回 (repo, remote)"""
     remote = tmp_path / "remote.git"
-    subprocess.run(["git", "init", "--bare", str(remote)], check=True, capture_output=True)
+    subprocess.run(["git", "init", "--bare", "--initial-branch=main", str(remote)], check=True, capture_output=True)
     repo = tmp_path / "site"
     subprocess.run(["git", "clone", str(remote), str(repo)], check=True, capture_output=True)
     _git_ok(repo, "config", "user.name", "test")
@@ -66,13 +66,22 @@ class TestMirrorReports:
         assert added == []
         assert removed == []
 
+    def test_empty_source_keeps_public_archive(self, tmp_path):
+        src = tmp_path / "news-data"
+        dest = tmp_path / "reports"
+        src.mkdir()
+        dest.mkdir()
+        report = dest / "push-2026-08-21-08-00-00.md"
+        report.write_text("已发布", encoding="utf-8")
+        assert _mirror_reports(str(src), str(dest)) == ([], [])
+        assert report.read_text(encoding="utf-8") == "已发布"
 
 class TestSyncReportsToSite:
     def test_disabled_noop(self, tmp_path):
         repo, remote = _make_site_repo(tmp_path)
         sync_reports_to_site(_config(tmp_path, repo, enabled=False))
         log = subprocess.run(
-            ["git", "-C", str(remote), "log", "--oneline"], capture_output=True, text=True
+            ["git", "-C", str(remote), "log", "--oneline"], capture_output=True, encoding="utf-8"
         ).stdout
         assert "同步报告" not in log
 
@@ -101,13 +110,13 @@ class TestSyncReportsToSite:
 
         assert (repo / "public" / "reports" / "push-2026-08-21-08-00-00.md").exists()
         remote_log = subprocess.run(
-            ["git", "-C", str(remote), "log", "--oneline"], capture_output=True, text=True
+            ["git", "-C", str(remote), "log", "--oneline"], capture_output=True, encoding="utf-8"
         ).stdout
         assert "同步报告" in remote_log
         # 远端内容可读回
         show = subprocess.run(
             ["git", "-C", str(remote), "show", "main:public/reports/push-2026-08-21-08-00-00.md"],
-            capture_output=True, text=True,
+            capture_output=True, encoding="utf-8",
         ).stdout
         assert show == "今日早报"
 
