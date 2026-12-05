@@ -89,10 +89,8 @@ onBeforeUnmount(() => {
 </script>
 <template>
   <div>
-    <p class="text-[11px] font-semibold tracking-[0.22em] text-accent">PERSONAL RESEARCH LIBRARY</p>
-    <h2 class="mt-3 font-serif text-3xl font-bold">我的收藏</h2>
-    <p class="mt-3 text-sm leading-7 text-stone-500">保存值得继续阅读的论文与动态，记录自己的判断和阅读进度。</p>
-    <p v-if="IS_STATIC" class="mt-2 text-xs leading-6 text-stone-500">收藏和备注保存在当前浏览器，刷新或关闭网页后仍保留。清除网站数据或结束无痕浏览会删除记录。</p>
+    <h2 class="font-serif text-3xl font-bold">我的收藏</h2>
+    <p v-if="IS_STATIC" class="mt-2 text-xs leading-6 text-stone-500">收藏和备注保存在此浏览器，清除网站数据后会移除。</p>
     <section v-if="followCount || followFailed" aria-labelledby="followed-topics" class="mt-5 rounded-lg border border-stone-200 bg-stone-50 p-4 dark:border-stone-800 dark:bg-stone-900">
       <h3 id="followed-topics" class="text-sm font-semibold">关注的专题</h3>
       <ul v-if="followedTopics.length" class="mt-2 space-y-2">
@@ -105,18 +103,18 @@ onBeforeUnmount(() => {
       </ul>
       <p v-if="followLoading && !followedTopics.length" role="status" class="mt-2 text-xs text-stone-600 dark:text-stone-400">正在读取专题进展…</p>
       <p v-else-if="followFailed" class="mt-2 text-xs text-stone-600 dark:text-stone-400">部分关注记录或进展暂时无法读取。 <button type="button" class="underline" @click="loadFollowedTopics">重试</button></p>
-      <p class="mt-2 text-xs text-stone-600 dark:text-stone-400">关注记录保存在当前浏览器。</p>
+      <p v-if="!IS_STATIC" class="mt-2 text-xs text-stone-600 dark:text-stone-400">专题关注保存在此浏览器。</p>
     </section>
     <p v-if="result" class="mt-4 text-sm text-stone-500">当前资料库收藏 {{ result.facets.total }} 条 · 待读 {{ result.facets.status_counts.unread || 0 }} · 阅读中 {{ result.facets.status_counts.reading || 0 }} · 已读 {{ result.facets.status_counts.read || 0 }} · 重点跟进 {{ result.facets.status_counts.follow_up || 0 }}</p>
     <form class="my-6 grid gap-4 border-y border-stone-200 py-5 sm:grid-cols-2 dark:border-stone-700" @submit.prevent="query()">
-      <label class="sm:col-span-2"><span class="mb-2 block text-xs">关键词（资料、备注或个人标签）</span><input v-model="q" type="search" class="library-input" placeholder="检索标题、摘要或自己的备注"/></label>
+      <label class="sm:col-span-2"><span class="mb-2 block text-xs">关键词</span><input v-model="q" type="search" class="library-input" placeholder="检索资料、备注或个人标签"/></label>
       <label><span class="mb-2 block text-xs">阅读状态</span><select v-model="status" class="library-input"><option value="">全部状态</option><option v-for="(label, value) in READING_LABELS" :key="value" :value="value">{{ label }}</option></select></label>
       <label><span class="mb-2 block text-xs">研究专题</span><select v-model="topic" class="library-input"><option value="">全部专题</option><option v-for="value in result?.facets.topics" :key="value" :value="value">{{ value }}</option></select></label>
       <label><span class="mb-2 block text-xs">个人标签</span><select v-model="tag" class="library-input"><option value="">全部个人标签</option><option v-for="value in result?.facets.personal_tags" :key="value" :value="value">{{ value }}</option></select></label>
       <label><span class="mb-2 block text-xs">资料类型</span><select v-model="type" class="library-input"><option value="">全部类型</option><option value="paper">论文</option><option value="news">新闻与动态</option></select></label>
-      <div class="flex flex-wrap gap-3 sm:col-span-2"><button type="submit" :disabled="loading" class="bg-accent px-5 py-2 text-sm text-white disabled:opacity-50">筛选收藏</button><button type="button" class="border border-stone-300 px-4 py-2 text-sm dark:border-stone-600" @click="reset">重置条件</button><router-link to="/discover" class="px-2 py-2 text-sm text-accent">去每日发现挑选资料 →</router-link></div>
+      <div class="flex flex-wrap gap-3 sm:col-span-2"><button type="submit" :disabled="loading" class="bg-accent px-5 py-2 text-sm text-white disabled:opacity-50">筛选收藏</button><button type="button" class="border border-stone-300 px-4 py-2 text-sm dark:border-stone-600" @click="reset">重置筛选</button><router-link :to="{ name: 'discover' }" class="px-2 py-2 text-sm text-accent">每日发现 →</router-link></div>
     </form>
-    <p v-if="loading" role="status" class="py-10 text-sm text-stone-500">正在读取个人信息库…</p>
+    <p v-if="loading" role="status" class="py-10 text-sm text-stone-500">正在读取收藏…</p>
     <div v-else-if="error" role="alert" class="py-6 text-sm text-red-600">{{ error }} <button class="underline" @click="load">重试</button></div>
     <template v-else-if="result">
       <p aria-live="polite" class="mb-4 text-sm text-stone-500">找到 {{ result.total }} 条收藏</p>

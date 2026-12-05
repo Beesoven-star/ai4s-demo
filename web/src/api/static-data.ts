@@ -1,5 +1,5 @@
 import type { DiscoveryFacets, DiscoveryFilters, DiscoveryItem, DiscoveryList } from '../discovery-types'
-import type { AnalysisRun } from './analysis'
+import type { AnalysisOptions, AnalysisRun } from './analysis'
 import type { PersonalList } from './discovery'
 import { readRecord } from './browser-library'
 import type { ICBriefing, ICDailyEdition } from '../briefing-types'
@@ -13,6 +13,7 @@ export interface Exploration {
 interface Snapshot {
   schema_version: 1; exported_at: string; items: (DiscoveryItem & { created_at?: string })[]
   facets: DiscoveryFacets; exploration: Omit<Exploration, 'items'>; reports: AnalysisRun[]
+  analysis_options?: AnalysisOptions
   ic_briefing?: Record<string, ICBriefing>
   ic_rankings?: Record<string, ICBriefing>
   ic_topics?: { topics: TechnologyTopicIndexEntry[]; details: Record<string, TechnologyTopicDetail>; cool_days: number }
@@ -20,6 +21,15 @@ interface Snapshot {
   weekly_observations?: ICDailyEdition[]
 }
 let pending: Promise<Snapshot> | undefined
+const collectionDayFormat = new Intl.DateTimeFormat('sv-SE', {
+  timeZone: 'Asia/Shanghai', year: 'numeric', month: '2-digit', day: '2-digit',
+})
+
+export function collectionDay(value?: string | null) {
+  if (!value) return ''
+  const time = Date.parse(value)
+  return Number.isNaN(time) ? '' : collectionDayFormat.format(time)
+}
 
 export async function loadSnapshot(signal?: AbortSignal): Promise<Snapshot> {
   if (!pending) {
@@ -51,12 +61,15 @@ export async function staticItems(filters: DiscoveryFilters, signal?: AbortSigna
   const scope = filters.literature_scope || (filters.content_type === 'paper' ? 'main' : 'all')
   const newsScope = filters.news_scope || (filters.content_type === 'news' ? 'main' : 'all')
   const topic = data.exploration.topics.find(topic => topic.name === filters.topic)
-  const dateOf = (item: DiscoveryItem) => (filters.date_basis === 'collected' ? item.collected_at : item.published_at)?.slice(0, 10) || ''
+  const dateOf = (item: DiscoveryItem) => filters.date_basis === 'collected'
+    ? collectionDay(item.collected_at)
+    : item.published_at?.slice(0, 10) || ''
   const items = data.items.filter(item => {
     const analysis = item.ic_ai
     const date = dateOf(item)
     return (!filters.content_type || item.content_type === filters.content_type)
       && (scope === 'all' || item.content_type === 'paper' && analysis?.scope === scope)
+      && (filters.content_type !== 'paper' || scope !== 'all' || analysis?.scope !== 'excluded')
       && (newsScope === 'all' || item.content_type === 'news' && (item.news_scope || 'main') === newsScope)
       && (!filters.publication_period || item.content_type === 'paper' && item.publication_timing?.kind === filters.publication_period)
       && (!filters.research_track || (filters.research_track === 'any_ai'

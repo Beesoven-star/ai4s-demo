@@ -26,6 +26,12 @@ function calendarWeek(day: string) {
   return { start, end: date.toISOString().slice(0, 10) }
 }
 
+function isCalendarDay(value: string) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false
+  const day = new Date(value + 'T00:00:00Z')
+  return !Number.isNaN(day.getTime()) && day.toISOString().slice(0, 10) === value
+}
+
 function naturalWeekReport(report: ICDailyEdition | null | undefined) {
   if (!report || report.coverage_through) return report || null
   const { start, end } = calendarWeek(report.date)
@@ -56,7 +62,7 @@ export function snapshotArchive(
     }
     const dates = [...issues.keys()].sort((a, b) => b.localeCompare(a))
     const requested = day || archive.find(row => row.id === version)?.date
-    const selectedDay = requested && /^\d{4}-\d{2}-\d{2}$/.test(requested) ? calendarWeek(requested).end : dates[0] || ''
+    const selectedDay = requested && isCalendarDay(requested) ? calendarWeek(requested).end : dates[0] || ''
     const selected = original && version === 'original' && calendarWeek(original.date).end === selectedDay
       ? { ...original, report: null } : issues.get(selectedDay)
     return {

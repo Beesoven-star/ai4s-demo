@@ -13,9 +13,10 @@ const loading = ref(true)
 const error = ref('')
 const publicationStatus = computed(() => {
   const status = data.value?.automation?.status
-  if (status === 'queued' || status === 'running') return '采集已完成，正在等待或运行自动整理。'
-  if (status === 'failed') return '采集已完成，本次自动整理失败。下次采集完成后会继续尝试。'
-  if (status) return '本次整理没有找到达到发布条件的当天进展。'
+  if (status === 'queued') return '等待整理'
+  if (status === 'running') return '正在整理'
+  if (status === 'failed') return '整理失败，将在下一轮采集后重试。'
+  if (status) return '暂无符合发布条件的进展。'
   return ''
 })
 let controller: AbortController | undefined
@@ -72,7 +73,7 @@ onBeforeUnmount(() => {
       <p v-if="publicationStatus" class="mt-2 text-sm text-stone-600 dark:text-stone-400">{{ publicationStatus }}</p>
       <div class="mt-3 flex flex-wrap gap-4 text-sm">
         <RouterLink v-if="data.editions[0]" :to="reportLink(data.editions[0].date)" class="text-accent hover:underline">回看最近一期 →</RouterLink>
-        <RouterLink :to="{ name: 'discover', query: { content_type: 'news', date_from: data.selected_day, date_to: data.selected_day } }" class="text-accent hover:underline">查看当天已收录新闻 →</RouterLink>
+        <RouterLink :to="{ name: 'discover', query: { content_type: 'news', date_from: data.selected_day, date_to: data.selected_day } }" class="text-accent hover:underline">当天新闻 →</RouterLink>
       </div>
     </section>
     <ObservationArchive :editions="data.editions" :versions="data.versions" :selected-day="data.selected_day"
