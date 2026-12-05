@@ -1,22 +1,8 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { safeExternalUrl } from '../api/discovery'
-
-type Family = 'ucie' | 'pcie' | 'hbm' | 'ddr'
-type Status = 'released' | 'draft' | 'announced' | 'development'
-interface Milestone {
-  id: string; family: Family; version: string; status: Status; revision: string
-  date: string; title: string; url: string; source: string
-  document?: string; series?: string; edition?: string
-}
-interface Standard {
-  id: Family; name: string; released: Milestone | null; preview: Milestone | null
-}
-interface Feed {
-  id: string; label: string; url: string
-  checked_at?: string | null; success_at?: string | null; error?: string | null
-}
-interface Standards { families: Standard[]; events: Milestone[]; feeds: Feed[]; snapshot_date: string | null }
+import { requestStandards, type Family, type Milestone, type Standards, type Status } from '../api/standards'
+import { IS_STATIC } from '../static-mode'
 
 const statuses: Record<Status, string> = { released: '正式发布', draft: '草案', announced: '预告', development: '研发中' }
 const names = { ucie: 'UCIe', pcie: 'PCIe', hbm: 'HBM', ddr: 'DDR' } satisfies Record<Family, string>
@@ -29,6 +15,7 @@ const milestones = computed(() => data.value?.events.filter(event => selected.va
 const sourceLabels = computed(() => new Map(data.value?.feeds.map(feed => [feed.id, feed.label]) || []))
 const syncLabel = computed(() => {
   if (!data.value) return ''
+  if (IS_STATIC) return `公开快照 · ${data.value.exported_at?.slice(0, 10)}`
   const feeds = data.value.feeds
   const successful = feeds.filter(feed => feed.success_at && !feed.error).length
   const errors = feeds.filter(feed => feed.error).length
@@ -37,6 +24,7 @@ const syncLabel = computed(() => {
 })
 let timer: ReturnType<typeof setInterval> | undefined
 let controller: AbortController | undefined
+const sources = ref<HTMLElement>()
 
 function isMemory(family: Family) {
   return family === 'hbm' || family === 'ddr'
@@ -62,9 +50,7 @@ async function refresh() {
   if (controller) return
   controller = new AbortController()
   try {
-    const response = await fetch('/api/standards', { cache: 'no-store', signal: controller.signal })
-    if (!response.ok) throw new Error('Standards are temporarily unavailable')
-    data.value = await response.json() as Standards
+    data.value = await requestStandards(controller.signal)
     requestError.value = false
   } catch {
     if (!controller.signal.aborted) requestError.value = true
@@ -75,7 +61,7 @@ async function refresh() {
 
 onMounted(() => {
   void refresh()
-  timer = setInterval(refresh, 30000)
+  timer = setInterval(() => { if (!IS_STATIC || requestError.value) void refresh() }, 30000)
 })
 onBeforeUnmount(() => {
   clearInterval(timer)
@@ -90,11 +76,11 @@ onBeforeUnmount(() => {
         <h1 class="font-serif text-3xl font-bold tracking-tight sm:text-4xl">标准进展</h1>
         <p class="muted mt-2 text-sm">UCIe、PCIe 和 JEDEC HBM、DDR 的正式规范、公开草案及历史进展。</p>
       </div>
-      <a v-if="data" href="#standard-sources" class="sync-note">{{ syncLabel }} <span aria-hidden="true">↓</span></a>
+      <button v-if="data" type="button" class="sync-note" @click="sources?.scrollIntoView()">{{ syncLabel }} <span aria-hidden="true">↓</span></button>
     </header>
 
     <p v-if="requestError" role="status" class="rounded-lg border border-amber-200 px-4 py-3 text-sm dark:border-amber-900">
-      暂时无法读取同步状态，页面会自动重试。<template v-if="data">当前显示上次读到的记录。</template>
+      暂时无法读取标准进展，页面会自动重试。<template v-if="data">当前显示上次读到的记录。</template>
     </p>
     <p v-else-if="!data" role="status" class="muted py-12 text-center text-sm">正在读取标准进展…</p>
 
@@ -158,16 +144,18 @@ onBeforeUnmount(() => {
         </ol>
       </section>
 
-      <section id="standard-sources" class="panel scroll-mt-4 p-4 sm:p-6" aria-labelledby="standard-source-heading">
+      <section ref="sources" id="standard-sources" class="panel scroll-mt-4 p-4 sm:p-6" aria-labelledby="standard-source-heading">
         <h2 id="standard-source-heading" class="font-serif text-xl font-bold">官方来源</h2>
-        <p class="muted mt-2 text-sm">正常情况下每 6 小时自动核对。来源暂时无法访问时，页面继续展示已收录记录。</p>
+        <p v-if="IS_STATIC" class="muted mt-2 text-sm">公开版随数据快照更新。可通过下列链接查看官方公告和规范目录。</p>
+        <p v-else class="muted mt-2 text-sm">正常情况下每 6 小时自动核对。来源暂时无法访问时，页面继续展示已收录记录。</p>
         <p v-if="data.snapshot_date && !data.feeds.some(feed => feed.success_at)" class="muted mt-2 text-xs">初始官方快照 · {{ data.snapshot_date }}</p>
         <ul class="mt-3 divide-y divide-stone-200 dark:divide-stone-700">
           <li v-for="feed in data.feeds" :key="feed.id" class="flex flex-wrap items-start justify-between gap-x-3 gap-y-1 py-3 text-sm">
             <a :href="safeExternalUrl(feed.url)" target="_blank" rel="noopener noreferrer" class="source-link">{{ feed.label }} ↗</a>
             <div class="text-xs">
               <span v-if="feed.error" class="mr-2 text-amber-800 dark:text-amber-200">{{ feed.error }}</span>
-              <span class="muted">{{ feed.success_at ? `最近同步 ${syncTime(feed.success_at)}` : '等待首次自动同步' }}</span>
+              <span v-if="feed.success_at" class="muted">{{ IS_STATIC ? `核对于 ${feed.success_at.slice(0, 10)}` : `最近同步 ${syncTime(feed.success_at)}` }}</span>
+              <span v-else-if="!IS_STATIC" class="muted">等待首次自动同步</span>
             </div>
           </li>
         </ul>

@@ -487,6 +487,25 @@ def get_standards(db_path=None):
         events = [json.loads(row['payload']) | {'id': row['id']}
                   for row in db.execute('SELECT id,payload FROM ic_standard_events')]
         states = {state['source']: dict(state) for state in db.execute('SELECT * FROM ic_standard_feeds')}
+    return _overview(events, states)
+
+
+def public_overview(connection):
+    tables = {row[0] for row in connection.execute(
+        "SELECT name FROM sqlite_master WHERE name IN ('ic_standard_events','ic_standard_feeds')"
+    )}
+    events = [json.loads(payload) | {'id': ident}
+              for ident, payload in connection.execute('SELECT id,payload FROM ic_standard_events')
+              ] if 'ic_standard_events' in tables else []
+    if not events:
+        events = [row | {'id': Event(**row).key} for row in _snapshot()['events']]
+    states = {source: {'success_at': success_at} for source, success_at in connection.execute(
+        'SELECT source,success_at FROM ic_standard_feeds'
+    )} if 'ic_standard_feeds' in tables else {}
+    return _overview(events, states)
+
+
+def _overview(events, states):
     events.sort(key=lambda event: (event['date'], _version_key(event['version'])), reverse=True)
     families = []
     for key, name in FAMILIES.items():

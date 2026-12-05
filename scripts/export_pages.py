@@ -17,7 +17,7 @@ from src.ic_observations import classify_for_observation, export_daily_editions,
 from src.ic_paper_notes import paper_reading_notes
 from src.ic_editor import publications
 from src.ic_discovery_editorial import apply_editorial
-from src import ic_hotspots, ic_topic_evaluation, ic_topics
+from src import ic_hotspots, ic_topic_evaluation, ic_topics, research_question_followup, standards_progress
 
 ITEM_FIELDS = '''id content_type origin sample_role title authors affiliations source journal venue_type venue_name
 conference_year track url doi arxiv_id published_at publication_year publication_month news_genre
@@ -64,6 +64,7 @@ def export_snapshot(database, output, *, published_analysis=None):
     connection.row_factory = sqlite3.Row
     try:
         connection.execute('BEGIN')
+        standards = standards_progress.public_overview(connection)
         rows = connection.execute('SELECT payload,created_at,collected_date FROM discovery_items ORDER BY published_date DESC,created_at DESC,id').fetchall()
         items = []
         paper_collection_days = []
@@ -125,6 +126,7 @@ def export_snapshot(database, output, *, published_analysis=None):
     snapshot = {
         'schema_version': 1, 'exported_at': stamp.isoformat(timespec='seconds'), 'items': items,
         'facets': facets, 'reports': reports, 'analysis_options': filter_options(catalog=catalog),
+        'standards': standards, 'question_followup': research_question_followup.public_matches(reports, items),
         'exploration': {
             'version': VERSION, 'screened_on': today.isoformat(), 'tracks': TRACKS, 'counts': counts,
             'topics': [{**topic, 'count': sum(topic['id'] in item['ic_ai']['topic_ids'] for item in main)} for topic in TOPICS],

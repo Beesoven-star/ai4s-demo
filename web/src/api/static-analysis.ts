@@ -1,6 +1,7 @@
 import type { AnalysisFilters, AnalysisOptions, AnalysisPreview, AnalysisSource } from './analysis'
 import type { DiscoveryItem } from '../discovery-types'
 import { collectionDay, loadSnapshot } from './static-data'
+import { hasSavedQuestion, questionFollowup, readQuestions, saveQuestion } from './static-questions'
 
 const MAX_SOURCES = 80
 const TECH_PREFIX = 'tech:'
@@ -106,17 +107,25 @@ export async function previewStaticAnalysis(filters: AnalysisFilters): Promise<A
 
 export async function staticAnalysisRequest<T>(path: string, body?: unknown, method?: string): Promise<T> {
   const verb = method || (body === undefined ? 'GET' : 'POST')
+  if (path === '/questions' && verb === 'GET') return readQuestions() as T
+  if (path === '/questions/follow-up' && verb === 'GET') return questionFollowup() as Promise<T>
   const data = await loadSnapshot()
   if (path === '/options' && verb === 'GET') {
     return filterOptions(data) as T
   }
   if (path === '/preview' && verb === 'POST') return previewStaticAnalysis(body as AnalysisFilters) as Promise<T>
   if (path === '/runs' && verb === 'GET') return data.reports as T
+  const save = path.match(/^\/runs\/([^/]+)\/question$/)
+  if (save && verb === 'POST') {
+    const run = data.reports.find(run => run.id === decodeURIComponent(save[1]))
+    if (!run) throw new Error('当前发布版本中没有这份分析报告')
+    return saveQuestion(run) as T
+  }
   const match = path.match(/^\/runs\/([^/]+)$/)
   if (match && verb === 'GET') {
     const run = data.reports.find(run => run.id === decodeURIComponent(match[1]))
     if (!run) throw new Error('当前发布版本中没有这份分析报告')
-    return run as T
+    return { ...run, question_saved: hasSavedQuestion(run.id) } as T
   }
   throw new Error('静态展示支持筛选材料和查看历史报告；生成新报告请使用本地完整版。')
 }

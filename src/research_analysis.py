@@ -208,6 +208,11 @@ class Trend(BaseModel):
     interpretation: Claim
 
 
+def question_sources(question, sources):
+    referenced = set(question['question']['source_ids']) | set(question['motivation']['source_ids'])
+    return [source for source in sources if source['ref'] in referenced]
+
+
 class Question(BaseModel):
     model_config = ConfigDict(extra='forbid')
     question: Claim
@@ -311,11 +316,9 @@ class AnalysisService:
         if run['status'] != 'success' or not report.get('research_question'):
             raise ValueError('请从已完成且通过引用核验的报告收录问题')
         question = Question.model_validate(report['research_question']).model_dump()
-        referenced = set(question['question']['source_ids']) | set(question['motivation']['source_ids'])
-        source_fields = ('ref', 'id', 'title', 'source', 'url', 'published_at',
-                         'content_type', 'venue_type', 'evidence_quality')
-        sources = [{key: source.get(key) for key in source_fields}
-                   for source in run.get('sources', ()) if source['ref'] in referenced]
+        sources = [{key: source.get(key) for key in ('ref', 'id', 'title', 'source', 'url', 'published_at',
+                                                     'content_type', 'venue_type', 'evidence_quality')}
+                   for source in question_sources(question, run.get('sources') or [])]
         saved_at = discovery._now()
         saved = {'run_id': run_id, 'saved_at': saved_at, 'report_title': report['title'],
                  **question, 'sources': sources, 'limitations': report.get('limitations', [])}

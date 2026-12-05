@@ -99,12 +99,12 @@ router.afterEach((to) => {
 router.beforeEach(async (to) => {
   if (IS_STATIC && ['workdocs', 'settings'].includes(String(to.name))) return { name: 'research-analysis', replace: true }
   await loadWorkspace()
-  if (to.name === 'research-questions' && (IS_STATIC || workspace.domain !== 'ic')) return { name: 'research-analysis', replace: true }
+  if (to.name === 'research-questions' && workspace.domain !== 'ic') return { name: 'research-analysis', replace: true }
   if (to.name === 'home' && to.query.sample === HBM_TOPIC_ID && workspace.domain === 'ic') {
     return { name: 'ic-technology-topic', params: { topicId: HBM_TOPIC_ID }, replace: true }
   }
   if (to.name === 'ic-technology-topic' && workspace.domain !== 'ic') return { name: 'home', replace: true }
-  if (to.name === 'standards' && (IS_STATIC || workspace.domain !== 'ic')) return { name: 'discover', replace: true }
+  if (to.name === 'standards' && workspace.domain !== 'ic') return { name: 'discover', replace: true }
   if (to.meta.requiresReports && !workspace.reportsEnabled) {
     return { name: 'discover', replace: true }
   }

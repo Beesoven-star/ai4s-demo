@@ -7,6 +7,7 @@ import re
 
 from src import discovery
 from src.ic_observations import load_catalog
+from src.research_analysis import question_sources
 
 
 LOOKBACK_DAYS = 30
@@ -118,12 +119,39 @@ def _top(matches, *, historical):
     return chosen
 
 
+def _topic_patterns():
+    return [(topic, re.compile(topic['pattern'], re.I)) for topic in load_catalog()['topics']
+            if topic.get('pattern') and topic['status'] in ('active', 'candidate')]
+
+
+def public_matches(reports, items):
+    topics = _topic_patterns()
+    result = {}
+    for run in reports:
+        question = (run.get('report') or {}).get('research_question')
+        if run['status'] != 'success' or not question:
+            continue
+        sources = run.get('sources') or []
+        linked_ids = {source['id'] for source in sources}
+        linked_urls = {source['url'] for source in sources if source.get('url')}
+        profile = _profile({**question, 'sources': question_sources(question, sources)}, topics)
+        matches = []
+        for item in items:
+            if (item['id'] in linked_ids or item.get('url') in linked_urls
+                    or item.get('ic_ai', {}).get('scope') == 'excluded'):
+                continue
+            if match := _match(item, profile):
+                score, reasons = match
+                matches.append((score, item['created_at'], item['id'], reasons))
+        matches.sort(key=lambda entry: entry[:3], reverse=True)
+        result[run['id']] = [{'id': ident, 'reasons': reasons} for _, _, ident, reasons in matches]
+    return {'lookback_days': LOOKBACK_DAYS, 'per_type_limit': PER_TYPE_LIMIT, 'matches': result}
+
+
 def for_questions(db_path, questions):
     if not questions:
         return {}
-    catalog = load_catalog()
-    topics = [(topic, re.compile(topic['pattern'], re.I)) for topic in catalog['topics']
-              if topic.get('pattern') and topic['status'] in ('active', 'candidate')]
+    topics = _topic_patterns()
     cutoffs = {question['run_id']: (datetime.fromisoformat(question['saved_at']) - timedelta(days=LOOKBACK_DAYS)).isoformat()
                for question in questions}
     with closing(discovery._connect(db_path)) as db, db:

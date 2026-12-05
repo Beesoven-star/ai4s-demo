@@ -264,7 +264,7 @@ onBeforeUnmount(()=>{
           <section class="mt-7 border border-accent/30 bg-accent/5 p-5">
             <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
               <h4 class="font-serif text-xl font-semibold">值得进一步探索的候选问题</h4>
-              <div v-if="!IS_STATIC && workspace.domain === 'ic' && active.status === 'success'" class="flex items-center gap-3">
+              <div v-if="workspace.domain === 'ic' && active.status === 'success'" class="flex items-center gap-3">
                 <template v-if="active.question_saved">
                   <span class="text-xs text-stone-600 dark:text-stone-300" role="status">已加入在研问题</span>
                   <router-link :to="{ name: 'research-questions', query: { question: active.id } }" class="text-sm text-accent underline">查看问题</router-link>

@@ -1,5 +1,6 @@
 import type { DiscoveryFacets, DiscoveryFilters, DiscoveryItem, DiscoveryList } from '../discovery-types'
-import type { AnalysisOptions, AnalysisRun } from './analysis'
+import type { AnalysisOptions, AnalysisRun, FollowupMaterial } from './analysis'
+import type { Standards } from './standards'
 import type { PersonalList } from './discovery'
 import { readRecord } from './browser-library'
 import type { ICBriefing, ICDailyEdition } from '../briefing-types'
@@ -14,6 +15,9 @@ interface Snapshot {
   schema_version: 1; exported_at: string; items: (DiscoveryItem & { created_at?: string })[]
   facets: DiscoveryFacets; exploration: Omit<Exploration, 'items'>; reports: AnalysisRun[]
   analysis_options?: AnalysisOptions
+  standards?: Standards
+  question_followup?: { lookback_days: number; per_type_limit: number
+    matches: Record<string, { id: string; reasons: FollowupMaterial['reasons'] }[]> }
   ic_briefing?: Record<string, ICBriefing>
   ic_rankings?: Record<string, ICBriefing>
   ic_topics?: { topics: TechnologyTopicIndexEntry[]; details: Record<string, TechnologyTopicDetail>; cool_days: number }
@@ -34,7 +38,7 @@ export function collectionDay(value?: string | null) {
 export async function loadSnapshot(signal?: AbortSignal): Promise<Snapshot> {
   if (!pending) {
     // One shared fetch; cancellation of one page must not cancel other readers.
-    pending = fetch(`${import.meta.env.BASE_URL}data/snapshot.json`).then(async response => {
+    pending = fetch(`${import.meta.env.BASE_URL}data/snapshot.json`, { cache: 'no-cache' }).then(async response => {
       if (!response.ok) throw new Error(`展示数据读取失败（${response.status}）`)
       const data = await response.json() as Snapshot
       if (data.schema_version !== 1 || !Array.isArray(data.items) || !Array.isArray(data.reports)) throw new Error('展示数据版本不兼容')
