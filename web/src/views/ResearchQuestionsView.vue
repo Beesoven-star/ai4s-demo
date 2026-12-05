@@ -4,6 +4,7 @@ import { useRoute } from 'vue-router'
 import { analysisRequest, evidenceQualityLabels, type QuestionFollowupResponse, type SavedResearchQuestion } from '../api/analysis'
 import { localTimeLabel, safeExternalUrl } from '../api/discovery'
 import ResearchQuestionFollowup from '../components/ResearchQuestionFollowup.vue'
+import { IS_STATIC } from '../static-mode'
 
 const route = useRoute()
 const questions = ref<SavedResearchQuestion[]>([])
@@ -82,6 +83,7 @@ onBeforeUnmount(() => {
     <header>
       <h1 class="font-serif text-3xl font-bold tracking-tight sm:text-4xl">在研问题</h1>
       <p class="mt-2 text-sm text-stone-600 dark:text-stone-300">从相关性分析中收录的问题。新颖性与可行性待验证。</p>
+      <p v-if="IS_STATIC" class="mt-2 text-sm text-stone-600 dark:text-stone-300">问题保存在当前浏览器。后续资料随公开文献和新闻快照更新。</p>
     </header>
 
     <p v-if="loading" class="py-10 text-sm text-stone-600 dark:text-stone-300" role="status">正在读取在研问题…</p>

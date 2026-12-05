@@ -23,11 +23,14 @@ if (!process.env.PAGES_TEST_STORE) {
   const storePath = process.env.PAGES_TEST_STORE
   let failWrites = false
   globalThis.location = new URL('https://example.github.io/workbench/#/discover')
+  const readStore = () => JSON.parse(existsSync(storePath) ? readFileSync(storePath, 'utf8') : '{}')
   globalThis.localStorage = {
-    getItem(key) { return JSON.parse(existsSync(storePath) ? readFileSync(storePath, 'utf8') : '{}')[key] ?? null },
+    get length() { return Object.keys(readStore()).length },
+    key(index) { return Object.keys(readStore())[index] ?? null },
+    getItem(key) { return readStore()[key] ?? null },
     setItem(key, value) {
       if (failWrites) throw new DOMException('Storage full', 'QuotaExceededError')
-      const records = JSON.parse(existsSync(storePath) ? readFileSync(storePath, 'utf8') : '{}')
+      const records = readStore()
       records[key] = value
       writeFileSync(storePath, JSON.stringify(records))
     },
@@ -46,9 +49,14 @@ if (!process.env.PAGES_TEST_STORE) {
   const server = await createServer(config)
   try {
     const api = await server.ssrLoadModule('/src/api/discovery.ts')
+    const analysis = await server.ssrLoadModule('/src/api/analysis.ts')
     const id = snapshot.items.find(item => item.content_type === 'paper' && item.ic_ai.scope === 'main').id
     const note = '静态展示持久化核验：中文备注与 <script>纯文本</script>'
     if (process.env.PAGES_TEST_PHASE === 'save') {
+      const { requestStandards } = await server.ssrLoadModule('/src/api/standards.ts')
+      const standards = await requestStandards()
+      assert.deepEqual(standards.families.map(family => family.id), ['ucie', 'pcie', 'hbm', 'ddr'])
+      assert(standards.families.every(family => family.released?.url))
       const briefing = await server.ssrLoadModule('/src/api/briefing.ts')
       for (const days of [7,30]) {
         const edition = await briefing.getICBriefing(days)
@@ -69,7 +77,6 @@ if (!process.env.PAGES_TEST_STORE) {
       assert((await editor.getPublishedWeekly()).report, 'Weekly archive has a published report')
       const invalidWeek = await editor.getPublishedWeekly('2026-99-99')
       assert.equal(invalidWeek.selected_day, (await editor.getPublishedWeekly()).selected_day)
-      const analysis = await server.ssrLoadModule('/src/api/analysis.ts')
       const options = await analysis.analysisRequest('/options')
       const filters = { date_from: snapshot.facets.publication_audit.recent_start, date_to: options.today,
         date_basis: 'published', include_papers: true, include_news: true, literature_scope: 'main',
@@ -86,6 +93,15 @@ if (!process.env.PAGES_TEST_STORE) {
       const archiveRuns = await analysis.analysisRequest('/runs')
       assert.equal(archiveRuns.length, snapshot.reports.length)
       if (archiveRuns.length) assert.equal((await analysis.analysisRequest('/runs/' + archiveRuns[0].id)).report.title, snapshot.reports[0].report.title)
+      const candidate = archiveRuns.find(run => snapshot.question_followup.matches[run.id]?.length)
+      assert(candidate, 'At least one public candidate must have follow-up matches')
+      const path = `/runs/${candidate.id}`
+      assert.deepEqual(await analysis.analysisRequest('/questions'), [])
+      const saved = await analysis.analysisRequest(`${path}/question`, undefined, 'POST')
+      assert.deepEqual(saved.question, candidate.report.research_question.question)
+      assert(saved.sources.length > 0)
+      assert.deepEqual(await analysis.analysisRequest(`${path}/question`, undefined, 'POST'), saved)
+      assert.equal((await analysis.analysisRequest(path)).question_saved, true)
       await assert.rejects(analysis.analysisRequest('/preview', { ...filters, include_papers: false, include_news: false }), /至少选择/)
       await assert.rejects(analysis.analysisRequest('/preview', { ...filters, date_from: '2026-02-30' }), /日期范围/)
       await assert.rejects(analysis.analysisRequest('/preview', { ...filters, research_track: 'ic_for_ai', topic: 'A1' }), /不一致/)
@@ -137,6 +153,14 @@ if (!process.env.PAGES_TEST_STORE) {
       const controller = new AbortController(); controller.abort()
       await assert.rejects(api.getDiscoveryItem(id, controller.signal), { name: 'AbortError' })
     } else {
+      const [question] = await analysis.analysisRequest('/questions')
+      assert(question?.question?.text, 'The saved question survives reopening')
+      const [match] = snapshot.question_followup.matches[question.run_id]
+      assert(match.reasons.length && snapshot.items.some(item => item.id === match.id))
+      // Simulate a subsequent public snapshot containing a newly collected matching item.
+      snapshot.items.find(item => item.id === match.id).created_at = new Date(Date.parse(question.saved_at) + 1000).toISOString()
+      const followup = await analysis.analysisRequest('/questions/follow-up')
+      assert(followup.questions[question.run_id].new.some(item => item.id === match.id && item.reasons.length))
       const restored = (await api.getDiscoveryItem(id)).library
       assert.equal(restored.is_favorite, true)
       assert.equal(restored.notes, note)
