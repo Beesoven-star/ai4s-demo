@@ -15,6 +15,12 @@
 }
 
 @layer components {
+  .judgment-field {
+    @apply mt-1 rounded border border-stone-300 bg-white px-2 py-1.5 dark:border-stone-700 dark:bg-stone-900;
+  }
+  .judgment-button {
+    @apply rounded bg-accent px-3 py-2 text-sm font-medium text-white disabled:opacity-50;
+  }
   /* 杂志风正文排版:链接用 accent,标题衬线 */
   .prose-dnews {
     @apply prose prose-stone max-w-none dark:prose-invert
@@ -28,4 +34,39 @@
 /* 板块锚点偏移,避开吸顶导航 */
 section[id] {
   scroll-margin-top: 5.5rem;
+}
+
+@media print {
+  body.printing-capability-card {
+    background: white;
+  }
+  body.printing-capability-card * {
+    visibility: hidden;
+  }
+  body.printing-capability-card #app aside,
+  body.printing-capability-card #app main > :not(dialog) { display: none; }
+  body.printing-capability-card dialog:has(.capability-card) {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: auto;
+    max-width: none;
+    overflow: visible;
+    background: white;
+    box-shadow: none;
+  }
+  body.printing-capability-card dialog::backdrop { background: transparent; }
+  body.printing-capability-card .capability-card,
+  body.printing-capability-card .capability-card * {
+    font-family: "Times New Roman", SimSun, "宋体", serif;
+    visibility: visible;
+    color: black;
+    line-height: 1.25;
+  }
+  body.printing-capability-card .capability-card > * + * { margin-top: 0.65rem; }
+  body.printing-capability-card .capability-card { padding: 0; font-size: 10pt; }
+  body.printing-capability-card .capability-card section { break-inside: avoid; }
+  body.printing-capability-card .capability-card form,
+  body.printing-capability-card .capability-private,
+  body.printing-capability-card .capability-actions { display: none; }
 }

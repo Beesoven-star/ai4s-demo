@@ -1,13 +1,18 @@
 <script setup lang="ts">
-import { nextTick, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { getTechnologyTopic, type TechnologyEvent, type TechnologyTopicDetail } from '../api/ic-editor'
 import { newsGenreLabel, readingBasisLabel, safeExternalUrl } from '../api/discovery'
 import { unreadTopicEvents, useTopicFollow } from '../composables/useTopicFollow'
 import { topicEvidenceMarkdown } from '../topic-evidence-export'
 import TopicEvaluationCard from '../components/TopicEvaluationCard.vue'
+import { findSubject, openSubject, subjectKindLabels, subjectsForTopic } from '../research-subjects'
+import SubjectName from '../components/SubjectName.vue'
+import TopicMaterials from '../components/TopicMaterials.vue'
+import { IS_STATIC } from '../static-mode'
 
 const props = defineProps<{ topicId: string }>()
+const relatedSubjects = computed(() => subjectsForTopic(props.topicId))
 const topic = ref<TechnologyTopicDetail | null>(null)
 const error = ref('')
 const unreadIds = ref<string[]>([])
@@ -88,6 +93,8 @@ onBeforeUnmount(() => controller?.abort())
         <div class="mt-2 flex flex-wrap items-center justify-between gap-4">
           <h2 class="min-w-0 break-words font-serif text-3xl font-bold sm:text-4xl">{{ topic.name }}</h2>
           <div class="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm">
+            <RouterLink v-if="!IS_STATIC && ['rtl', 'hbm'].includes(props.topicId)"
+              :to="{ name: 'task-matching', params: { taskId: props.topicId } }" class="text-accent hover:underline">查看任务匹配</RouterLink>
             <button type="button" :aria-pressed="followed" aria-label="关注专题"
               class="rounded-md border px-4 py-2 font-medium transition-colors"
               :class="followed ? 'border-accent text-accent hover:bg-orange-50 dark:hover:bg-orange-950/40' : 'border-transparent bg-accent text-white hover:opacity-90'"
@@ -109,6 +116,23 @@ onBeforeUnmount(() => controller?.abort())
           <TopicEvaluationCard :evaluation="topic.evaluation" />
         </details>
       </header>
+      <TopicMaterials v-if="topic.formal && !IS_STATIC" :topic-id="props.topicId" />
+      <p v-if="topic.parent_topics?.length" class="mb-5 flex flex-wrap gap-2 text-sm">
+        <span>相关正式专题</span>
+        <RouterLink v-for="parent in topic.parent_topics" :key="parent.id" :to="{name:'ic-technology-topic', params:{topicId:parent.id}}"
+          class="text-accent hover:underline">{{ parent.name }}</RouterLink>
+      </p>
+      <section v-if="relatedSubjects.length && (!topic.formal || IS_STATIC)" aria-labelledby="topic-subjects" class="mb-6">
+        <h3 id="topic-subjects" class="font-serif text-xl font-bold">相关国内主体</h3>
+        <ul class="mt-2 flex flex-wrap gap-2">
+          <li v-for="subject in relatedSubjects" :key="subject.id">
+            <button type="button" class="rounded-md border border-stone-300 px-3 py-1.5 text-left text-sm text-accent hover:underline dark:border-stone-700"
+              @click="openSubject(subject.id)">
+              {{ subject.name }} <span class="ml-1 text-xs text-stone-600 dark:text-stone-400">{{ subjectKindLabels[subject.kind] }}</span>
+            </button>
+          </li>
+        </ul>
+      </section>
       <section aria-labelledby="topic-events">
         <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
           <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
@@ -130,11 +154,16 @@ onBeforeUnmount(() => controller?.abort())
         <ol v-else class="divide-y divide-stone-200 rounded-lg border border-stone-200 bg-white dark:divide-stone-800 dark:border-stone-800 dark:bg-stone-900">
           <li v-for="event in topic.events" :id="'topic-progress-' + event.id" :key="event.id" tabindex="-1"
             class="scroll-mt-4 p-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent sm:p-5">
-            <p class="text-xs text-stone-600 dark:text-stone-400"><time :datetime="event.date">{{ event.date }}</time><span v-if="unreadIds.includes(event.id)" class="ml-2 font-semibold text-accent">新进展</span></p>
+            <p class="text-xs text-stone-600 dark:text-stone-400"><time :datetime="event.date">{{ event.date }}</time><span v-if="unreadIds.includes(event.id)" class="ml-2 font-semibold text-accent">新进展</span><span v-if="event.comparison_only" class="ml-2">研判成果</span></p>
             <label v-if="selectingEvidence" class="mt-2 inline-flex items-center gap-2 text-sm text-stone-700 dark:text-stone-300">
               <input v-model="selectedEvents" type="checkbox" :value="event.id" :aria-label="'导出：' + event.title">纳入导出
             </label>
             <h4 class="mt-1 break-words font-semibold">{{ event.title }}</h4>
+            <div v-if="event.subjects?.length" class="mt-1 flex flex-wrap gap-2 text-sm">
+              <template v-for="id in event.subjects" :key="id">
+                <button v-if="findSubject(id)" type="button" class="text-accent hover:underline" @click="openSubject(id)">{{ findSubject(id)?.name }}</button>
+              </template>
+            </div>
             <p v-if="event.stage" class="mt-1 text-sm font-medium text-stone-700 dark:text-stone-300">{{ event.stage }}</p>
             <p v-if="event.summary" class="mt-2 text-sm leading-7 text-stone-700 dark:text-stone-300">{{ event.summary }}</p>
             <p v-if="event.boundary" class="mt-1 text-sm leading-6 text-stone-600 dark:text-stone-400">{{ event.boundary }}</p>
@@ -155,6 +184,12 @@ onBeforeUnmount(() => controller?.abort())
               <li v-for="source in event.sources" :key="source.id">
                 <a v-if="safeExternalUrl(source.url)" :href="safeExternalUrl(source.url)" target="_blank" rel="noopener noreferrer" class="break-words text-accent hover:underline">{{ source.title }} ↗</a>
                 <span v-else>{{ source.title }}</span>
+                <div v-if="source.organization || source.author || source.authors?.length || source.affiliations?.length" class="flex flex-wrap gap-x-2">
+                  <SubjectName v-for="name in [...new Set([...(source.affiliations || []), ...(source.organization ? [source.organization] : [])])]"
+                    :key="name" :name="name" :context="'material:' + source.id" />
+                  <SubjectName v-for="name in [...new Set(source.authors || (source.author ? [source.author] : []))]"
+                    :key="name" :name="name" :context="'material:' + source.id" kind="person" />
+                </div>
                 <span class="ml-2 text-stone-600 dark:text-stone-400">{{ source.source }}<template v-if="source.published_at"> · {{ source.published_at }}</template><template v-if="readingBasisLabel(source.reading_basis, source.content_type)"> · {{ readingBasisLabel(source.reading_basis, source.content_type) }}</template><template v-if="newsGenreLabel(source.news_genre)"> · {{ newsGenreLabel(source.news_genre) }}</template></span>
                 <details v-if="source.verified_excerpt" class="mt-1">
                   <summary class="w-fit cursor-pointer text-accent">查看所引片段</summary>
