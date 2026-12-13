@@ -36,6 +36,5 @@ defineProps<{ report: ICDailyEdition; weekly?: boolean }>()
         </ul>
       </article>
     </div>
-    <p class="border-t border-stone-200 px-5 py-3 text-xs text-stone-600 dark:border-stone-800 dark:text-stone-400">此期按发布时保存的分类展示 · {{ report.catalog_version }}</p>
   </section>
 </template>

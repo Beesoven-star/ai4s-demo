@@ -32,12 +32,16 @@ export const router = createRouter({
     },
     { path: '/explore/ic', name: 'ic-exploration', component: ICResearchView },
     { path: '/explore/ic/topics/:topicId', name: 'ic-technology-topic', component: TechnologyTopicView, props: true },
+    { path: '/task-matching/:taskId', name: 'task-matching', component: () => import('../views/TaskMatchingView.vue') },
+    { path: '/subjects', name: 'subject-directory', component: () => import('../views/SubjectDirectoryView.vue') },
+    { path: '/visit-screening', name: 'visit-screening', component: () => import('../views/VisitScreeningView.vue') },
     { path: '/discover', name: 'discover', component: DiscoveryView },
-    { path: '/organization-watch', redirect: { name: 'discover', query: { content_type: 'news' } } },
+    { path: '/organization-watch', redirect: { name: 'subject-directory' } },
     { path: '/standards', name: 'standards', component: () => import('../views/StandardsView.vue') },
     { path: '/library', name: 'library', component: PersonalLibraryView },
     { path: '/analysis', name: 'research-analysis', component: ResearchAnalysisView },
     { path: '/research-questions', name: 'research-questions', component: () => import('../views/ResearchQuestionsView.vue') },
+    { path: '/research-tasks', name: 'in-progress-tasks', component: () => import('../views/InProgressTasksView.vue') },
     { path: '/discover/item/:id', name: 'discover-detail', component: DiscoveryDetailView, props: true },
     {
       path: '/sections/:key',
@@ -82,8 +86,12 @@ router.afterEach((to) => {
     library: '我的收藏',
     'research-analysis': '相关性分析',
     'research-questions': '在研问题',
+    'in-progress-tasks': '在研任务',
     'ic-exploration': '技术专题与评价',
     'ic-technology-topic': '技术专题',
+    'task-matching': '任务匹配',
+    'subject-directory': '人和机构',
+    'visit-screening': '调研对象筛选',
     discover: '每日发现',
     standards: '标准进展',
     'discover-detail': '资料详情',
@@ -99,6 +107,8 @@ router.afterEach((to) => {
 router.beforeEach(async (to) => {
   if (IS_STATIC && ['workdocs', 'settings'].includes(String(to.name))) return { name: 'research-analysis', replace: true }
   await loadWorkspace()
+  if (['task-matching', 'subject-directory', 'visit-screening', 'in-progress-tasks'].includes(String(to.name))
+    && workspace.domain !== 'ic') return { name: 'home', replace: true }
   if (to.name === 'research-questions' && workspace.domain !== 'ic') return { name: 'research-analysis', replace: true }
   if (to.name === 'home' && to.query.sample === HBM_TOPIC_ID && workspace.domain === 'ic') {
     return { name: 'ic-technology-topic', params: { topicId: HBM_TOPIC_ID }, replace: true }
