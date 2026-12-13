@@ -632,21 +632,29 @@ async def process_next(db_path, *, topic_id=None, recheck=False):
 
 
 def topic_directory(db_path=None, *, cards=None, today=None):
+    from src import ic_topic_scope
+
     cards = published_cards(db_path) if cards is None else cards
     rows = ic_topics.topic_index(db_path, today=today)
+    formal = ic_topic_scope.names()
     for row in rows:
         card = cards.get(row['id'])
         ranked = card is not None and card['total'] is not None
         if card:
             row['evaluation_status'] = 'ranked' if ranked else 'partial'
-        row['in_directory'] = row['status'] == 'active' and (row['established'] or ranked)
+        row['in_directory'] = row['status'] == 'active' and row['id'] in formal
+        if row['id'] not in formal:
+            row['parent_topics'] = ic_topic_scope.classify(row.get('name', ''), row.get('overview', ''))
     return rows
 
 
 def with_ranked_evaluations(edition, db_path=None, *, topics=None):
+    from src import ic_topic_scope
+
     cards = published_cards(db_path)
     topics = topics if topics is not None else ic_topics.topic_index(db_path)
-    active = {topic['id']: topic for topic in topics if topic['status'] == 'active'}
+    formal = ic_topic_scope.names()
+    active = {topic['id']: topic for topic in topics if topic['status'] == 'active' and topic['id'] in formal}
     ranking = {
         row['id']: {'id': row['id'], 'name': row['name'], 'score': row['importance_score'],
                     'caption': row['tagline'], 'automatic': False} for row in edition['technologies']

@@ -1,5 +1,6 @@
 """Run with python -m unittest tests.test_discovery_store -v (no network)."""
 
+from contextlib import closing
 from copy import deepcopy
 import json
 from pathlib import Path
@@ -177,15 +178,33 @@ class DiscoveryStoreTests(unittest.TestCase):
         self.assertIsNone(discovery.get_item("missing", db_path=self.db))
 
     def test_later_metadata_links_preprint_and_journal_without_losing_evidence(self):
+        from src import ic_topic_scope, library
+
         preprint = deepcopy(self.paper)
         preprint.update(url="https://arxiv.org/abs/2311.04837v1", doi=None, arxiv_id="2311.04837v1")
         self.put([preprint, self.paper])
-        self.assertEqual(self.query()["total"], 2)
+        originals = self.query()["items"]
+        self.assertEqual(len(originals), 2)
+        for item in originals:
+            library.update_record(item["id"], {"notes": item["url"]}, db_path=self.db)
+            ic_topic_scope.save_material_review(item["id"], ["optics"], item["url"], path=self.db)
         linked = deepcopy(self.paper)
         linked["arxiv_id"] = "2311.04837"
         self.put([linked])
         self.assertEqual(self.query()["total"], 1)
-        self.assertEqual(len(self.query()["items"][0]["source_records"]), 3)
+        merged = self.query()["items"][0]
+        self.assertEqual(len(merged["source_records"]), 3)
+        for item in originals:
+            self.assertEqual(discovery.get_item(item["id"], db_path=self.db)["id"], merged["id"])
+            self.assertIn(item["url"], merged["library"]["notes"])
+        with closing(discovery._connect(self.db)) as db:
+            reviews = db.execute("SELECT item_id,reason FROM ic_formal_topic_reviews").fetchall()
+            self.assertEqual([row["item_id"] for row in reviews], [merged["id"]])
+            for item in originals:
+                self.assertIn(item["url"], reviews[0]["reason"])
+        former = next(item["id"] for item in originals if item["id"] != merged["id"])
+        library.update_record(former, {"is_favorite": True}, db_path=self.db)
+        self.assertTrue(discovery.get_item(merged["id"], db_path=self.db)["library"]["is_favorite"])
 
     def test_affiliations_follow_current_publication_source(self):
         preprint = {**self.paper, 'url': 'https://arxiv.org/abs/2311.04837',

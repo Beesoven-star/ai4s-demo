@@ -1,0 +1,108 @@
+[
+  {
+    "sources": ["https://arxiv.org/abs/2611.21677"],
+    "benchmarks": [
+      {
+        "title": "Chimera · HBM FPGA 的 Llama‑3.1‑8B 解码",
+        "conditions": {
+          "平台": "AMD Alveo U280，8 GiB HBM2 与 32 GiB DDR4，KV 缓存驻留 HBM",
+          "模型和精度": "Llama‑3.1‑8B，单请求，W4A8",
+          "序列长度": "512 token 上下文，解码 256 token",
+          "采样": "WikiText‑2 上三轮取吞吐量中位数；另一次解码测量所有 U280 板卡电源轨"
+        },
+        "result": "74.7 token/s、76.3 W、0.98 token/J，来自原文表 III(a)。",
+        "boundary": "功耗为 FPGA 板卡解码口径，计算位于 FPGA 逻辑。460 GB/s 为 U280 HBM2 峰值规格；原文未报告 OPT‑6.7B 或端到端有效 HBM 带宽。",
+        "source": {"title": "Chimera v1 · 第 V 节和表 III(a)", "url": "https://arxiv.org/html/2611.21677v1#S5"}
+      }
+    ]
+  },
+  {
+    "sources": ["https://arxiv.org/abs/2603.29002"],
+    "benchmarks": [
+      {
+        "title": "VAST Lab · GPU–FPGA 长上下文推理实测",
+        "conditions": {
+          "平台": "AMD EPYC 7v13、单张 MI210、单张 Alveo U55C，GPU 与 FPGA 经 PCIe 连接",
+          "参考基线": "同型号 MI210 的 GPU 单独运行",
+          "代表负载": "单阶段 RAG 用 Llama 2 7B；双阶段 RAG 用 Llama 3.1 8B；另测稀疏注意力及上下文压缩"
+        },
+        "result": "不同负载中最高端到端加速 2.2 倍；每请求能耗最高降至基线约 1/4.7。",
+        "boundary": "最高加速和最低能耗总结自多组条件。A100+U55C 为基于实测分析的估计；论文未报告 OPT‑6.7B 的端到端数据。",
+        "source": {"title": "ICML 2026 作者稿 · 第 6 节与附录 D、H", "url": "https://arxiv.org/html/2603.29002v3#S6"}
+      }
+    ]
+  },
+  {
+    "sources": ["https://doi.org/10.1145/3626202.3637562", "https://arxiv.org/abs/2401.03868", "https://nicsefc.ee.tsinghua.edu.cn/nics_file/pdf/3fa036e2-0d62-45c4-81e2-20d9b7189504.pdf"],
+    "benchmarks": [
+      {
+        "title": "FlightLLM · OPT-6.7B 板级推理",
+        "conditions": {
+          "平台": "Xilinx Alveo U280，8 GB HBM，FPGA 内核运行于 225 MHz",
+          "模型与批大小": "OPT-6.7B，batch 1",
+          "精度": "权重混合 3／4／5 位，平均 3.5 位；激活 8 位",
+          "序列长度": "预填充 128 或 512 token，解码 512、1024 或 1536 token",
+          "功耗采样": "U280 通过 xbutil 读取板卡功耗，GPU 基线通过 nvprof 采样"
+        },
+        "result": "图 13 的能效为 token/J。对已优化的 V100S、A100，所列序列组合上几何平均分别为 6.0 倍和 4.2 倍。表 5 列出 U280 带宽利用率 65.9%。",
+        "boundary": "带宽利用率按平台汇报，未绑定任务的 1024 输入／128 输出配置。计算在 FPGA 逻辑执行，板卡 token/J 与 INT8 整机 TOPS/W 采用不同口径。",
+        "hbmTaskReferences": {
+          "silicon": "在配备 8 GB HBM 的 Alveo U280 上公开实测了 OPT-6.7B（batch 1）。计算在 FPGA 逻辑上执行，未验证任务要求的 HBM 近存计算样片。",
+          "bandwidth": "表 5 报告 U280 带宽利用率为 65.9%。这是平台利用率，未给出任务指定序列配置下的端到端有效带宽（TB/s）。",
+          "efficiency": "图 13 的板级能效采用 token/J，权重为混合 3／4／5 位，无法据此判断任务要求的 INT8 系统能效（TOPS/W）。"
+        },
+        "source": {"title": "FlightLLM §6、表 5 与图 13", "url": "https://arxiv.org/html/2401.03868#S6"}
+      }
+    ]
+  },
+  {
+    "sources": ["https://doi.org/10.1145/3774895.3819987", "https://www.samsungsds.com/kr/research-blog/omni-mp-pim-llm-inference.html"],
+    "benchmarks": [
+      {
+        "title": "Omni-MP · OPT-6.7B 的 HBM-PIM 实测",
+        "conditions": {
+          "平台": "单张 AMD MI100，4 颗 Samsung Aquabolt-XL HBM2-PIM",
+          "模型与批大小": "OPT-6.7B，batch 1",
+          "计算边界": "预填充与 softmax 在 GPU 执行，解码中的部分注意力与 FFN 交给 HBM-PIM",
+          "精度与序列长度": "公开图 5 未注明该组的端到端精度、输入 token 数和输出 token 数"
+        },
+        "result": "图 5 读数显示相对同卡纯 GPU 的整体推理速度约 1.50 倍。",
+        "boundary": "图 5 未给该组端到端有效带宽或系统能效。硬件内外部带宽规格不进这两个任务指标。",
+        "source": {"title": "三星 SDS 官方实测图 5", "url": "https://image.samsungsds.com/kr/research-blog/260819-5.png?queryString=20261102015338"}
+      }
+    ]
+  },
+  {
+    "sources": ["https://doi.org/10.1109/hpca61900.2025.00126", "https://www.samsungsds.com/en/research-blog/pim-inference-acceleration.html"],
+    "benchmarks": [
+      {
+        "title": "PAISE · 解码和 GPU 功耗",
+        "conditions": {
+          "平台": "AMD MI100 与 Aquabolt-XL HBM2-PIM",
+          "图 4 的 OPT 配置": "OPT-2.7B，batch 4，上下文 1024／2048",
+          "图 4 的 Llama 配置": "Llama2-7B，batch 1，上下文 2048／4096",
+          "图 5 的功耗口径": "GPU 功耗曲线，未注明曲线对应的模型"
+        },
+        "result": "图 4 报告分阶段时延，图 5 的三组 GPU 曲线标注约 100–103 W。",
+        "boundary": "两张图缺少将给定模型时延与功耗相配对的信息，无法据此得到 OPT-6.7B 的 INT8 系统能效。",
+        "source": {"title": "三星 SDS PAISE 说明及图 4、图 5", "url": "https://www.samsungsds.com/en/research-blog/pim-inference-acceleration.html"}
+      }
+    ]
+  },
+  {
+    "sources": ["https://doi.org/10.1109/mm.2022.3164651", "https://ieeexplore.ieee.org/document/9749869/"],
+    "benchmarks": [
+      {
+        "title": "Aquabolt-XL · 单卡 GPT-J 6B",
+        "conditions": {
+          "平台": "单张 AMD MI100-PIM，与普通 HBM 基线比较",
+          "模型": "GPT-J 6B",
+          "序列长度": "输入 32 token，输出分别为 64、256 token"
+        },
+        "result": "相对能效分别为普通 HBM 基线的 2.24 倍、1.79 倍。",
+        "boundary": "结果对应 Hot Chips 35 公开的 GPT-J 配置，未公开本任务指定的 OPT-6.7B／INT8 整机数据。",
+        "source": {"title": "Hot Chips 35 测试条件和相对能效", "url": "https://hc2023.hotchips.org/assets/program/conference/day1/PIM/23_HC35_PIM_PNM_Samsung_final.pdf#page=12"}
+      }
+    ]
+  }
+]

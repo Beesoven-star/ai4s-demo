@@ -1,0 +1,420 @@
+{
+  "reviewedOn": "2026-12-11",
+  "works": {
+    "W7166661686": {
+      "doi": "10.1145/3774895.3819987",
+      "bibliography": {
+        "id": "W7166661686",
+        "title": "Omni-MP: Practical PIM Matrix Mapping for Accelerating LLM Inference on a Real PIM Hardware",
+        "date": "2026-07-05",
+        "venue": "ACM ICS Workshops / MCCSys",
+        "doi": "https://doi.org/10.1145/3774895.3819987"
+      },
+      "taskId": "hbm",
+      "topic": "hbm",
+      "level": 4,
+      "source": "https://www.samsungsds.com/kr/research-blog/omni-mp-pim-llm-inference.html",
+      "sourceLabel": "三星 SDS 团队发布的 Omni-MP 平台与实测结果",
+      "route": "Aquabolt-XL HBM2-PIM 的注意力、FFN 和 KV 缓存映射",
+      "stage": "HBM2-PIM GPU 板级大模型实测",
+      "reason": "在 AMD MI100 和四颗 Aquabolt-XL 上运行真实 HBM-PIM 推理。OPT-6.7B、batch 1 的整体推理相对纯 GPU 约 1.50 倍（图 5 读数）。",
+      "boundary": "图 5 给出相对速度，未披露该组端到端有效带宽、系统能效、输入/输出 token 数或系统计量精度。资料所列每堆栈 307 GB/s 外部、约 1.2 TB/s 内部带宽是硬件规格，不能作为 OPT-6.7B 端到端实测。",
+      "supports": [
+        "hbm-pim",
+        "llm",
+        "silicon"
+      ],
+      "evaluation": {
+        "bottleneck": "将部分解码计算移入 HBM，减少搬运权重和回写 KV 缓存。",
+        "breadth": "单张 AMD MI100、4 颗 Aquabolt-XL；模型 OPT-6.7B，batch 1。预填充与 softmax 在 GPU，解码阶段的部分注意力及 FFN 交由 HBM-PIM。对照同平台纯 GPU。",
+        "enablement": "可以对接真实 HBM-PIM 运行环境和 OPT-6.7B 端到端基准设计。"
+      },
+      "evidence": [
+        {
+          "title": "三星 SDS 图 5：OPT-6.7B、batch 1 相对加速",
+          "url": "https://image.samsungsds.com/kr/research-blog/260819-5.png?queryString=20261102015338"
+        },
+        {
+          "title": "正式论文的逐作者署名与 ORCID",
+          "url": "https://dblp.uni-trier.de/rec/conf/ics/BaekSCMJL26.html"
+        }
+      ]
+    },
+    "W4409248659": {
+      "doi": "10.1109/hpca61900.2025.00126",
+      "bibliography": {
+        "id": "W4409248659",
+        "title": "PAISE: PIM-Accelerated Inference Scheduling Engine for Transformer-based LLM",
+        "date": "2025-03-01",
+        "venue": "IEEE HPCA",
+        "doi": "https://doi.org/10.1109/hpca61900.2025.00126"
+      },
+      "taskId": "hbm",
+      "topic": "hbm",
+      "level": 4,
+      "source": "https://www.samsungsds.com/en/research-blog/pim-inference-acceleration.html",
+      "sourceLabel": "三星 SDS 团队公开的 PAISE 测试与功耗图",
+      "route": "AMD MI100 GPU 与 HBM2-PIM 混合推理调度",
+      "stage": "HBM2-PIM GPU 板级推理与功耗实测",
+      "reason": "PAISE 在实际 Aquabolt-XL 上测量不同模型的解码时延，同时公开 GPU 功耗曲线。",
+      "boundary": "功耗图没有把曲线与 OPT-6.7B 及固定输入、输出长度对应。公开图的 OPT 结果对应 OPT-2.7B。GPU 功耗曲线和推理分段时延不足以计算任务要求的 INT8 整机 TOPS/W。",
+      "supports": [
+        "hbm-pim",
+        "llm",
+        "silicon"
+      ],
+      "evaluation": {
+        "bottleneck": "按算术强度在 GPU 与 PIM 间分配解码任务，缩短注意力访问与 KV 更新的时间。",
+        "breadth": "图 4：OPT-2.7B、batch 4，在 1024/2048 上下文配置对照纯 GPU；Llama2-7B、batch 1，在 2048/4096 配置测试。图 5 三组曲线标注约 100–103 W，图中未注明对应模型。",
+        "enablement": "提供 GPU/PIM 分工、测量分段时延和跟踪 GPU 功耗的真实案例。"
+      },
+      "evidence": [
+        {
+          "title": "PAISE 论文摘要与逐作者名单",
+          "url": "https://www.samsungsds.com/en/publications/1289984_11682.html"
+        },
+        {
+          "title": "PAISE 图 4：分阶段时延与模型配置",
+          "url": "https://image.samsungsds.com/kr/research-blog/250617_3_04.jpg?queryString=20261118103259"
+        },
+        {
+          "title": "PAISE 图 5：GPU 功耗曲线",
+          "url": "https://image.samsungsds.com/kr/research-blog/250617_3_05.jpg?queryString=20261118103259"
+        }
+      ]
+    },
+    "W4226126604": {
+      "doi": "10.1109/mm.2022.3164651",
+      "bibliography": {
+        "id": "W4226126604",
+        "title": "Aquabolt-XL HBM2-PIM, LPDDR5-PIM With In-Memory Processing, and AXDIMM With Acceleration Buffer",
+        "date": "2022-04-05",
+        "venue": "IEEE Micro",
+        "doi": "https://doi.org/10.1109/mm.2022.3164651"
+      },
+      "taskId": "hbm",
+      "topic": "hbm",
+      "level": 4,
+      "source": "https://ieeexplore.ieee.org/document/9749869/",
+      "sourceLabel": "IEEE Micro Aquabolt-XL 测试芯片与整机应用论文",
+      "route": "HBM2 存储裸片内的近 bank 可编程计算",
+      "stage": "HBM2-PIM 样片和 GPU／FPGA 系统实测",
+      "reason": "Aquabolt-XL 的近 bank 运算在 HBM2 内执行。团队公开了样片、GPU 加速器和 Xilinx Alveo U280 板级运行结果。",
+      "boundary": "2021 年 RNN-T 与 2023 年 GPT-J 6B 是独立测试。后者公开的是相对能效，未给本任务 OPT-6.7B 的端到端有效带宽或 INT8 系统能效。",
+      "supports": [
+        "hbm-pim",
+        "llm",
+        "silicon",
+        "stack"
+      ],
+      "evaluation": {
+        "bottleneck": "通过 HBM2 裸片内的运算单元降低外部接口上的数据移动量。",
+        "breadth": "Hot Chips 33：RNN-T 在 U280-PIM 较普通 U280 的时延加速 2.49 倍、能量减少 62%。Hot Chips 35：单张 AMD MI100-PIM 实测 GPT-J 6B，输入 32，输出 64/256 token，相对能效为普通 HBM 的 2.24/1.79 倍。",
+        "enablement": "可对接 HBM-PIM 芯片架构和板级、GPU 系统实测。"
+      },
+      "evidence": [
+        {
+          "title": "Hot Chips 33：U280-PIM 的 RNN-T 时延与能量",
+          "url": "https://hc33.hotchips.org/assets/program/conference/day1/20210813_HC33_Aquabolt-XL_PIM_Jin_Kim_slide.pdf#page=19"
+        },
+        {
+          "title": "Hot Chips 35：单卡 GPT-J 6B 的 token 条件与相对系统能效",
+          "url": "https://hc2023.hotchips.org/assets/program/conference/day1/PIM/23_HC35_PIM_PNM_Samsung_final.pdf#page=12"
+        },
+        {
+          "title": "三星半导体对 AMD MI100 HBM-PIM 集成的说明",
+          "url": "https://semiconductor.samsung.com/news-events/tech-blog/samsung-electronics-semiconductor-unveils-cutting-edge-memory-technology-to-accelerate-next-generation-ai/"
+        }
+      ]
+    },
+    "W4402187366": {
+      "doi": "10.1109/fccm60383.2024.00027",
+      "bibliography": {
+        "id": "W4402187366",
+        "title": "MPC-Wrapper: Fully Harnessing the Potential of Samsung Aquabolt-XL HBM2-PIM on FPGAs",
+        "date": "2024-05-05",
+        "venue": "IEEE FCCM",
+        "doi": "https://doi.org/10.1109/fccm60383.2024.00027"
+      },
+      "taskId": "hbm",
+      "topic": "hbm",
+      "level": 4,
+      "source": "https://hpcp.yonsei.ac.kr/~youngsok/files/mpc-wrapper_fccm2024.pdf#page=9",
+      "sourceLabel": "MPC-Wrapper 作者稿的板级实验与基线",
+      "route": "FPGA 管理 HBM2-PIM 的 16 个近 bank 伪通道",
+      "stage": "HBM2-PIM FPGA 板级实测",
+      "reason": "在搭载 Aquabolt-XL 的 Xilinx Alveo U280 上，四组内存密集型基准由 HBM 内部运算器执行卸载部分。",
+      "boundary": "公开测量针对嵌入查找、矩阵运算和推荐负载。未报告 OPT-6.7B 或任务所需的系统能效。",
+      "supports": [
+        "hbm-pim",
+        "silicon"
+      ],
+      "evaluation": {
+        "bottleneck": "让多条 PIM 伪通道并行执行，避免单通道限制吞吐。",
+        "breadth": "16 个 PIM 伪通道对单 PIM 伪通道的几何平均加速 13.66 倍；对使用 16 个普通 HBM2 伪通道的非 PIM 基线为 5.19 倍。",
+        "enablement": "可对接 Aquabolt-XL 板卡、伪通道调度及基线设置。"
+      },
+      "evidence": [
+        {
+          "title": "论文首页：共同第一及通讯作者",
+          "url": "https://hpcp.yonsei.ac.kr/~youngsok/files/mpc-wrapper_fccm2024.pdf#page=1"
+        },
+        {
+          "title": "IEEE FCCM 正式论文",
+          "url": "https://ieeexplore.ieee.org/document/10653651/"
+        }
+      ]
+    },
+    "W7159822409": {
+      "doi": "10.1145/3801487.3806067",
+      "bibliography": {
+        "id": "W7159822409",
+        "title": "AME-PIM: Can Memory be Your Next Tensor Accelerator?",
+        "date": "2026-05-19",
+        "venue": "ACM Computing Frontiers",
+        "doi": "https://doi.org/10.1145/3801487.3806067"
+      },
+      "taskId": "hbm",
+      "topic": "hbm",
+      "level": 4,
+      "source": "https://arxiv.org/html/2604.27808v1#S4",
+      "sourceLabel": "AME-PIM 正文的硬件实验与微基准",
+      "route": "将矩阵扩展算子卸载至 Aquabolt-XL 的近 bank 运算器",
+      "stage": "HBM2-PIM FPGA 板级算子实测",
+      "reason": "x86 主机经 PCIe 接入带 Aquabolt-XL 的 Alveo U280，矩阵与逐元素算子在 HBM-PIM 中实际执行。",
+      "boundary": "峰值是单伪通道矩阵算子的浮点吞吐。公开实验没有运行 OPT-6.7B，未报告其端到端带宽或系统能效。",
+      "supports": [
+        "hbm-pim",
+        "silicon"
+      ],
+      "evaluation": {
+        "bottleneck": "将矩阵乘加的累积保留在 HBM 内部，减少主机端归约和传输。",
+        "breadth": "单个 HBM 伪通道，250 MHz，mfmacc 矩阵块 128×4096，实测最高 14.9 GFLOP/s（59.4 FLOP/cycle）。",
+        "enablement": "可对接板级测试环境、HBM 内部卸载和矩阵微基准。"
+      },
+      "evidence": [
+        {
+          "title": "ACM 正式论文与作者实验章节",
+          "url": "https://doi.org/10.1145/3801487.3806067"
+        },
+        {
+          "title": "博洛尼亚大学 Emanuele Venieri 成果目录",
+          "url": "https://www.unibo.it/sitoweb/emanuele.venieri2/publications"
+        }
+      ]
+    }
+  },
+  "teams": [
+    {
+      "id": "reviewed-samsung-sds-cloud",
+      "work": "W7166661686",
+      "name": "三星 SDS 云研究团队",
+      "aliases": [
+        "Samsung SDS Cloud Research Team",
+        "Samsung SDS Cloud Research"
+      ],
+      "city": "首尔",
+      "unitType": "company",
+      "affiliation": "三星 SDS 研发中心云研究团队",
+      "profile": "https://www.samsungsds.com/en/technology-research/research-areas.html",
+      "extra": "https://www.samsungsds.com/kr/research-blog/omni-mp-pim-llm-inference.html",
+      "role": "团队官网明确归属 Omni-MP。MI100-PIM 由三星电子 SAIT 提供。",
+      "comparison": true
+    },
+    {
+      "id": "reviewed-samsung-sds-cloud",
+      "work": "W4409248659",
+      "name": "三星 SDS 云研究团队",
+      "aliases": [
+        "Samsung SDS Cloud Research Team",
+        "Samsung SDS Cloud Research"
+      ],
+      "city": "首尔",
+      "unitType": "company",
+      "affiliation": "三星 SDS 研发中心云研究团队",
+      "profile": "https://www.samsungsds.com/en/technology-research/research-areas.html",
+      "extra": "https://www.samsungsds.com/en/research-blog/pim-inference-acceleration.html",
+      "role": "论文署名与团队官方文章确认 PAISE 来自三星 SDS 云研究团队。",
+      "comparison": true
+    },
+    {
+      "id": "reviewed-samsung-aquabolt-pim",
+      "work": "W4226126604",
+      "name": "三星电子存储事业部 Aquabolt-XL HBM-PIM 项目组",
+      "aliases": [
+        "Samsung Electronics Aquabolt-XL",
+        "三星电子 HBM-PIM 研发组"
+      ],
+      "city": "华城",
+      "unitType": "company",
+      "affiliation": "三星电子存储事业部 HBM-PIM 项目组",
+      "profile": "https://semiconductor.samsung.com/news-events/news/samsung-brings-in-memory-processing-power-to-wider-range-of-applications/",
+      "extra": "https://hc33.hotchips.org/assets/program/conference/day1/20210813_HC33_Aquabolt-XL_PIM_Jin_Kim_slide.pdf#page=1",
+      "role": "三星电子发布 Aquabolt-XL 样片及 Xilinx 板级集成成果，随后公布与 AMD 的 MI100-PIM 系统。",
+      "comparison": true
+    },
+    {
+      "id": "reviewed-yonsei-hpcp",
+      "work": "W4402187366",
+      "name": "延世大学计算机科学与工程系 HPCP 实验室",
+      "aliases": [
+        "Yonsei HPCP Lab",
+        "High Performance Computing Platforms Lab"
+      ],
+      "city": "首尔",
+      "unitType": "university",
+      "affiliation": "延世大学计算机科学与工程系 High Performance Computing Platforms Lab",
+      "profile": "https://bio1.yonsei.ac.kr/csai_en/research/researchSystem.do",
+      "extra": "https://yonsei-hpcp.github.io/members",
+      "role": "校方研究团队目录及通讯作者主页可交叉核对，成果与三星电子、SAIT 等共同完成。",
+      "comparison": true
+    },
+    {
+      "id": "reviewed-unibo-ecs",
+      "work": "W7159822409",
+      "name": "博洛尼亚大学 DEI 系 ECS 实验室",
+      "aliases": [
+        "ECS Lab",
+        "Unibo ECS Lab"
+      ],
+      "city": "博洛尼亚",
+      "unitType": "university",
+      "affiliation": "博洛尼亚大学电气、电子与信息工程系 ECS Lab",
+      "profile": "https://ecs.dei.unibo.it/team/",
+      "extra": "https://dei.unibo.it/en/research/research-groups/programming-computing-and-cyber-physical-systems",
+      "role": "ECS 团队成员与三星电子合作发表于 ACM Computing Frontiers。",
+      "comparison": true
+    }
+  ],
+  "people": [
+    {
+      "lead": "A5028282859",
+      "work": "W7166661686",
+      "name": "Daehyeon Baek",
+      "aliases": [
+        "백대현"
+      ],
+      "city": "首尔",
+      "unitType": "company",
+      "affiliation": "三星 SDS 研发中心云研究团队",
+      "parent": "reviewed-samsung-sds-cloud",
+      "profile": "https://www.samsungsds.com/kr/publications/1295261_11655.html",
+      "extra": "https://hpca-conf.org/2025/main-program/",
+      "role": "Omni-MP 论文首位署名作者。PAISE 作者署名和公司成果页可交叉核对身份与团队。",
+      "supplemental": {
+        "name": "Daehyeon Baek",
+        "index": "https://openalex.org/W7166661686"
+      }
+    },
+    {
+      "lead": "A5041250916",
+      "work": "W4409248659",
+      "name": "Hyojung Lee",
+      "aliases": [
+        "이효정"
+      ],
+      "city": "首尔",
+      "unitType": "company",
+      "affiliation": "三星 SDS 研发中心云研究团队",
+      "parent": "reviewed-samsung-sds-cloud",
+      "profile": "https://www.samsungsds.com/kr/publications/1289474_11655.html",
+      "extra": "https://hpca-conf.org/2025/main-program/",
+      "role": "PAISE 论文首位署名作者，论文署名三星 SDS 云研究团队。",
+      "supplemental": {
+        "name": "Hyojung Lee",
+        "index": "https://openalex.org/W4409248659"
+      }
+    },
+    {
+      "lead": "A5100775964",
+      "work": "W4226126604",
+      "name": "Jin Hyun Kim",
+      "aliases": [
+        "Jin-Hyun Kim"
+      ],
+      "city": "华城",
+      "unitType": "company",
+      "affiliation": "三星电子 Aquabolt-XL HBM-PIM 项目组（成果阶段）",
+      "parent": "reviewed-samsung-aquabolt-pim",
+      "profile": "https://hc33.hotchips.org/assets/program/conference/day1/20210813_HC33_Aquabolt-XL_PIM_Jin_Kim_slide.pdf#page=1",
+      "extra": "https://dblp.org/pid/73/6956.html",
+      "role": "IEEE Micro Aquabolt-XL 论文首位署名作者，亦在 Hot Chips 33 发布该原型。",
+      "supplemental": {
+        "name": "Jin Hyun Kim",
+        "index": "https://openalex.org/W4226126604"
+      }
+    },
+    {
+      "lead": "A5088551237",
+      "work": "W4402187366",
+      "name": "Youngsok Kim",
+      "aliases": [
+        "김영석"
+      ],
+      "city": "首尔",
+      "unitType": "university",
+      "affiliation": "延世大学计算机科学与工程系 HPCP 实验室",
+      "parent": "reviewed-yonsei-hpcp",
+      "profile": "https://hpcp.yonsei.ac.kr/~youngsok/",
+      "extra": "https://bio1.yonsei.ac.kr/csai_en/research/researchSystem.do",
+      "role": "MPC-Wrapper 通讯作者，论文首页明确标注。",
+      "supplemental": {
+        "name": "Youngsok Kim",
+        "index": "https://openalex.org/W4402187366"
+      }
+    },
+    {
+      "lead": "A5026190390",
+      "work": "W4402187366",
+      "name": "Yeonan Ha",
+      "aliases": [
+        "하연안"
+      ],
+      "city": "首尔",
+      "unitType": "university",
+      "affiliation": "延世大学计算机科学与工程系 HPCP 实验室",
+      "parent": "reviewed-yonsei-hpcp",
+      "profile": "https://yonsei-hpcp.github.io/members",
+      "extra": "https://hpcp.yonsei.ac.kr/~youngsok/",
+      "role": "MPC-Wrapper 共同第一作者，论文首页明确标注。",
+      "supplemental": {
+        "name": "Yeonan Ha",
+        "index": "https://openalex.org/W4402187366"
+      }
+    },
+    {
+      "lead": "A5120422058",
+      "work": "W7159822409",
+      "name": "Emanuele Venieri",
+      "aliases": [],
+      "city": "博洛尼亚",
+      "unitType": "university",
+      "affiliation": "博洛尼亚大学电气、电子与信息工程系 ECS Lab",
+      "parent": "reviewed-unibo-ecs",
+      "profile": "https://www.unibo.it/sitoweb/emanuele.venieri2/publications",
+      "extra": "https://ecs.dei.unibo.it/team/",
+      "role": "AME-PIM 论文首位署名作者，校方个人成果页及 ECS 人员页可交叉核对。",
+      "supplemental": {
+        "name": "Emanuele Venieri",
+        "index": "https://openalex.org/W7159822409"
+      }
+    },
+    {
+      "lead": "A5047906923",
+      "work": "W7159822409",
+      "name": "Andrea Bartolini",
+      "aliases": [],
+      "city": "博洛尼亚",
+      "unitType": "university",
+      "affiliation": "博洛尼亚大学电气、电子与信息工程系 ECS Lab",
+      "parent": "reviewed-unibo-ecs",
+      "profile": "https://www.unibo.it/sitoweb/andrea.bartolini",
+      "extra": "https://ecs.dei.unibo.it/team/",
+      "role": "AME-PIM 合著者，校方与实验室页面确认院系和团队。",
+      "supplemental": {
+        "name": "Andrea Bartolini",
+        "index": "https://openalex.org/W7159822409"
+      }
+    }
+  ]
+}

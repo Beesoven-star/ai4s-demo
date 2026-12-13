@@ -18,6 +18,7 @@ from src.ic_paper_notes import paper_reading_notes
 from src.ic_editor import publications
 from src.ic_discovery_editorial import apply_editorial
 from src import ic_hotspots, ic_topic_evaluation, ic_topics, research_question_followup, standards_progress
+from src import paper_authorship
 
 ITEM_FIELDS = '''id content_type origin sample_role title authors affiliations source journal venue_type venue_name
 conference_year track url doi arxiv_id published_at publication_year publication_month news_genre
@@ -71,6 +72,8 @@ def export_snapshot(database, output, *, published_analysis=None):
         for row in rows:
             raw = json.loads(row['payload'])
             item = pick(raw, ITEM_FIELDS)
+            if raw['content_type'] == 'paper':
+                item.update(paper_authorship.normalize(raw))
             item['created_at'] = row['created_at']
             item['ic_ai'] = analyze(raw)
             if raw['content_type'] == 'paper':

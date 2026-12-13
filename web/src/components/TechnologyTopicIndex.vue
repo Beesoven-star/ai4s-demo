@@ -39,7 +39,7 @@ onBeforeUnmount(() => controller.abort())
     class="space-y-4 border-stone-200 dark:border-stone-800"
     :class="compact ? 'mb-7 border-b pb-5' : 'mt-8 border-t pt-5'" aria-labelledby="tracked-topic-heading">
     <div class="flex flex-wrap items-baseline justify-between gap-2">
-      <h3 id="tracked-topic-heading" class="font-serif text-xl font-semibold">{{ compact ? '近期专题进展' : '跟踪专题' }}</h3>
+      <h3 id="tracked-topic-heading" class="font-serif text-xl font-semibold">{{ compact ? '近期专题进展' : `跟踪线索（${active.length}）` }}</h3>
       <RouterLink v-if="compact" :to="{ name: 'ic-exploration', hash: '#tracked-topics' }" class="text-sm text-accent hover:underline">查看跟踪专题 →</RouterLink>
     </div>
     <p v-if="error" role="alert" class="text-sm text-stone-600 dark:text-stone-300">{{ error }} <button type="button" class="underline" @click="load">重试</button></p>
@@ -54,6 +54,10 @@ onBeforeUnmount(() => controller.abort())
           <p v-if="!compact && topic.latest_event.summary" class="mt-1 line-clamp-2 break-words text-sm leading-6 text-stone-700 dark:text-stone-300">{{ topic.latest_event.summary }}</p>
         </div>
         <p v-if="topic.follow_up" class="mt-2 line-clamp-2 break-words text-sm leading-6 text-stone-600 dark:text-stone-400">{{ topic.follow_up }}</p>
+        <p v-if="!compact && topic.parent_topics?.length" class="mt-2 flex flex-wrap gap-2 text-xs">
+          <span>相关正式专题</span>
+          <RouterLink v-for="parent in topic.parent_topics" :key="parent.id" :to="topicLink(parent.id)" class="text-accent hover:underline">{{ parent.name }}</RouterLink>
+        </p>
         <RouterLink :to="topicLink(topic.id)" class="mt-2 inline-block text-sm font-medium text-accent hover:underline">{{ topic.evaluation_status === 'partial' ? '查看进展与初步评价 →' : '查看进展记录与出处 →' }}</RouterLink>
       </li>
     </ul>

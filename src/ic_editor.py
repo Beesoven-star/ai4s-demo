@@ -260,9 +260,11 @@ def _publish_draft(db, identity, revision, catalog, *, automatic=None):
         if previous and draft['date_to'] < previous['coverage_through']:
             raise EditionConflict('这次采集早于本周已发布的资料。')
         report.update(date=week_end, coverage_through=draft['date_to'])
+        if automatic and draft.get('full_week'):
+            report['automation']['full_week'] = True
         if previous:
             report['id'] = previous['id']
-            if automatic:
+            if automatic and not draft.get('full_week'):
                 report.update(title=previous['title'], intro=previous['intro'],
                               entries=_merge_week_entries(previous, entries, [row.get('update_entry') for row in draft['entries']]))
         draft['publication_id'] = report['id']

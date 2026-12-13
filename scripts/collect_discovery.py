@@ -33,6 +33,7 @@ if str(ROOT) not in sys.path:
 
 from src.abstract_text import clean_abstract
 from src.discovery_lock import FileLock, execution_lock_path
+from src import paper_authorship
 
 LOCAL_TZ = timezone(timedelta(hours=8))
 USER_AGENT = "AI4SResearchWorkbench/0.1 (public metadata; bounded research discovery)"
@@ -228,9 +229,12 @@ def parse_feed(payload: bytes | str, source: dict, collected_at: str, *, base_ur
                 item["doi"] = doi
             item["date_kind"] = "arxiv_first_submission" if published else "unknown"
             authors = node.findall("atom:author", NS)
-            item["authors"] = [author.findtext("atom:name", default="", namespaces=NS) for author in authors]
-            affiliations = [plain_text(''.join(value.itertext())) for author in authors
-                            for value in author.findall("arxiv:affiliation", NS)]
+            byline = [{'name': author.findtext('atom:name', default='', namespaces=NS),
+                       'affiliations': [plain_text(''.join(value.itertext()))
+                                        for value in author.findall('arxiv:affiliation', NS)]} for author in authors]
+            item.update(paper_authorship.byline(byline, 'arXiv 原始题录', item['url']))
+            item['authors'] = [entry['name'] for entry in item.get('authorships', [])]
+            affiliations = [name for entry in item.get('authorships', []) for name in entry['affiliations']]
             if names := list(dict.fromkeys(filter(None, affiliations))):
                 item['affiliations'] = names
             item["publication_status"] = "preprint_record"
@@ -283,7 +287,6 @@ def parse_crossref(payload: bytes | str, source: dict, collected_at: str) -> lis
             continue
         abstract = clean_abstract(record.get("abstract", ""))
         published, date_kind, year = _crossref_date(record)
-        authors = [author for author in (record.get('author') or []) if isinstance(author, dict)]
         item = {
             "title": title, "url": url, "source": source["name"],
             "journal": plain_text((record.get("container-title") or [""])[0]),
@@ -292,11 +295,11 @@ def parse_crossref(payload: bytes | str, source: dict, collected_at: str) -> lis
             "collected_at": collected_at, "summary": abstract[:1200],
             "abstract_text": abstract or None, "summary_kind": "source",
             "topics": [], "methods": [], "views": [], "relevance": "pending",
-            "authors": [" ".join(filter(None, [a.get("given"), a.get("family")])) for a in authors],
             "verification_note": "由 Crossref 公开元数据采集，原始出处为 DOI 链接；来源范围初筛，尚未核验全文。" + (" 来源未提供摘要。" if not abstract else ""),
         }
-        affiliations = [plain_text(value.get('name')) for author in authors for value in (author.get('affiliation') or [])
-                        if isinstance(value, dict)]
+        item.update(paper_authorship.crossref(record, url))
+        item['authors'] = [entry['name'] for entry in item.get('authorships', [])]
+        affiliations = [name for entry in item.get('authorships', []) for name in entry['affiliations']]
         if names := list(dict.fromkeys(filter(None, affiliations))):
             item['affiliations'] = names
         _journal_venue(item, source)

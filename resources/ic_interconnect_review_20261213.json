@@ -1,0 +1,47 @@
+{
+  "reviewedOn": "2026-12-13",
+  "works": {
+    "W4406729291": {
+      "doi":"10.1109/tcad.2025.3532822", "taskId":"chiplet", "topic":"chiplet",
+      "source":"https://jglobal.jst.go.jp/en/detail?JGLOBAL_ID=202502289362867011",
+      "sourceLabel":"J-GLOBAL 逐人署名与院系",
+      "stage":"期刊论文", "route":"芯粒间链路信号与电源完整性联合分析",
+      "reason":"SPIRAL+ 研究芯粒间链路验证中的信号与电源完整性联合分析。",
+      "boundary":"物理层完整性分析不能证明协议重传、单侧复位恢复或数据无丢失。",
+      "supports":[],
+      "evaluation":{"bottleneck":"链路信号与供电耦合。","breadth":"论文涉及芯粒间链路。","enablement":"可咨询物理层联合分析方法，协议层恢复待核实。"}
+    },
+    "jices-2025-0060":{
+      "doi":"10.20193/j.ices2097-4191.2025.0060", "taskId":"ai-accelerators", "topic":"ai-accelerators", "level":3,
+      "bibliography":{"id":"jices-2025-0060","title":"基于国产FPGA的PCIe接口DMA引擎设计","venue":"集成电路与嵌入式系统","date":"2025-12-01","doi":"https://doi.org/10.20193/j.ices2097-4191.2025.0060"},
+      "source":"https://service.jices.cn/CN/10.20193/j.ices2097-4191.2025.0060",
+      "sourceLabel":"期刊摘要、实验平台与通信作者标记",
+      "stage":"国产 FPGA 板级实测","route":"PCIe Gen2 ×2 DMA 引擎及驱动",
+      "reason":"紫光同创 PGL50H FPGA 开发板在 PCIe Gen2 ×2 模式下，DMA 读带宽 784 MB/s，写带宽 800 MB/s。",
+      "excerpt":"实测结果表明,在PCIe 2.0 x2模式下,该DMA引擎的读带宽为784 MB/s,写带宽为800 MB/s,分别达到理论总带宽的82%和84%。",
+      "boundary":"摘要按读写报告，主机与板卡方向需复核。链路为 Gen2 ×2，不能换算为 Gen4 ×8 的平均吞吐量。",
+      "supports":[],
+      "evaluation":{"bottleneck":"国产 FPGA 上的 DMA 数据搬移与驱动。","breadth":"PGL50H 开发板，Ubuntu 20.04 主机，PCIe 2.0 ×2。","enablement":"可咨询 DMA 引擎适配与读写测试。"}
+    },
+    "crad-202440833":{
+      "doi":"10.7544/issn1000-1239.202440833", "taskId":"ai-accelerators", "topic":"ai-accelerators", "level":3,
+      "bibliography":{"id":"crad-202440833","title":"基于PCIe的链式DMA控制器设计与实现","venue":"计算机研究与发展","date":"2026-01-01","doi":"https://doi.org/10.7544/issn1000-1239.202440833"},
+      "source":"https://crad.ict.ac.cn/cn/article/pdf/preview/10.7544/issn1000-1239.202440833.pdf",
+      "sourceLabel":"期刊全文 · 图 13、实验结果与结论",
+      "stage":"国产 FPGA 板级实测","route":"PCIe Gen3 ×8 多通道链式 DMA",
+      "reason":"紫光同创 FPGA 的 PCIe Gen3 ×8 DMA 非零拷贝测试中，主机到板卡峰值 6.91 GB/s，板卡到主机峰值 6.31 GB/s。",
+      "excerpt":"在非零拷贝下，H2C 方向的最大带宽达到6.91 GBps，约为理论带宽的86%；C2H 方向的最大带宽为6.31 GBps，约为理论带宽的79%.",
+      "boundary":"Gen3 ×8 峰值不能代替 Gen4 ×8 持续平均吞吐量。该结果不提供 P99 时延或逐块校验错误次数。",
+      "supports":[],
+      "evaluation":{"bottleneck":"主机与 FPGA 间的多通道 DMA 数据搬移。","breadth":"图 13 区分方向与拷贝模式，控制器支持最多 16 通道。","enablement":"可咨询描述符调度、流水线设计和双向带宽测试。"}
+    }
+  },
+  "people":[
+    {"lead":"A5054211420","work":"W4406729291","name":"卓成","aliases":["Cheng Zhuo"],"city":"杭州","unitType":"university","affiliation":"浙江大学集成电路学院","profile":"https://person.zju.edu.cn/en/chengzhuo","extra":"https://pi.zju.edu.cn/2022/0711/c68814a2603352/page.psp","role":"共同作者，论文署名浙江大学集成电路学院及浙江省协同感知与自主无人系统相关重点实验室。"},
+    {"lead":"A5041940889","work":"W4406729291","name":"史治国","aliases":["Zhiguo Shi"],"city":"杭州","unitType":"university","affiliation":"浙江大学信息与电子工程学院","profile":"https://person.zju.edu.cn/shizg","role":"共同作者，论文署名浙江大学信息与电子工程学院。"}
+  ],
+  "teams":[
+    {"id":"reviewed-sysu-pcie-dma","work":"jices-2025-0060","name":"中山大学陈翔等 · FPGA DMA 论文团队","aliases":["何连杰、陈翔、王玺钧 PCIe DMA 作者组"],"city":"广州","unitType":"university","affiliation":"中山大学电子与信息工程学院","profile":"https://seit.sysu.edu.cn/teacher/ChenXiang","role":"论文作者组，第一作者何连杰，通信作者陈翔，合作者王玺钧。通信邮箱与学院主页一致。","comparison":true},
+    {"id":"reviewed-inspur-chained-dma","work":"crad-202440833","name":"王洪良等 · 浪潮链式 DMA 论文团队","aliases":["浪潮链式 DMA 论文作者组"],"city":"济南","unitType":"company","affiliation":"浪潮电子信息产业股份有限公司（第一作者署名单位）","profile":"https://castjournals.cast.org.cn/joweb/jsjyjyfz/CN/1325490478069711388","role":"按论文作者组建档，第一作者王洪良署名浪潮信息，另有浪潮（北京）与华南理工大学署名。未确认常设部门名称。","comparison":true}
+  ]
+}

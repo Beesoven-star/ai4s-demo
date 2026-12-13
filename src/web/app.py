@@ -15,6 +15,9 @@ from src.web.discovery import router as discovery_router
 from src.web.analysis import router as analysis_router
 from src.web.ic_editor import router as ic_editor_router
 from src.web.standards import router as standards_router
+from src.web.research_subjects import router as research_subjects_router
+from src.web.task_matching import router as task_matching_router
+from src.web.ic_judgment import router as ic_judgment_router
 from src.web.reports import STREAM_SECTION_KEYS, load_report, scan_reports, scan_section
 from src.web.schemas import (
     ReportDetail,
@@ -77,6 +80,12 @@ def create_app() -> FastAPI:
                                     news_interval_hours=3 if is_ic else 0)
         workers = []
         if is_ic:
+            from src import ic_topic_scope, research_subjects, task_matching
+            pilot = task_matching.load_pilot()
+            task_matching.install_subjects(pilot)
+            research_subjects.install_bibliography()
+            task_matching.install_collaboration_subjects(pilot)
+            ic_topic_scope.install_reviewed_evidence()
             initialize(service.db_path)
             ic_automatic.initialize(service.db_path)
             ic_paper_analysis.initialize(service.db_path)
@@ -110,6 +119,9 @@ def create_app() -> FastAPI:
     app.include_router(analysis_router)
     app.include_router(ic_editor_router)
     app.include_router(standards_router)
+    app.include_router(research_subjects_router)
+    app.include_router(task_matching_router)
+    app.include_router(ic_judgment_router)
 
     @app.get("/api/health")
     async def health():

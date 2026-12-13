@@ -43,12 +43,14 @@ def collect_feed_history(source, start, collected_at, request_bytes, timeout, ma
 class NewsPage(HTMLParser):
     def __init__(self):
         super().__init__(convert_charrefs=True)
-        self.meta={};self.links=[];self.headings=[];self.title=[];self.jsonld=[]
+        self.meta={};self.links=[];self.card_links=[];self.headings=[];self.title=[];self.jsonld=[]
         self._h1=0;self._title=False;self._ld=False;self._buffer=[]
     def handle_starttag(self,tag,attrs):
         attrs=dict(attrs)
         if tag=='meta':self.meta[attrs.get('property') or attrs.get('name') or '']=attrs.get('content','')
         if tag=='a' and attrs.get('href'):self.links.append(attrs['href'])
+        if tag == 'li' and attrs.get('data-news-id') and attrs.get('data-href'):
+            self.card_links.append(attrs['data-href'])
         if tag=='h1':self._h1+=1
         if tag=='title':self._title=True
         if tag=='script' and attrs.get('type')=='application/ld+json':self._ld=True;self._buffer=[]
@@ -107,7 +109,8 @@ def collect_html(source,collected_at,request_bytes,timeout,max_bytes,run_info):
     base=urlparse(source['url'])
     pattern=re.compile(source['article_url_pattern'])
     links=[]
-    for href in parser.links:
+    listing_links = parser.card_links if source.get('use_news_card_links') else parser.links
+    for href in listing_links:
         url=urljoin(source['url'],href)
         if urlparse(url).hostname==base.hostname and pattern.search(url) and url not in links:links.append(url)
     if not links:raise ValueError('目录没有可识别文章链接，不能当作成功空结果')

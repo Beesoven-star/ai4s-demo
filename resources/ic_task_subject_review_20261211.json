@@ -1,0 +1,68 @@
+{
+  "reviewedOn": "2026-12-11",
+  "works": {
+    "W7168166581": {
+      "doi": "10.1109/tcad.2026.3712591", "taskId": "hbm", "topic": "hbm", "level": 3,
+      "source": "https://openalex.org/W7168166581", "sourceLabel": "HyperHBM 逐作者署名及摘要索引",
+      "stage": "商用 HBM FPGA 实验", "route": "HBM 通道调度与 FPGA 数据搬运",
+      "reason": "论文在带 HBM 的 FPGA 环境中研究全同态加密负载的内存访问与调度，可用于讨论 HBM 板级访存优化。",
+      "boundary": "实验对象是全同态加密负载。该成果可补充 HBM 接口和数据搬运经验，任务规定的 LLM 负载及自研 HBM 样片实测待核对。",
+      "supports": [],
+      "evaluation": {"bottleneck": "关注计算和 HBM 间的数据传输瓶颈。", "breadth": "公开实验限于论文所列 FPGA 与全同态加密设置。", "enablement": "为通道利用率与数据搬运测试提供参考。"}
+    },
+    "W4415883333": {
+      "doi": "10.1109/jssc.2025.3623630", "relatedDois": ["10.1109/isscc49661.2025.10904819"],
+      "taskId": "hbm", "topic": "chiplet", "level": 4,
+      "source": "https://icmne.fudan.edu.cn/2d/0a/c48987a732426/page.htm", "sourceLabel": "复旦大学实验室发布的 SHINSAI 原型与作者分工",
+      "stage": "有源硅中介层样片", "route": "有源 TSV 中介层与底层三维存储集成",
+      "reason": "SHINSAI 公开了有源 TSV 中介层、可编程互连和底层存储原型，可补充封装互连和分层验证。",
+      "boundary": "成果对应有源中介层与原型验证。任务所需 HBM 堆栈和 LLM 样片指标仍需独立核验。",
+      "supports": [],
+      "evaluation": {"bottleneck": "探索多芯粒连接和片间互连。", "breadth": "公开证据覆盖所披露的中介层与底层存储原型。", "enablement": "可与任务团队讨论集成边界、互连验证和样件测试。"}
+    },
+    "W7130726943": {
+      "doi": "10.1109/tcad.2026.3666802", "taskId": "rtl", "topic": "rtl", "level": 3,
+      "source": "https://superpung.github.io/flame/", "sourceLabel": "FLAME 作者项目页与功能覆盖实验",
+      "stage": "开源处理器功能覆盖实验", "route": "测试用例生成与功能覆盖反馈",
+      "reason": "论文用开放处理器设计评估功能覆盖导向的测试生成，可补充处理器功能回归。",
+      "boundary": "公开评价集中于功能覆盖和测试生成，端到端形式等价证明与目标核适配需另外核验。",
+      "supports": ["testbench"],
+      "evaluation": {"bottleneck": "针对处理器功能验证中难覆盖的功能点。", "breadth": "实验覆盖论文所列四种开源处理器设计。", "enablement": "可对接功能覆盖、测试生成及回归基准。"}
+    },
+    "W4404847752": {
+      "doi": "10.1109/tcad.2024.3509798", "taskId": "rtl", "topic": "rtl", "level": 3,
+      "source": "https://seg.nju.edu.cn/uploadPublication/copyright/125-378640766.pdf#page=2",
+      "sourceLabel": "南京大学作者稿首页、逐作者署名及论文验证",
+      "stage": "异步电路模型检验实验", "route": "SystemVerilog 异步电路层次化模型检验",
+      "reason": "VERILOCK 检查基于通道的异步电路设计中的死锁，可补充 RTL 形式化约束与模型检验方法。",
+      "boundary": "验证范围是异步通道电路死锁。RISC-V 对黄金模型的端到端功能等价仍需独立核验。",
+      "supports": [],
+      "evaluation": {"bottleneck": "缓解大型异步电路的全局检验规模问题。", "breadth": "实验证据限于论文公开和合成的异步电路。", "enablement": "可对接 RTL 属性建模和模块化形式验证。"}
+    },
+    "W4391407005": {
+      "doi": "10.1109/tcad.2024.3360022", "taskId": "rtl", "topic": "rtl", "level": 3,
+      "source": "https://arxiv.org/html/2309.14834", "sourceLabel": "作者公开稿及模型检验评估",
+      "stage": "硬件基准模型检验实验", "route": "面向数据通路的 IC3 模型检验",
+      "reason": "论文提出面向数据通路的抽象及模型检验方法，在公开硬件基准上开展评估。",
+      "boundary": "正文支撑基准范围内的硬件属性验证，任务要求的具体 RISC-V 核及黄金模型对照仍需另证。",
+      "supports": [],
+      "evaluation": {"bottleneck": "关注含复杂数据通路的硬件模型检验。", "breadth": "证据限于公开稿列出的基准和属性。", "enablement": "可对接属性检验及数据通路抽象方案。"}
+    }
+  },
+  "people": [
+    {"lead":"A5005457877","work":"W7168166581","name":"刘政林","aliases":["Zhenglin Liu"],"city":"武汉","unitType":"university","affiliation":"华中科技大学集成电路学院集成电路科学与工程系","parent":"biblio-I47720641","profile":"https://ic.hust.edu.cn/szdw/jcdlkxygcx.htm","extra":"https://ime.hust.edu.cn/info/1013/1137.htm","role":"HyperHBM 合著者，论文署名华中科技大学。","comparison":true},
+    {"lead":"A5100680951","work":"W7168166581","name":"张吉良","aliases":["Jiliang Zhang"],"city":"南京","unitType":"university","affiliation":"南京邮电大学集成电路学院","parent":"biblio-I41198531","profile":"https://ic.njupt.edu.cn/zjl/main.htm","extra":"https://pg.njupt.edu.cn/2026/0421/c17568a300497/page.htm","role":"HyperHBM 合著者，论文署名南京邮电大学。"},
+    {"lead":"A5051205321","work":"W4415883333","name":"陈迟晓","aliases":["Chixiao Chen"],"city":"上海","unitType":"university","affiliation":"复旦大学芯片与系统前沿技术研究院","parent":"biblio-I24943067","profile":"https://fics.fudan.edu.cn/4c/e6/c39908a412902/page.htm","role":"复旦校方报道确认其为 SHINSAI 的 ISSCC 版本通讯作者，亦署名 JSSC 扩展版本。","comparison":true},
+    {"lead":"A5037971089","work":"W4415883333","name":"朱浩哲","aliases":["Haozhe Zhu"],"city":"上海","unitType":"university","affiliation":"复旦大学集成芯片与系统全国重点实验室（ISSCC 2025 成果归属）","parent":"biblio-I24943067","profile":"https://icmne.fudan.edu.cn/2d/0a/c48987a732426/page.htm","role":"复旦公布的 SHINSAI 的 ISSCC 版本共同第一作者，亦署名 JSSC 扩展版本。该归属对应成果发表阶段。"},
+    {"lead":"A5160564470","work":"W4415883333","name":"焦博","aliases":["Bo Jiao"],"city":"上海","unitType":"university","affiliation":"复旦大学集成芯片与系统全国重点实验室（ISSCC 2025 成果归属）","parent":"biblio-I24943067","profile":"https://icmne.fudan.edu.cn/2d/0a/c48987a732426/page.htm","role":"复旦公布的 SHINSAI 的 ISSCC 版本共同第一作者，亦署名 JSSC 扩展版本。该归属对应成果发表阶段。"},
+    {"lead":"A5062927280","work":"W4415883333","name":"陶俊","aliases":["Jun Tao"],"city":"上海","unitType":"university","affiliation":"复旦大学集成电路与微纳电子创新学院","parent":"biblio-I24943067","profile":"https://icmne.fudan.edu.cn/2d/3a/c48925a732474/page.htm","role":"SHINSAI 合著者，学院个人主页列出 ISSCC 版本。"},
+    {"lead":"A5100365555","work":"W7130726943","name":"陈俊洁","aliases":["Junjie Chen"],"city":"天津","unitType":"university","affiliation":"天津大学计算机软件学院 WISE Lab","parent":"biblio-I162868743","profile":"https://sites.google.com/site/junjiechen08/","extra":"https://tjusail.github.io/people/chenjunjie/","role":"FLAME 通讯作者，作者项目页列明，公开主页显示其负责 WISE Lab。","comparison":true},
+    {"lead":"A5146755564","work":"W7130726943","name":"李晓鹏","aliases":["Xiaopeng Li"],"city":"天津","unitType":"university","affiliation":"天津大学计算机软件学院 WISE Lab","parent":"biblio-I162868743","profile":"https://xiaopeng.li/","extra":"https://cdn.superpung.com/publications/JOS-2025-Survey-Paper.pdf#page=1","role":"FLAME 论文首位署名作者，个人主页列出该成果及院系与课题组。"},
+    {"lead":"A5100707447","work":"W7130726943","name":"王赞","aliases":["Zan Wang","Wang Zan"],"city":"天津","unitType":"university","affiliation":"天津大学智能与计算学部","parent":"biblio-I162868743","profile":"https://faculty.tju.edu.cn/WangZan/en/index.htm","role":"FLAME 合著者，论文署名天津大学。"},
+    {"lead":"A5078949174","work":"W7130726943","name":"袁明轩","aliases":["Mingxuan Yuan"],"unitType":"company","affiliation":"华为诺亚方舟实验室（论文署名）","parent":"biblio-I2250955327","profile":"https://www.eda2.com/iseda2024/tutorials.html","extra":"https://cdn.superpung.com/publications/JOS-2025-Survey-Paper.pdf#page=1","role":"FLAME 合著者，项目页署名华为诺亚方舟实验室，中文名由同团队《软件学报》原文对照。"},
+    {"lead":"A5002720603","work":"W4404847752","name":"潘敏学","aliases":["Minxue Pan"],"city":"南京","unitType":"university","affiliation":"南京大学软件学院、南京大学软件工程组","parent":"biblio-I881766915","profile":"https://seg.nju.edu.cn/~panmx/publication.action?year=2024","extra":"https://seg.nju.edu.cn/news.action?newsid=109","role":"VERILOCK 通讯作者，作者稿首页列明，南京大学软件工程组成果目录可交叉核对。","comparison":true},
+    {"lead":"A5079836004","work":"W4404847752","name":"陆一飞","aliases":["Yifei Lu"],"city":"南京","unitType":"university","affiliation":"南京大学软件学院","parent":"biblio-I881766915","profile":"https://software.nju.edu.cn/szll/szdw/zpzljs/lyf/20260601/i395166.html","role":"VERILOCK 合著者，南京大学软件学院个人主页列出同一成果。"},
+    {"lead":"A5090810072","work":"W4404847752","name":"李宣东","aliases":["Xuandong Li"],"city":"南京","unitType":"university","affiliation":"南京大学智能软件与工程学院","parent":"biblio-I881766915","profile":"https://ise.nju.edu.cn/szll/zjzjs/lixuandong.htm","role":"VERILOCK 合著者。论文署名为南京大学计算机科学与技术系及相关重点实验室，现公开主页来自智能软件与工程学院。"},
+    {"lead":"A5042735025","work":"W4391407005","name":"贺飞","aliases":["Fei He"],"city":"北京","unitType":"university","affiliation":"清华大学软件学院","parent":"biblio-I99065089","profile":"https://www.thss.tsinghua.edu.cn/faculty/hefei.htm","role":"数据通路传播与 IC3 硬件模型检验论文通讯作者，作者稿明确注明。","comparison":true}
+  ]
+}

@@ -19,7 +19,26 @@ export interface PersonalRecord {
   updated_at: string | null
 }
 
+export interface PaperAuthor {
+  name: string
+  affiliations: string[]
+  first?: boolean
+  co_first?: boolean
+  corresponding?: boolean
+  affiliation_conflict?: boolean
+  affiliation_partial?: boolean
+  first_conflict?: boolean
+  identity_context?: string
+  subject_id?: string
+  affiliation_subjects?: Record<string, string>
+}
+
 export interface DiscoveryItem {
+  formal_topics?: { id: string; name: string; terms: string[] }[]
+  formal_topic_review?: { reason: string } | null
+  formal_subjects?: { id: string; name: string; role: string; scope: string; evidenceUrl?: string;
+    citedPaper?: { title: string; url: string; materialId?: string | null }
+    citedPapers?: { title: string; url: string; materialId?: string | null }[] }[]
   editorial_intro?: string
   analysis_classification?: { tracks: string[]; topic_ids: string[]; topics: string[]; scope: string; reviewed_on?: string }
   publication_timing?: {kind: string; label: string; as_of: string; recent_start: string; note: string}
@@ -37,6 +56,9 @@ export interface DiscoveryItem {
   title: string
   authors?: string[]
   affiliations?: string[]
+  authorships?: PaperAuthor[]
+  authorship_sources?: { label: string; url: string }[]
+  authorship_complete?: boolean
   source: string
   journal?: string | null
   venue_type?: 'journal' | 'conference' | 'preprint' | null

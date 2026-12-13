@@ -163,13 +163,27 @@ async def discovery_item(item_id: str):
     item = store.get_item(item_id)
     if item is None:
         raise HTTPException(status_code=404, detail="资料条目不存在")
+    item_id = item['id']
     is_ic = os.environ.get('DNEWS_RESEARCH_DOMAIN') == 'ic'
     if is_ic:
+        from src.ic_topic_scope import (
+            material_subject_index, public_subject_link, publication_author_links, reviewed_authorship,
+        )
         from src.ic_observations import classify_for_observation
         from src.ic_topics import discovery_catalog
         from src.ic_paper_analysis import read_notes
         from src.ic_paper_notes import paper_reading_notes
         item['observation_classification'] = classify_for_observation(item, catalog=discovery_catalog())
+        indexed, _, linked_subjects = material_subject_index()
+        classification = indexed.get(item_id, {})
+        item['formal_topics'] = classification.get('assignments', [])
+        item['formal_topic_review'] = classification.get('review')
+        subjects = linked_subjects.get(item_id, {})
+        item['formal_subjects'] = [public_subject_link(subject) for subject in subjects.values()]
+        if item['content_type'] == 'paper':
+            item.update(reviewed_authorship(item))
+            if item.get('authorships'):
+                item['authorships'] = publication_author_links(item, subjects)
         apply_editorial(item)
         if item['content_type'] == 'paper' and 'editorial_intro' not in item:
             if reading_notes := read_notes(item_id) or paper_reading_notes(item):

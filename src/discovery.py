@@ -18,6 +18,8 @@ import sqlite3
 from typing import Any
 from urllib.parse import parse_qsl, unquote, urlencode, urlsplit, urlunsplit
 
+from src import paper_authorship
+
 
 ROOT = Path(__file__).resolve().parents[1]
 LOCAL_TZ = timezone(timedelta(hours=8))
@@ -230,6 +232,10 @@ def _prepare(record: dict, origin: str) -> tuple[dict, list[str], dict]:
         item[field] = _strings(item.get(field))
     if 'affiliations' in item:
         item['affiliations'] = _strings(item['affiliations'])
+    byline = paper_authorship.normalize(item) if kind == 'paper' else {}
+    for field in paper_authorship.FIELDS:
+        item.pop(field, None)
+    item.update(byline)
 
     doi = item.get("doi")
     arxiv = item.get("arxiv_id")
@@ -276,7 +282,7 @@ def _merge(existing: dict, incoming: dict, provenance: dict | None = None) -> di
     for key, value in incoming.items():
         if key in _RESERVED_FIELDS or key in _OBSERVATION_FIELDS:
             continue
-        if key == 'affiliations':
+        if key == 'affiliations' or key in paper_authorship.FIELDS:
             continue
         if key in _ARRAY_FIELDS:
             merged[key] = list(dict.fromkeys(_strings(merged.get(key)) + _strings(value)))
@@ -288,14 +294,30 @@ def _merge(existing: dict, incoming: dict, provenance: dict | None = None) -> di
     if formal_upgrade:
         merged['preprint_first_submitted_at'] = existing.get('published_at')
         for key in ('source','url','journal','venue_name','venue_type','publication_status','published_at',
-                    'publication_year','publication_month','date_kind','publication_dates','publisher','conference_year'):
+                    'publication_year','publication_month','date_kind','publication_dates','publisher',
+                    'conference_year','verification_note'):
             merged[key] = deepcopy(incoming.get(key))
         if incoming.get('abstract_text'):
             merged['abstract_text'] = incoming['abstract_text']
             merged['summary'] = incoming.get('summary', incoming['abstract_text'])
+            for key in ('summary_kind', 'abstract_truncated', 'abstract_word_count_source'):
+                merged.pop(key, None)
+                if key in incoming:
+                    merged[key] = incoming[key]
         merged.pop('affiliations', None)
+        for field in paper_authorship.FIELDS:
+            merged.pop(field, None)
     if incoming.get('affiliations') and (formal_upgrade or incoming.get('url') == existing.get('url')):
         merged['affiliations'] = deepcopy(incoming['affiliations'])
+
+    def is_preprint(item):
+        return item.get('venue_type') == 'preprint' or item.get('publication_status') == 'preprint_record'
+
+    different_identity = any(existing.get(key) and incoming.get(key) and existing[key] != incoming[key]
+                             for key in ('doi', 'arxiv_id'))
+    same_version = not different_identity and is_preprint(incoming) == is_preprint(existing)
+    if incoming.get('authorships') and (formal_upgrade or same_version):
+        merged.update(paper_authorship.merge(merged, incoming))
     merged.setdefault("collected_at", incoming.get("collected_at") or _now())
     records = merged.setdefault("source_records", [])
     if provenance and all(_evidence_signature(entry) != _evidence_signature(provenance) for entry in records):
@@ -327,6 +349,7 @@ def upsert_items(items, origin="seed", db_path=None) -> dict:
     conn = _connect(db_path)
     try:
         with conn:
+            conn.execute("BEGIN IMMEDIATE")
             for raw in items:
                 incoming, aliases, provenance = _prepare(raw, origin)
                 placeholders = ",".join("?" for _ in aliases)
@@ -348,7 +371,10 @@ def upsert_items(items, origin="seed", db_path=None) -> dict:
                         item = _merge(item, other)
                         for evidence in other.get("source_records", []):
                             item = _merge(item, {}, evidence)
+                        _merge_topic_reviews(conn, item["id"], other["id"])
                         conn.execute("UPDATE discovery_aliases SET item_id=? WHERE item_id=?", (item["id"], other["id"]))
+                        conn.execute("INSERT INTO discovery_aliases(identity_key,item_id) VALUES (?,?)",
+                                     (f"item:{other['id']}", item["id"]))
                         _merge_personal_records(conn, item["id"], other["id"])
                         conn.execute("DELETE FROM discovery_items WHERE id=?", (other["id"],))
                     if _json(item) != _json(existing) or len(rows) > 1:
@@ -372,6 +398,30 @@ def upsert_items(items, origin="seed", db_path=None) -> dict:
         return result
     finally:
         conn.close()
+
+
+def _merge_topic_reviews(conn, target, duplicate):
+    if not conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='ic_formal_topic_reviews'").fetchone():
+        return
+    rows = {row["item_id"]: row for row in conn.execute(
+        "SELECT item_id,topics,reason FROM ic_formal_topic_reviews WHERE item_id IN (?,?)", (target, duplicate))}
+    if duplicate not in rows:
+        return
+    if target not in rows:
+        conn.execute("UPDATE ic_formal_topic_reviews SET item_id=? WHERE item_id=?", (target, duplicate))
+        return
+    original, alternate = rows[target], rows[duplicate]
+    if set(json.loads(original["topics"])) != set(json.loads(alternate["topics"])):
+        raise ValueError("同一论文的两个版本有不同的人工专题归类，需先统一归类")
+    reason = "\n".join(dict.fromkeys([original["reason"], alternate["reason"]]))
+    conn.execute("UPDATE ic_formal_topic_reviews SET reason=? WHERE item_id=?", (reason, target))
+    conn.execute("DELETE FROM ic_formal_topic_reviews WHERE item_id=?", (duplicate,))
+
+
+def _resolve_item_id(conn, item_id):
+    result = conn.execute("SELECT item_id FROM discovery_aliases WHERE identity_key=?",
+                          (f"item:{item_id}",)).fetchone()
+    return result["item_id"] if result else str(item_id)
 
 
 def remove_items(item_ids, reason, db_path=None) -> dict:
@@ -554,7 +604,7 @@ def organization_materials(db_path=None):
     today = datetime.now(LOCAL_TZ).date()
     start = (today - timedelta(days=89)).isoformat()
     fields = ('id', 'title', 'url', 'source', 'content_type', 'published_at', 'collected_at',
-              'publication_year', 'publication_month', 'summary', 'abstract_text', 'affiliations')
+              'publication_year', 'publication_month', 'summary', 'abstract_text', 'affiliations', 'authors')
     db = _connect(db_path)
     try:
         items = []
@@ -573,7 +623,7 @@ def organization_materials(db_path=None):
 def get_item(item_id, db_path=None) -> dict | None:
     conn = _connect(db_path)
     try:
-        row = conn.execute("SELECT payload FROM discovery_items WHERE id=?", (str(item_id),)).fetchone()
+        row = conn.execute("SELECT payload FROM discovery_items WHERE id=?", (_resolve_item_id(conn, item_id),)).fetchone()
         return _with_personal_records(conn, [row])[0] if row else None
     finally:
         conn.close()

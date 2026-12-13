@@ -1,0 +1,96 @@
+{
+  "reviewedOn": "2026-12-11",
+  "works": {
+    "W7214084670": {
+      "doi": "10.1109/jssc.2026.3733213",
+      "relatedDois": ["10.1109/isscc49663.2026.11409184"],
+      "publicationDate": "2026-09-22",
+      "taskId": "hbm", "topic": "pim", "level": 4,
+      "source": "https://ieeexplore.ieee.org/abstract/document/11699105",
+      "sourceLabel": "IEEE JSSC 出版记录与样片实测",
+      "evidence": [
+        {"title":"半导体学报对三维结构与带宽密度的交叉核对","url":"https://jos.ac.cn/article/doi/10.1088/1674-4926/26040029"}
+      ],
+      "stage": "三维 DRAM 近存计算样片实测",
+      "route": "混合键合两层 DRAM 与一层逻辑，采用 DDR4 兼容接口",
+      "reason": "用两层 DRAM 与一层逻辑实现近存计算测试芯片，并公布带宽密度、存储能耗和推理算子实测。",
+      "boundary": "定制 DDR4 兼容三维 DRAM，带宽密度按面积归一化。公开芯片实验涉及 GEMV 与 TS-GEMM，目标 HBM 堆栈和指定模型的端到端指标仍待实测。",
+      "supports": ["stack"],
+      "evaluation": {
+        "bottleneck":"在存储堆叠旁执行推理算子，减少芯片间数据移动。",
+        "breadth":"芯片逻辑运行在 1.2 GHz 时，测得 12.77 GB/s/mm² 带宽密度与 0.67 pJ/bit 存储传输能耗，并测试 GEMV 与 TS-GEMM。",
+        "enablement":"可对接三维堆叠、键合、近存控制器和样片量测。"
+      }
+    },
+    "W4393578753": {
+      "doi": "10.1145/3626202.3637562",
+      "bibliography": {"id":"W4393578753","title":"FlightLLM: Efficient Large Language Model Inference with a Complete Mapping Flow on FPGAs","date":"2024-04-01","venue":"ACM/SIGDA FPGA","doi":"https://doi.org/10.1145/3626202.3637562"},
+      "taskId": "hbm", "topic": "hbm", "level": 3,
+      "source": "https://nicsefc.ee.tsinghua.edu.cn/nics_file/pdf/3fa036e2-0d62-45c4-81e2-20d9b7189504.pdf#page=8",
+      "sourceLabel": "FlightLLM 作者稿板级评估章节",
+      "evidence": [{"title":"FlightLLM 作者署名与贡献标注","url":"https://nicsefc.ee.tsinghua.edu.cn/nics_file/pdf/3fa036e2-0d62-45c4-81e2-20d9b7189504.pdf#page=1"}],
+      "stage": "商用 HBM FPGA 板级实测",
+      "route": "Alveo U280 板载 HBM 与 FPGA 推理加速",
+      "reason": "原型使用带 HBM 的 Alveo U280，公开了 OPT-6.7B 和 LLaMA2-7B 的板级端到端推理评估。",
+      "boundary": "计算在 FPGA 逻辑中执行。论文列出的板卡峰值带宽与指定负载实测带宽口径不同，自研 HBM 近存样片与任务验收指标仍待核对。",
+      "supports": ["llm"],
+      "evaluation": {
+        "bottleneck":"围绕推理访存、稀疏计算映射和片上算子调度展开。",
+        "breadth":"覆盖两种公开模型与论文列出的精度、序列长度和批大小条件。",
+        "enablement":"可对接商用 HBM 板级测试、端到端推理与数据通路设计。"
+      }
+    },
+    "W7133335569": {
+      "doi": "10.1016/j.sysarc.2026.103761",
+      "bibliography": {"id":"W7133335569","title":"χRVFormal: Formal verification of RISC-V processor Chisel designs","date":"2026-03-03","venue":"Journal of Systems Architecture","doi":"https://doi.org/10.1016/j.sysarc.2026.103761"},
+      "taskId": "rtl", "topic": "rtl", "level": 3,
+      "source": "https://www.sciencedirect.com/science/article/pii/S1383762126000792",
+      "sourceLabel": "χRVFormal 出版商作者署名与实验摘要",
+      "evidence": [{"title":"基础软件验证研究室成果目录","url":"https://versys.ios.ac.cn/publications/"}],
+      "stage": "开源 RISC-V 核形式验证实验",
+      "route": "对照 RISC-V 参考模型验证 Chisel 处理器设计",
+      "reason": "以 RISC-V 指令集为参考验证处理器设计，在 riscv-mini、NutShell、BOOM 上开展实验。",
+      "boundary": "结果对应公开的三个 Chisel 核及文中建模范围。迁移到目标 RTL 时，指令扩展、微架构状态与约束需逐项对齐。",
+      "supports": ["riscv","formal"],
+      "evaluation": {
+        "bottleneck":"检查不同微架构的指令行为是否符合 ISA 规范。",
+        "breadth":"有顺序单发射和乱序超标量核的公开评估。",
+        "enablement":"可对接 ISA 参考模型、形式约束及验证对象适配。"
+      }
+    },
+    "W7117568362": {
+      "doi": "10.1109/iccd65941.2025.00049",
+      "bibliography": {"id":"W7117568362","title":"Hot-FV: A Semi-Formal Test Generation Framework for RTL Functional Coverage Using Warm Starting States","date":"2025-11-10","venue":"IEEE ICCD","doi":"https://doi.org/10.1109/iccd65941.2025.00049"},
+      "taskId": "rtl", "topic": "rtl", "level": 3,
+      "source": "https://researchportal.hkust.edu.hk/en/publications/hot-fv-a-semi-formal-test-generation-framework-for-rtl-functional/",
+      "sourceLabel": "港科大出版成果页的作者分工与实验摘要",
+      "evidence": [{"title":"港科大（广州）团队研究与成果说明","url":"https://personal.hkust-gz.edu.cn/yangdilyu/research.html"}],
+      "stage": "RTL 半形式测试生成与覆盖实验",
+      "route": "通过仿真初始状态选择辅助功能覆盖",
+      "reason": "论文在 Rocket-Chip 及其他公开 RTL 基准上评估半形式测试生成，具备功能覆盖和回归测试的合作依据。",
+      "boundary": "该实验评估测试效率和覆盖。目标核与黄金模型的端到端等价证明需单独验证。",
+      "supports": ["riscv","testbench"],
+      "evaluation": {
+        "bottleneck":"减少难到达覆盖状态的重复搜索。",
+        "breadth":"公开实验覆盖 Rocket-Chip、OpenCores 1200 和 ITC99 基准。",
+        "enablement":"可对接测试生成、覆盖率度量和回归验证。"
+      }
+    }
+  },
+  "teams": [
+    {"id":"reviewed-thu-nics-efc","work":"W4393578753","name":"清华大学电子工程系 NICS-EFC 团队","aliases":["NICS-EFC","清华高能效计算组"],"city":"北京","unitType":"university","affiliation":"清华大学电子工程系集成电路与系统研究所高能效计算组","parent":"biblio-I99065089","profile":"https://nics-effalg.com/","extra":"https://nicsefc.ee.tsinghua.edu.cn/publications.html","role":"团队成果目录列有 FlightLLM，论文为清华、上海交通大学与无问芯穹合作。","comparison":true},
+    {"id":"reviewed-ios-versys","work":"W7133335569","name":"中科院软件所基础软件验证研究室","aliases":["VerSys","中国科学院软件研究所基础软件验证研究室"],"city":"北京","unitType":"institute","affiliation":"中国科学院软件研究所基础软件验证研究室","profile":"https://versys.ios.ac.cn/research/","extra":"https://versys.ios.ac.cn/members/","role":"研究室将 RISC-V 硬件验证列为研究方向，成果目录收录 χRVFormal。","comparison":true},
+    {"id":"review-rtl-hbm-hkustgz-lyu","work":"W7117568362","name":"香港科技大学（广州）Yangdi Lyu 团队","aliases":["港科大广州 Lyu 团队"],"city":"广州","unitType":"university","affiliation":"香港科技大学（广州）微电子学域","profile":"https://personal.hkust-gz.edu.cn/yangdilyu/research.html","extra":"https://personal.hkust-gz.edu.cn/yangdilyu/publications.html","role":"团队研究页与出版目录均列出 Hot-FV，吕杨迪为通讯作者。","comparison":true}
+  ],
+  "people": [
+    {"lead":"A5063861198","work":"W7214084670","name":"窦春萌","aliases":["Chunmeng Dou"],"city":"北京","unitType":"institute","affiliation":"中国科学院微电子研究所微电子器件与集成技术研发中心","parent":"review-rtl-hbm-ime-cas","profile":"https://ime.cas.cn/sourcedb/zw/zjrck/202511/t20251112_8010817.html","role":"ISSCC 会议版与 JSSC 扩展版合著者，期刊署名中国科学院微电子研究所。","comparison":true},
+    {"lead":"A5100642558","work":"W7214084670","name":"刘明","aliases":["Ming Liu"],"city":"上海","unitType":"university","affiliation":"复旦大学芯片与系统前沿技术研究院","parent":"biblio-I24943067","profile":"https://fics.fudan.edu.cn/36/80/c22618a276096/page.htm","role":"ISSCC 会议版与 JSSC 扩展版合著者，期刊署名复旦大学。"},
+    {"lead":"A5100445061","work":"W4393578753","name":"汪玉","aliases":["Yu Wang"],"city":"北京","unitType":"university","affiliation":"清华大学电子工程系 NICS-EFC 团队","parent":"reviewed-thu-nics-efc","profile":"https://web.ee.tsinghua.edu.cn/wangyu/zh_CN/index.htm","extra":"https://nicsefc.ee.tsinghua.edu.cn/people/YuWang","role":"FlightLLM 通讯作者，论文署名清华大学。","supplemental":{"name":"Yu Wang","index":"https://openalex.org/W4393578753"}},
+    {"lead":"A5015946486","work":"W4393578753","name":"戴国浩","aliases":["Guohao Dai"],"city":"上海","unitType":"university","affiliation":"上海交通大学人工智能学院 DAI Group","profile":"https://soai.sjtu.edu.cn/cn/facultydetails/zzjs/daiguohao","extra":"https://dai.sjtu.edu.cn/","role":"FlightLLM 通讯作者，论文署名上海交通大学、无问芯穹。","supplemental":{"name":"Guohao Dai","index":"https://openalex.org/W4393578753"}},
+    {"lead":"A5026831784","work":"W4393578753","name":"曾书霖","aliases":["Shulin Zeng"],"unitType":"company","affiliation":"无问芯穹硬件设计团队（IEEE ISICAS 2025 介绍）","profile":"https://2025.ieee-isicas.org/program/wyp.html","extra":"https://fpga.eetrend.com/content/2024/100577636.html","role":"FlightLLM 共同第一作者，与刘军共同贡献。论文署名清华大学、无问芯穹。","supplemental":{"name":"Shulin Zeng","index":"https://openalex.org/W4393578753"}},
+    {"lead":"A5127884159","work":"W7133335569","name":"申世东","aliases":["Shidong Shen"],"city":"北京","unitType":"institute","affiliation":"中国科学院软件研究所基础软件验证研究室（成果阶段）","parent":"reviewed-ios-versys","profile":"https://versys.ios.ac.cn/members/","extra":"https://versys.ios.ac.cn/members/shidong-shen/","role":"χRVFormal 论文首位署名作者，论文列有中国科学院软件研究所系统软件重点实验室和中国科学院大学。","supplemental":{"name":"Shidong Shen","index":"https://openalex.org/W7133335569"}},
+    {"lead":"A5027425633","work":"W7133335569","name":"宋富","aliases":["Fu Song"],"city":"北京","unitType":"institute","affiliation":"中国科学院软件研究所基础软件验证研究室","parent":"reviewed-ios-versys","profile":"https://versys.ios.ac.cn/members/","extra":"https://people.ucas.edu.cn/~fusong","role":"χRVFormal 合著者。出版署名还列有中国科学院大学及南京软件技术研究院。","supplemental":{"name":"Fu Song","index":"https://openalex.org/W7133335569"}},
+    {"lead":"A5100381605","work":"W7133335569","name":"吴志林","aliases":["Zhilin Wu"],"city":"北京","unitType":"institute","affiliation":"中国科学院软件研究所基础软件验证研究室","parent":"reviewed-ios-versys","profile":"https://versys.ios.ac.cn/members/","role":"χRVFormal 合著者，研究室人员页列为负责人。","supplemental":{"name":"Zhilin Wu","index":"https://openalex.org/W7133335569"}},
+    {"lead":"A5014819244","work":"W7117568362","name":"吕杨迪","aliases":["Yangdi Lyu"],"city":"广州","unitType":"university","affiliation":"香港科技大学（广州）功能枢纽微电子学域","parent":"review-rtl-hbm-hkustgz-lyu","profile":"https://personal.hkust-gz.edu.cn/yangdilyu/","extra":"https://personal.hkust-gz.edu.cn/yangdilyu/publications.html","role":"Hot-FV 通讯作者，港科大成果门户标注。","supplemental":{"name":"Yangdi Lyu","index":"https://openalex.org/W7117568362"}}
+  ]
+}

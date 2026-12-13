@@ -208,7 +208,7 @@ class ObservationEditorTests(unittest.TestCase):
         ic_automatic.initialize(self.database)
         CollectionService(self.database)
         worker = ic_automatic.ObservationWorker(self.database, 'not used')
-        day = '2026-11-21'
+        day = '2026-11-20'
 
         def add(slug, title, summary):
             discovery.upsert_items([dict(url=f'https://example.org/{slug}', title=title, summary=summary,
@@ -217,7 +217,7 @@ class ObservationEditorTests(unittest.TestCase):
 
         def stage(identity, cutoff=day, partial=False):
             job = {'id': identity, 'status': 'partial' if partial else 'success', 'window_end': cutoff,
-                   'finished_at': '2026-11-21T14:30:00+08:00', 'inserted': 0, 'runs': []}
+                   'finished_at': cutoff + 'T14:30:00+08:00', 'inserted': 0, 'runs': []}
             worker.after_collection(job, self.database)
 
         def evidence(candidates, *_):
@@ -250,7 +250,7 @@ class ObservationEditorTests(unittest.TestCase):
             ic_automatic.replay(self.database, date.fromisoformat(day))
             self.assertTrue(asyncio.run(worker.process_next()))
             self.assertEqual(ic_automatic.recent_runs(self.database)[0]['status'], 'unchanged')
-            stage('only-window-shift', cutoff='2026-11-22')
+            stage('only-window-shift', cutoff='2026-11-21')
             self.assertTrue(asyncio.run(worker.process_next()))
             self.assertEqual(complete.await_count, 1)
 
@@ -283,6 +283,7 @@ class ObservationEditorTests(unittest.TestCase):
             self.assertIn('光交换机完成实验室样机', complete.call_args.args[0])
             reports = ic_editor.publications('daily', self.database)
             self.assertEqual([row['id'] for row in reports], ['installation-daily', 'first-daily'])
+
             self.assertNotEqual(reports[0]['automation']['material_change'], reports[1]['automation']['material_change'])
             archive = ic_editor.daily_with_editions(
                 {'today': day, 'selected_day': day, 'editions': [], 'report': None}, reports)
@@ -296,6 +297,70 @@ class ObservationEditorTests(unittest.TestCase):
             self.assertTrue(asyncio.run(worker.process_next()))
             self.assertIn('引文与来源材料不符', ic_automatic.recent_runs(self.database)[0]['error'])
             self.assertEqual(len(ic_editor.publications('daily', self.database)), 2)
+
+    def test_sunday_replay_replaces_weekly_lineup_with_verified_full_week_edition(self):
+        ic_automatic.initialize(self.database)
+        CollectionService(self.database)
+        worker = ic_automatic.ObservationWorker(self.database, 'unused config')
+        monday, sunday = '2026-11-16', '2026-11-22'
+        quote = 'An optical switch was installed and tested in a production data center.'
+        discovery.upsert_items([
+            dict(url='https://example.org/memory', title='DDR6 preview', summary='DDR6 preview, not a final specification.',
+                 content_type='news', source='Monday', published_at=monday),
+            dict(url='https://example.org/switch', title='Optical switch production trial', summary=quote,
+                 content_type='news', source='Sunday', published_at=sunday),
+        ], db_path=self.database)
+        first = ic_automatic.replay(self.database, date.fromisoformat(monday), weekly_only=True)
+        closing = ic_automatic.replay(self.database, date.fromisoformat(sunday), weekly_only=True)
+        old = ic_editor.get_draft(first + '-weekly', self.database)['candidates'][0]['id']
+        week_candidates = ic_editor.get_draft(closing + '-weekly', self.database)['candidates']
+        self.assertEqual({row['published_at'] for row in week_candidates}, {monday, sunday})
+        new = next(row['id'] for row in week_candidates if row['published_at'] == sunday)
+
+        def response(title, key, evidence_id=None):
+            entry = {'title': title, 'summary': title, 'source_ids': [key]}
+            if evidence_id:
+                entry['evidence'] = {'source_id': key, 'evidence_id': evidence_id}
+            edition = {'title': title, 'intro': title, 'entries': [entry],
+                       'change': {'source_id': key, 'evidence_id': 1}}
+            return analysis_connection.CompletionText(json.dumps({'weekly': edition}), usage={}, elapsed_seconds=1, policy={})
+
+        def evidence(candidates, *_):
+            return {key: {'status': 'excerpt', 'text': row['summary']} for key, row in candidates.items()}
+
+        connection = ({'base_url': 'https://api.deepseek.com'}, 'test')
+        with patch.object(analysis_connection, 'credentials', return_value=connection), \
+             patch.object(ic_automatic, '_evidence', side_effect=evidence), \
+             patch.object(analysis_connection, 'complete', side_effect=[
+                 response('DDR6 preview', old), response('Optical switch trial', new, evidence_id=1),
+             ]) as complete:
+            self.assertTrue(asyncio.run(worker.process_next()))
+            self.assertTrue(asyncio.run(worker.process_next()))
+            ic_automatic.replay(self.database, date.fromisoformat(sunday), weekly_only=True)
+            self.assertTrue(asyncio.run(worker.process_next()))
+            self.assertEqual(complete.await_count, 2)
+        report, = ic_editor.publications('weekly', self.database)
+        self.assertEqual(report['id'], first + '-weekly')
+        self.assertEqual(report['coverage_through'], sunday)
+        self.assertEqual(report['title'], 'Optical switch trial')
+        self.assertTrue(report['automation']['full_week'])
+        self.assertEqual([row['source']['id'] for row in report['entries']], [new])
+        self.assertEqual(report['entries'][0]['source']['evidence_note'], quote)
+        self.assertEqual(ic_editor.publications('daily', self.database), [])
+    def test_weekly_shortlist_considers_early_and_late_candidates(self):
+        rows = [{'published_at': f'2026-11-{16 + i % 7}', 'content_type': 'news',
+                 'title': f'Article {i}', 'source': 'Example', 'summary': 'Verifiable evidence.'}
+                for i in range(21)]
+        connection = ({'base_url': 'https://api.deepseek.com'}, 'test')
+        raw = analysis_connection.CompletionText('{"numbers":[21,1]}', usage={}, elapsed_seconds=1, policy={})
+        policy = {'thinking': {'type': 'disabled'}}
+        with patch.object(analysis_connection, 'complete', return_value=raw) as complete:
+            self.assertEqual(asyncio.run(ic_automatic._shortlist_week(rows, connection, policy)),
+                             [rows[-1], rows[0]])
+        prompt = complete.call_args.args[0]
+        self.assertIn('Article 0', prompt)
+        self.assertIn('Article 20', prompt)
+        self.assertEqual(complete.call_args.kwargs['policy_overrides']['thinking'], policy['thinking'])
 
     def test_weekly_updates_same_issue_and_preserves_its_main_thread(self):
         ic_automatic.initialize(self.database)

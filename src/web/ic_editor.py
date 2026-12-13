@@ -60,6 +60,9 @@ class Replay(BaseModel):
     day: date
     topic_id: str | None = Field(default=None, min_length=1, max_length=100)
     topics_only: bool = False
+    weekly_only: bool = False
+    review_topic_ids: list[str] = Field(default_factory=list, max_length=100)
+    review_since: date | None = None
 
 
 @router.get('/drafts')
@@ -67,9 +70,9 @@ def drafts():
     return {'drafts': editor.list_drafts(), 'catalog': ic_topics.display_catalog(), 'source_kinds': editor.SOURCE_KINDS}
 
 
-def _request(action, *args):
+def _request(action, *args, **kwargs):
     try:
-        return action(*args)
+        return action(*args, **kwargs)
     except KeyError as error:
         raise HTTPException(404, str(error.args[0])) from error
     except editor.EditionConflict as error:
@@ -120,7 +123,17 @@ def update_reading_prompt(kind: Literal['paper', 'news'], body: ReadingPromptSet
 
 @router.post('/automation/replay', status_code=202)
 def replay(body: Replay):
-    return {'id': _request(ic_automatic.replay, discovery._path(), body.day, body.topic_id, body.topics_only)}
+    db = discovery._path()
+    if body.review_topic_ids or body.review_since:
+        if (not body.review_topic_ids or not body.review_since or body.review_since > body.day
+                or body.topic_id or body.topics_only or body.weekly_only):
+            raise HTTPException(422, '指定专题补查需要专题列表和有效起始日期。')
+        available = {topic['id'] for topic in ic_topics.topic_index(db)}
+        if not set(body.review_topic_ids) <= available:
+            raise HTTPException(404, '补查列表包含不存在的专题。')
+        return {'id': _request(ic_topics.enqueue, db, body.day, ic_automatic.prompt_settings(db),
+                               review_ids=body.review_topic_ids, review_since=body.review_since)}
+    return {'id': _request(ic_automatic.replay, db, body.day, body.topic_id, body.topics_only, body.weekly_only)}
 
 
 @router.get('/evaluation-settings')
@@ -135,9 +148,44 @@ def update_evaluation_settings(body: EvaluationSettings):
 
 @router.get('/topics')
 def topics():
+    from src import ic_topic_scope
+
     db = discovery._path()
     return {'topics': ic_topic_evaluation.topic_directory(db), 'runs': ic_topics.recent_runs(db),
-            'cool_days': ic_topics.COOL_DAYS, 'as_of': ic_topics._now().date().isoformat()}
+            'material_coverage': ic_topic_scope.coverage(db, with_subjects=True), 'cool_days': ic_topics.COOL_DAYS,
+            'as_of': ic_topics._now().date().isoformat()}
+
+
+@router.get('/topics/{identity}/materials')
+def topic_materials(identity: str, kind: Literal['paper', 'news'] | None = None,
+                    offset: Annotated[int, Query(ge=0)] = 0, limit: Annotated[int, Query(ge=1, le=100)] = 20,
+                    q: Annotated[str, Query(max_length=160)] = '',
+                    subject_status: Literal['linked', 'pending'] | None = None):
+    from src import ic_topic_scope
+
+    try:
+        return ic_topic_scope.topic_materials(identity, kind=kind, offset=offset, limit=limit, query=q,
+                                             subject_status=subject_status)
+    except KeyError:
+        raise HTTPException(404, '正式专题不存在')
+
+
+class FormalTopicReview(BaseModel):
+    topics: list[str] = Field(max_length=3)
+    reason: str = Field(min_length=1, max_length=500)
+
+
+@router.put('/material-topics/{item_id}')
+def review_material_topics(item_id: str, body: FormalTopicReview):
+    from src import ic_topic_scope
+
+    try:
+        ic_topic_scope.save_material_review(item_id, body.topics, body.reason.strip())
+    except KeyError:
+        raise HTTPException(404, '资料不存在')
+    except ValueError as error:
+        raise HTTPException(422, str(error)) from error
+    return {'saved': True}
 
 
 @router.get('/topics/{identity}')
@@ -147,7 +195,12 @@ def topic(identity: str):
         raise HTTPException(404, '专题不存在')
     if card := ic_topic_evaluation.published_cards().get(identity):
         record['evaluation'] = card
-    return record
+    from src import ic_topic_scope
+    record['formal'] = identity in ic_topic_scope.names()
+    if not record['formal']:
+        record['parent_topics'] = ic_topic_scope.classify(record['name'], record.get('overview', ''))
+    from src.ic_judgment import topic_progress
+    return topic_progress(record)
 
 
 @router.get('/weekly')

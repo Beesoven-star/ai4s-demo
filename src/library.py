@@ -23,6 +23,7 @@ def update_record(item_id, changes, db_path=None):
     try:
         with conn:
             conn.execute("BEGIN IMMEDIATE")
+            item_id = store._resolve_item_id(conn, item_id)
             if conn.execute("SELECT 1 FROM discovery_items WHERE id=?", (item_id,)).fetchone() is None:
                 raise KeyError(item_id)
             row = conn.execute("SELECT * FROM personal_library WHERE item_id=?", (item_id,)).fetchone()

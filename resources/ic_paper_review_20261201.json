@@ -1,0 +1,77 @@
+{
+  "version": "ic-review-20261201",
+  "reviews": {
+    "86f905cffb410c7f587dff0d": {
+      "title": "RelFACT: Reliable and Fast Aging-Aware Cell-to-Path Timing Analysis with Fine-Grained Transistor Stress Modeling",
+      "doi": "10.1145/3863954",
+      "decision": "ai_focus",
+      "topic_ids": ["A2"],
+      "reviewed_on": "2026-12-01",
+      "basis": "title_abstract",
+      "reason": "用图注意力模型预测标准单元的老化后延迟和转换速率，并把结果用于布图后路径时序估计。",
+      "title_evidence": "Aging-Aware Cell-to-Path Timing Analysis",
+      "abstract_evidence": "A graph attention model predicts aged cell delays and output slews",
+      "limitation": "依据作者摘要。实验结果对应文中工艺库和设计，提供筛查依据，最终签核仍需验证。"
+    },
+    "00b3f203ddb3fb4f699811cb": {
+      "title": "Dataset Construction for Training LLM to Learn Analog Circuit Knowledge",
+      "doi": "10.1145/3820661",
+      "decision": "ai_focus",
+      "topic_ids": ["A6"],
+      "reviewed_on": "2026-12-01",
+      "basis": "title_abstract",
+      "reason": "将模拟电路教材整理成结构化训练数据，并以模拟电路问答和运算放大器设计任务检查训练效果。",
+      "title_evidence": "Training LLM to Learn Analog Circuit Knowledge",
+      "abstract_evidence": "the dataset and training techniques enhance LLMs’ analog circuit knowledge",
+      "limitation": "依据作者摘要。结果限于所用模型、题集和设计任务。"
+    },
+    "6d435e99c9ea535313b7650e": {
+      "title": "MLDHLS: a Dataset for High-Level Synthesis Optimization of Loop Heavy Algorithms",
+      "doi": "10.1145/3862466",
+      "decision": "ai_focus",
+      "topic_ids": ["A6"],
+      "reviewed_on": "2026-12-01",
+      "basis": "title_abstract",
+      "reason": "收录循环合并等综合指令下的实现结果，用于训练和比较高层次综合质量估计模型。",
+      "title_evidence": "a Dataset for High-Level Synthesis Optimization",
+      "abstract_evidence": "training two state-of-the-art QoR estimator models",
+      "limitation": "依据作者摘要。比较基线是文中的 Vitis HLS 估计，适用范围由所收录的应用和综合配置限定。"
+    },
+    "d00ad4e04cfae963268c5d89": {
+      "title": "A Customizable Open-Source HBM Controller",
+      "doi": "10.1145/3831704",
+      "decision": "selected_background",
+      "topic_ids": ["C1"],
+      "reviewed_on": "2026-12-01",
+      "basis": "title_abstract",
+      "reason": "可配置的开源 HBM 控制器为了解 FPGA 存储子系统的命令调度、带宽分配和验证提供参考。",
+      "title_evidence": "A Customizable Open-Source HBM Controller",
+      "abstract_evidence": "fine-grained memory command scheduling, dynamic bandwidth allocation, and workload-specific optimizations",
+      "limitation": "依据作者摘要，按通用电路背景收录。摘要没有给出特定训练或推理任务的实验结果。"
+    },
+    "d963e6852904fe98c6b86fd7": {
+      "title": "DFC-Trans: A Dataflow-Centric Architecture for Efficient Matrix Transposition",
+      "doi": "10.1145/3800960",
+      "decision": "general_archive",
+      "topic_ids": [],
+      "reviewed_on": "2026-12-01",
+      "basis": "title_abstract",
+      "reason": "论文实现支持多数据粒度的矩阵转置硬件，并在 FFT 上评估。深度学习混合精度是设计动机之一。",
+      "title_evidence": "A Dataflow-Centric Architecture for Efficient Matrix Transposition",
+      "abstract_evidence": "speedup over Intel MKL and NVIDIA cuFFT, respectively, for 128K-point FFT",
+      "limitation": "依据作者摘要。保留为扩展阅读，性能比较对应 FFT 配置。"
+    },
+    "44a83f93ef9f8beab1460781": {
+      "title": "An On-Line Video Error-Tolerability Test and Enhancement Scheme for Computer Vision Applications: A Case Study on YOLOv3/v7 Object Detection Systems Using H.264 QCIF Videos",
+      "doi": "10.1145/3843771",
+      "decision": "general_archive",
+      "topic_ids": [],
+      "reviewed_on": "2026-12-01",
+      "basis": "title_abstract",
+      "reason": "用目标检测表现衡量视频解码故障带来的影响，并实现在线检测电路。YOLOv3 和 YOLOv7 用于下游任务验证。",
+      "title_evidence": "Video Error-Tolerability Test and Enhancement Scheme",
+      "abstract_evidence": "acceptability is explicitly defined according to downstream task performance",
+      "limitation": "依据作者摘要。保留为扩展阅读，检测结果对应文中的视频和解码故障设定。"
+    }
+  }
+}

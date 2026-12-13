@@ -79,9 +79,9 @@ class TopicEvaluationTests(unittest.TestCase):
             self.assertTrue(asyncio.run(evaluation.process_next(self.db)))
             card = evaluation.published_cards(self.db)[self.topic['id']]
             self.assertEqual(card['total'], 11)
-            self.assertTrue(evaluation.topic_directory(self.db)[0]['in_directory'])
+            self.assertFalse(evaluation.topic_directory(self.db)[0]['in_directory'])
             ranked = evaluation.with_ranked_evaluations(briefing(), self.db, topics=[self.topic])['importance_entries']
-            self.assertIn((self.topic['id'], 11), {(row['id'], row['score']) for row in ranked})
+            self.assertNotIn(self.topic['id'], {row['id'] for row in ranked})
             self.assertEqual([row['rank'] for row in ranked], list(range(1, len(ranked) + 1)))
 
             third = self.add('third.example', '2026-11-21', 'An independent group examined power limits of the test chip.')
@@ -109,8 +109,8 @@ class TopicEvaluationTests(unittest.TestCase):
         self.assertEqual(original['date'], '2026-10-30')
         self.assertTrue(original['direct'])
 
-    def test_only_active_established_or_ranked_topics_enter_the_directory(self):
-        rows = [dict(id='seed', status='active', established=True),
+    def test_only_active_formal_topics_enter_the_directory(self):
+        rows = [dict(id='hbm', status='active', established=True),
                 dict(id='supported', status='active', established=False),
                 dict(id='pending', status='active', established=False),
                 dict(id='ready', status='active', established=False),
@@ -118,7 +118,7 @@ class TopicEvaluationTests(unittest.TestCase):
         cards = {'supported': {'total': None}, 'ready': {'total': 9}, 'past': {'total': 9}}
         with patch.object(evaluation.ic_topics, 'topic_index', return_value=rows):
             directory = evaluation.topic_directory(self.db, cards=cards)
-        self.assertEqual([row['id'] for row in directory if row['in_directory']], ['seed', 'ready'])
+        self.assertEqual([row['id'] for row in directory if row['in_directory']], ['hbm'])
         self.assertEqual(directory[1]['evaluation_status'], 'partial')
 
     def test_unquoted_numbers_and_unmatched_quotes_cannot_publish(self):

@@ -1,0 +1,63 @@
+{
+  "topics": [
+    {"id":"auto-a78e72508ea90a59","name":"硅光计算的可靠性与安全","category":"architecture","scope":"硅光计算与光子神经网络加速器的非理想性建模、端到端精度、可测性、校准与硬件可信性。","terms":"(?:silicon[- ]photonic|photonic neural network|photonic accelerator|SiPho JTC|硅光计算|硅光加速器|光子神经网络)[^。；.!?]{0,100}(?:nonidealit\\w*|reliability|testabilit\\w*|fault|security|calibration|variation|误差|可靠性|可测性|故障|可信|校准|安全)|Silicon Photonics Testing"},
+    {"id":"auto-cd60c61849faa8f8","name":"可审计多智能体验证门控 RTL 生成","category":"design","scope":"RTL 生成、修复与 PPA 优化中的验证反馈、验证器门控、多智能体编排和可审计的接受记录。","terms":"ChipArc|HaVen-Agent|CSCA|AutoVeriFix|(?:verifier|verification)[- ](?:gated|controlled)[^。；.!?]{0,100}(?:RTL|Verilog)|(?:RTL|Verilog)[^。；.!?]{0,100}(?:multi[- ]agent|verifier[- ]gated|counterfactual hardware verification)|验证门控[^。；.!?]{0,45}(?:RTL|Verilog)|(?:RTL|Verilog)[^。；.!?]{0,45}(?:验证门控|多智能体|可审计)"},
+    {"id":"auto-0a2ef5a5af7d87f4","name":"小模型强化微调用于模拟电路多轮优化","category":"design","scope":"面向模拟电路的本地小模型、仿真反馈与强化微调，关注有限仿真预算下的参数收敛、跨拓扑迁移和专有 PDK 约束。","terms":"SAFTAC|SLIC[^。；.!?]{0,100}(?:analog|circuit|模拟电路)|(?:analog circuit|模拟电路)[^。；.!?]{0,100}(?:reinforcement fine[- ]tuning|simulation feedback|simulator feedback|强化微调|仿真反馈|多轮优化)|(?:reinforcement fine[- ]tuning|simulator feedback|仿真驱动|强化微调)[^。；.!?]{0,100}(?:analog circuit|模拟电路)"},
+    {"id":"hbm","name":"HBM 与 AI 存储层次协同","category":"memory","scope":"HBM 堆栈、接口和控制器，以及 CXL 内存扩展、分层与显存池。","terms":"HBM[234]?[Ee]?|HBM-PIM|Aquabolt(?:-XL)?|high[- ]bandwidth memory|CXL|memory (?:tiering|pooling|expansion)|GPU memory|高带宽内存|内存分层|显存池|显存扩展"},
+    {"id":"pim","name":"面向 AI 的存内与近存计算","category":"architecture","scope":"在存储阵列、存储裸片或近存逻辑执行计算，以及相关硬件、编程和实测。","terms":"PIM|PNM|CIM|(?:process(?:ing)?|comput(?:e|ing))[- ](?:in|near)[- ]memory|(?:in|near)[- ]memory comput\\w*|compute[- ]in[- ]memory|存内计算|近存计算|存算一体|内存内计算|メモリ内演算"},
+    {"id":"chiplet","name":"芯粒、先进封装与三维集成","category":"packaging","scope":"Chiplet、UCIe、混合键合、TSV、硅中介层、重布线及基板和面板级封装。","terms":"chiplets?|UCIe|TSVs?|hybrid[- ]bond\\w*|interposers?|3D[- ](?:IC|integration|stacking)|advanced packaging|panel[- ]level packaging|redistribution layer|glass core substrate|芯粒|三维集成|先进封装|堆叠封装|混合键合|中介层|封装基板|面板级封装|重布线|チップレット"},
+    {"id":"rtl","name":"RTL 生成、验证与调试","category":"design","scope":"软硬件协同验证、RTL/Chisel/Verilog 生成和调试、形式验证、功能覆盖与处理器参考模型。","terms":"RTL|Verilog|SystemVerilog|Chisel|riscv-formal|formal (?:verification|equivalence)|functional (?:verification|coverage)|testbench|golden model|RTL|形式验证|形式化验证|功能验证|功能覆盖|黄金模型|参考模型|验证测试台"},
+    {"id":"analog","name":"模拟、射频与混合信号电路","category":"design","scope":"模拟与射频电路、混合信号、数据转换、电路建模和 AI 辅助模拟电路设计。","terms":"analog (?:circuits?|design|layout)|mixed[- ]signal|RF|mmWave|(?:power|low[- ]noise|operational) amplifier|PLLs?|ADC|DAC|transceivers?|analog[- ]to[- ]digital|fractional[- ]N|mixer[- ]first|模拟电路|模拟设计|混合信号|射频|锁相环|模数转换|放大器"},
+    {"id":"optics","name":"AI 光互连与共封装光学","category":"memory","scope":"硅光、光收发与光通信、CPO/NPO、光子集成及数据中心光互连。","terms":"CPO|NPO|co[- ]packaged optics|silicon photonics|optical (?:interconnect\\w*|transceivers?|waveguides?|links?|I/O|communication)|photonic(?:s| integrated circuits?)?|共封装光|硅光|光互连|光通信|光芯片|光收发|光子集成|光模块|シリコンフォトニクス"},
+    {"id":"power-thermal","name":"芯片供电、能耗与热管理","category":"power","scope":"片上到机柜供电、功率器件与电源管理、热设计及液冷。","terms":"power delivery|PMICs?|power management|voltage regulators?|DC[-– ]DC|thermal (?:management|design|modeling)|liquid[- ]cool\\w*|heat dissipation|gallium nitride|SiC MOSFET|电源管理|供电网络|稳压器|功率器件|电源芯片|散热|热设计|液冷|直流給電"},
+    {"id":"process","name":"晶圆制造、工艺与设备","category":"manufacturing","scope":"先进制程、光刻刻蚀、材料和设备、良率、工艺仿真与制造量测。","terms":"EUV|DUV|lithograph\\w*|photoresists?|wafer|etching|foundr\\w*|metrology|TCAD|CMP|process nodes?|yield|deposition|process control|晶圆|光刻|光刻胶|刻蚀|半导体设备|良率|先进制程|工艺节点|量测|薄膜沉积|晶圆厂|フォトレジスト"},
+    {"id":"eda-physical","name":"EDA、逻辑综合与物理设计","category":"design","scope":"逻辑综合、布局布线、物理实现、时序收敛、工具链及 PPA 优化。","terms":"EDA|electronic design automation|logic synthesis|physical design|place(?:ment)? and rout(?:e|ing)|floorplann\\w*|timing (?:closure|analysis)|PPA|netlist optimization|逻辑综合|物理设计|布局布线|时序分析|时序收敛|电路自动化"},
+    {"id":"ai-accelerators","name":"AI 加速器与计算架构","category":"architecture","scope":"GPU、NPU、FPGA、推理训练加速、体系结构、异构调度及部署。","terms":"accelerat(?:ors?|ion)|GPU|NPU|TPU|FPGA|RISC[- ]V|microarchitecture|systolic array|tensor cores?|neural processing|(?:AI|LLM) inference|multicore|heterogeneous computing|加速器|推理芯片|算力芯片|体系结构|处理器|神经网络推理|算力调度"},
+    {"id":"memory-devices","name":"存储器器件与存储系统","category":"memory","scope":"常规 DDR/LPDDR、DRAM、SRAM、NAND、MRAM、ReRAM 及非 HBM 存储器产业与器件技术。","terms":"LPDDR\\d*[Xx]?|DDR[3456]?|NAND|NOR flash|DRAM|SRAM|MRAM|RRAM|ReRAM|memrist\\w*|SSDs?|flash memory|memory (?:chip|devices?|market|supply)|闪存|阻变存储|嵌入式存储|存储器|存储芯片|存储现货|内存供应|メモリ"},
+    {"id":"hardware-security","name":"硬件安全与设计可信性","category":"design","scope":"芯片可信性、硬件安全机制、故障与侧信道防护、存储器可靠性。","terms":"hardware security|trusted hardware|side[- ]channel|Rowhammer|fault (?:injection|detection)|secure (?:hardware|processor|boot)|eFuses?|chip (?:security|tracking)|硬件安全|芯片安全|侧信道|可信硬件|故障检测|硬件可信|片上ECC"},
+    {"id":"sensing-embedded","name":"传感、嵌入式与专用电路","category":"design","scope":"CMOS 传感和读出、超低功耗嵌入式系统、生物医学电路与新型专用器件。","terms":"(?:image|CMOS) sensors?|sensor readout|image sensor|biomedical (?:circuits?|processor)|embedded (?:systems?|devices?)|cryogenic|superconduct\\w*|CMOS (?:transistors?|devices?)|device modeling|ADAS|传感器|传感读出|联合读出|嵌入式系统|生物医学电路|低温CMOS|超导电路|器件建模|车载"}
+  ],
+  "additional_terms": {
+    "hbm":["stacked DRAM|memory hierarchy|HBM base die|bandwidth wall|3D DRAM stack|内存墙|高带宽存储|混合内存架构"],
+    "pim":["in[- ]storage comput\\w*|computational storage|in[- ]situ computing|in[- ]memory processing|near[- ]data processing|神经形态存算|阵列内计算|计算存储|近存(?:方案|架构|系统|样片|加速)"],
+    "chiplet":["OSAT|FOPLP|FO[- ]WLP|die[- ]to[- ]die|multi[- ]die|MCM[- ]GPUs?|片间互连|芯粒互连|裸片互连|双裸片|封测|扇出封装|多芯片模块|封装载板|微凸块|先端封装"],
+    "rtl":["hardware (?:design code|verification|debugging)|assertion generation|property checking|logic simulation|bug localization|design verification|硬件描述语言|处理器验证|断言生成|仿真验证|硬件调试"],
+    "analog":["mixers?|receivers?|oscillators?|DLLs?|TIAs?|LDOs?|AMS circuits?|time[- ]to[- ]digital|frequency synthesizers?|analog filters?|equalizers?|SERDES|线性稳压|混频器|振荡器|数据转换器|时钟恢复"],
+    "optics":["optical clocks?|silicon optical|fiber[- ]optic|laser (?:source|diodes?)|optical engines?|waveguides?|光引擎|光纤|激光器|シリコンフォトニクス|光電融合"],
+    "power-thermal":["power conversion|power stages?|power electronics|power modules?|thermal interface|thermal runaway|thermal resistance|switching losses?|current sensors?|ESD protection|glitch[- ]power|power consumption optimization|直流供电|功率模块|压电驱动|充电芯片|功率转换|供电|温控"],
+    "process":["GAAFET|GAA|FinFETs?|gate[- ]all[- ]around|fabs?|fabless|thin[- ]film deposition|manufacturing equipment|semiconductor manufacturing|design[- ]technology co[- ]optimization|试产线|制造设备|半導体材料|ウェハ|製造プロセス|微細配線|制程|代工"],
+    "eda-physical":["high[- ]level synthesis|chip design workflows?|chip design tools?|gate[- ]level|circuit sizing|SPICE|standard cells?|aging[- ]aware circuits?|critical paths?|automatic pipelining|circuit design assistance|芯片设计工具|时序优化|电路设计工具|逻辑设计"],
+    "ai-accelerators":["GPGPUs?|AI chips?|data[- ]center ASICs?|CUDA|Blackwell|Vera Rubin|EPYC|ML accelerators?|ASIC|edge AI|inferencing|warp schedul\\w*|AI hardware|tensor processing|tensor acceleration|AI算力|计算芯片|人工智能芯片|异构计算|端侧推理|GPU算力|加速计算"],
+    "memory-devices":["nonvolatile memory|phase[- ]change memory|storage (?:controllers?|class memory)|non[- ]volatile memory|cache hierarch\\w*|memory and storage|memory (?:capacity|bandwidth|prices?|inventory)|内存带宽|闪存芯片|存储业务|固态硬盘|内存芯片|存储市场|存储扩产"],
+    "hardware-security":["Spectre|side channels?|ECC|hardware trojans?|safety[- ]critical|fault tolerance|fault detection|post[- ]quantum cryptography|trusted execution|硬件木马|安全启动|抗辐照|故障容忍|错误遏制|容错|芯片追踪"],
+    "sensing-embedded":["sensor fusion|vision sensors?|imagers?|sensor arrays?|readout arrays?|nanopore readout|neuromorphic|biochips?|microfluidic|impedance tomography|wearables?|microcontrollers?|IoT|edge devices?|quantum (?:control|computing|processors?)|embedded control|传感融合|像素读出|可穿戴|汽车电子|微控制器|物联网|嵌入式|神经形态|低温电路|超导|量子器件"]
+  },
+  "recommendation_terms": {
+    "rtl": ["UVM", "SystemVerilog Assertions?", "SVA", "equivalence check(?:ing)?", "形式等价", "等价检查", "验证环境", "覆盖率回归", "RTLLM", "CDC(?:/RDC)?\\s*(?:checks?|sign[- ]off|检查|验证)", "跨时钟域(?:检查|验证)", "跨复位域(?:检查|验证)"],
+    "hbm": ["JEDEC HBM\\d*", "CXL\\.mem", "内存池化", "KV[- ]cache\\s*(?:offload\\w*|tiering|卸载|分层)", "显存卸载"],
+    "pim": ["近存", "存内", "digital CIM", "analog CIM", "数字存算", "模拟存算"],
+    "chiplet": ["3D[- ]?IC", "3D[- ]packaging", "三维封装", "wafer[- ]to[- ]wafer bonding", "die[- ]to[- ]wafer bonding", "晶圆对晶圆键合", "芯片对晶圆键合"],
+    "analog": ["紧凑模型", "compact model(?:ing)?", "模数转换器", "数模转换器"],
+    "optics": ["co[- ]packaged optical\\w*", "光电共封装", "硅光调制器", "光引擎", "PICs?"],
+    "power-thermal": ["PDNs?", "self[- ]heating", "自热", "热分析", "热仿真", "thermal analysis"],
+    "process": ["CFETs?", "电子束曝光", "E[- ]beam lithography"],
+    "eda-physical": ["RTL[- ]to[- ]GDS(?:II)?", "RTL2GDS(?:II)?", "static timing analysis", "STA(?:/ECO)?", "gate sizing", "门级优化", "布线拥塞"],
+    "ai-accelerators": ["NVLink", "UALink", "scale[- ]up interconnect", "多卡互联", "大模型推理"],
+    "memory-devices": ["FeRAM", "FeFET", "gain[- ]cell", "铁电存储"],
+    "hardware-security": ["TEE", "trusted execution environments?", "可信执行环境"],
+    "sensing-embedded": ["MCUs?", "低温读出", "低温读出电路"]
+  },
+  "recommendation_exclusions": {
+    "analog": ["DAC\\s*['’]?\\s*(?:20\\d{2}|\\d{2}(?=\\s|$))", "design automation conference"]
+  },
+  "term_exclusions": {
+    "rtl": ["RTL[- ]to[- ]GDS(?:II)?", "Verilog[- ]A(?:MS)?", "Verilog[- ]to[- ]Routing"]
+  },
+  "legacy_labels": {
+    "光子与声子集成":"optics", "逻辑综合与物理设计":"eda-physical",
+    "RTL生成、验证与调试":"rtl", "CMOS传感、读出与器件建模":"sensing-embedded",
+    "模拟与射频电路设计":"analog", "存内计算与专用加速器":"pim",
+    "芯粒、三维集成与互连":"chiplet", "硬件安全与设计可信性":"hardware-security",
+    "低温CMOS与超导电路":"sensing-embedded"
+  }
+}

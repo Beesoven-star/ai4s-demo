@@ -23,6 +23,16 @@ class TechnologyTopicsTests(unittest.TestCase):
         self.database = Path(temp.name) / 'topics.sqlite'
         ic_topics.initialize(self.database)
 
+    def test_empty_formal_topic_can_find_material_from_directory_terms(self):
+        day = date(2026, 12, 13)
+        material = self.source('model', day.isoformat(), 'New TCAD simulation platform')
+        discovery.upsert_items([{**material, 'summary': self.excerpt}], db_path=self.database)
+        with closing(discovery._connect(self.database)) as db:
+            topic = ic_topics._topics(db, ic_topics.public_catalog())['process']
+            self.assertFalse(topic['events'])
+            candidates = ic_topics._review_candidates(db, topic, day, {'topics': []})
+        self.assertEqual([row['title'] for row, _ in candidates.values()], [material['title']])
+
     def source(self, identity, day, title, genre='独立报道'):
         return {'id': identity, 'title': title, 'source': 'Example',
                 'url': f'https://example.org/{identity}', 'content_type': 'news',
@@ -141,7 +151,7 @@ class TechnologyTopicsTests(unittest.TestCase):
         changes = ic_topics.apply_refresh(self.database, [child], material, date(2026, 11, 21))
         self.assertEqual([row['id'] for row in changes], ['power-thermal'])
         parent = ic_topics.topic_detail('power-thermal', self.database)
-        self.assertEqual(parent['name'], 'AI芯片供电与散热')
+        self.assertEqual(parent['name'], '芯片供电、能耗与热管理')
         self.assertIn('各级转换损耗和温升', parent['question'])
         self.assertIn('new', {source['id'] for event in parent['events'] for source in event['sources']})
 

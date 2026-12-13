@@ -1,0 +1,26 @@
+{
+  "profiles": {
+    "0009-0009-1463-8359": {
+      "name":"谷小天", "byline":"Xiaotian Gu", "unit":"School of Electronic Science and Engineering, Southeast University",
+      "affiliation":"东南大学电子科学与工程学院（论文署名，2025 届硕士）",
+      "url":"https://electronic.seu.edu.cn/bnf/list.htm", "basis":"东南大学教师页 · 2025 届毕业生名单及 J16"
+    },
+    "0000-0003-1527-4533": {
+      "name":"柏宁丰", "byline":"Ningfeng Bai", "unit":"School of Electronic Science and Engineering, Southeast University",
+      "affiliation":"东南大学电子科学与工程学院物理电子学系",
+      "url":"https://electronic.seu.edu.cn/bnf/list.htm", "basis":"东南大学教师页 · 任职与 J16 论文"
+    }
+  },
+  "units": [
+    {"unit":"School of Integrated Circuit, Southeast University","id":"seu-ic-school","name":"东南大学集成电路学院","url":"https://ic.seu.edu.cn/47756/list.htm"}
+  ],
+  "papers":{
+    "10.1109/les.2024.3429544":{
+      "topic":"ai-accelerators","stage":"VC709 FPGA 实验",
+      "evidence":"VC709 FPGA 随机测试中，DMA 平均读带宽约 5.3 GB/s，平均写带宽约 5.8 GB/s。平均读写时延分别改善 15.12% 和 23.96%。",
+      "required":["VC709","5.3 GB/s","5.8 GB/s","15.12%","23.96%"],
+      "boundary":"读写方向与 H2C、C2H 的对应待确认。平均时延改善比例不能用于判断 4 KiB 的 P99 时延。",
+      "team":{"members":["0009-0009-1463-8359","0000-0003-1527-4533"],"name":"东南大学谷小天、柏宁丰等 · PCIe 小包 DMA 论文团队","affiliation":"东南大学电子科学与工程学院（按论文作者组建档）","url":"https://electronic.seu.edu.cn/bnf/list.htm"}
+    }
+  }
+}

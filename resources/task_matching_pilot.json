@@ -1,0 +1,404 @@
+{
+  "tasks": [
+    {
+      "id": "rtl",
+      "title": "RISC-V RTL 功能验证",
+      "question": "以已有 RISC-V 核为对象，对照参考模型验证 RTL 功能，交付可复现的流程与验证报告。",
+      "topic": "rtl",
+      "relatedTopics": [],
+      "criteria": [
+        {
+          "id": "riscv",
+          "label": "已有 RISC-V 核级验证案例"
+        },
+        {
+          "id": "formal",
+          "label": "对照规范或黄金模型的端到端形式证明"
+        },
+        {
+          "id": "testbench",
+          "label": "处理器或 RTL 测试台与功能回归"
+        },
+        {
+          "id": "reproduction",
+          "label": "具备可迁移的复现材料与交付报告"
+        }
+      ],
+      "directCriteria": [
+        "riscv",
+        "formal"
+      ],
+      "metrics": []
+    },
+    {
+      "id": "hbm",
+      "title": "HBM 近存计算辅助大模型推理",
+      "question": "验证 HBM 近存架构并交付样片板级测试。固定 OPT-6.7B 解码、batch 1、输入 1024 token、生成 128 token，同时寻找可补充堆叠互连能力的队伍。",
+      "topic": "hbm",
+      "relatedTopics": [
+        "pim",
+        "chiplet"
+      ],
+      "criteria": [
+        {
+          "id": "hbm-pim",
+          "label": "HBM 近存或存内计算架构"
+        },
+        {
+          "id": "llm",
+          "label": "大模型推理工作负载评估"
+        },
+        {
+          "id": "stack",
+          "label": "多裸片堆叠与跨层数据通路"
+        },
+        {
+          "id": "silicon",
+          "label": "公开样片板级实测"
+        }
+      ],
+      "directCriteria": [
+        "hbm-pim",
+        "llm"
+      ],
+      "metrics": [
+        {
+          "id": "bandwidth",
+          "label": "端到端有效带宽 > 1 TB/s",
+          "unit": "TB/s",
+          "threshold": 1,
+          "conditions": {
+            "method": "样片板级实测",
+            "scope": "推理端到端有效带宽",
+            "workload": "OPT-6.7B 解码，batch 1，输入 1024，生成 128"
+          }
+        },
+        {
+          "id": "efficiency",
+          "label": "INT8 系统能效 > 10 TOPS/W",
+          "unit": "TOPS/W",
+          "threshold": 10,
+          "conditions": {
+            "method": "样片板级实测",
+            "scope": "推理系统能效",
+            "workload": "OPT-6.7B 解码，batch 1，输入 1024，生成 128",
+            "precision": "INT8"
+          }
+        }
+      ]
+    }
+  ],
+  "topics": {
+    "rtl": "LLM辅助RTL生成与验证",
+    "hbm": "HBM与AI存储层次协同",
+    "pim": "面向AI的存内与近存计算",
+    "chiplet": "面向AI的芯粒与3D集成"
+  },
+  "reviewedOn": "2026-12-10",
+  "additionalCardEvidence": [
+    "theoremv"
+  ],
+  "additionalSubjects": [
+    {
+      "id": "trial-uestc-software",
+      "name": "电子科技大学信息与软件工程学院",
+      "city": "成都",
+      "aliases": [
+        "电子科大信息与软件工程学院",
+        "School of Information and Software Engineering, UESTC"
+      ],
+      "affiliation": "电子科技大学",
+      "evidenceIds": [
+        "ibex-agile"
+      ]
+    },
+    {
+      "id": "trial-pku",
+      "name": "北京大学",
+      "city": "北京",
+      "aliases": [
+        "北大",
+        "Peking University"
+      ],
+      "evidenceIds": [
+        "tokenstack"
+      ]
+    },
+    {
+      "id": "trial-beihang",
+      "name": "北京航空航天大学",
+      "city": "北京",
+      "aliases": [
+        "北航",
+        "Beihang University"
+      ],
+      "evidenceIds": [
+        "hpim"
+      ]
+    },
+    {
+      "id": "trial-bupt",
+      "name": "北京邮电大学",
+      "city": "北京",
+      "aliases": [
+        "北邮",
+        "BUPT",
+        "Beijing University of Posts and Telecommunications"
+      ],
+      "evidenceIds": [
+        "tri-stack"
+      ]
+    }
+  ],
+  "evidence": [
+    {
+      "id": "theoremv",
+      "subjectId": "ict-processors-lab",
+      "topic": "rtl",
+      "title": "QiMeng-TheoremV：面向大规模 RTL 的形式验证",
+      "year": 2026,
+      "stage": "研究原型 / 形式证明实验",
+      "role": "多位作者发表时署名该实验室",
+      "sourceLabel": "论文 §IV 实验与 §IV-D 局限",
+      "url": "https://arxiv.org/html/2611.36857v1#S4",
+      "reason": "论文报告用 Lean 对 PicoRV32 的 RV32I 指令集合与官方 Sail 规范进行形式证明，也验证了香山浮点单元和 NVDLA 算术单元。",
+      "boundary": "本次核对覆盖论文方法和实验，交付任务所需的复现材料及待测核适配仍需确认。",
+      "supports": [
+        "riscv",
+        "formal"
+      ],
+      "measurements": []
+    },
+    {
+      "id": "codev-r1",
+      "subjectId": "ict-processors-lab",
+      "topic": "rtl",
+      "title": "QiMeng-CodeV-R1：Verilog 生成与自动测试台",
+      "year": 2025,
+      "stage": "研究原型 / 基准评测",
+      "role": "实验室公开披露的项目成果",
+      "sourceLabel": "实验室官方成果与所附论文",
+      "url": "https://sklp.ict.ac.cn/yjcg/202512/t20251223_813082.html",
+      "reason": "生成规则驱动的测试台，将 Verilog 与参考实现进行基于测试的比较，可补充功能回归。",
+      "boundary": "该成果的生成基准及测试台证据只支持相应能力。",
+      "supports": [
+        "testbench"
+      ],
+      "measurements": []
+    },
+    {
+      "id": "ibex-agile",
+      "subjectId": "trial-uestc-software",
+      "topic": "rtl",
+      "title": "基于开源工具链的 RISC-V 处理器敏捷验证方法",
+      "year": 2026,
+      "stage": "仿真验证",
+      "role": "论文作者署名电子科技大学信息与软件工程学院",
+      "sourceLabel": "期刊原文摘要与作者单位",
+      "url": "https://service.jices.cn/CN/10.20193/j.ices2097-4191.2026.0022",
+      "reason": "使用 Cocotb 和 Verilator 在 Ibex 核上搭建指令执行、寄存器写回和异常响应的验证环境，可补充核级回归。",
+      "boundary": "已公开的结果覆盖核级功能仿真。端到端形式证明和该任务所需的完整复现材料待核对。",
+      "supports": [
+        "riscv",
+        "testbench"
+      ],
+      "measurements": []
+    },
+    {
+      "id": "tokenstack",
+      "subjectId": "trial-pku",
+      "topic": "hbm",
+      "title": "TokenStack：面向大模型推理的异构 HBM-PIM",
+      "year": 2026,
+      "stage": "体系结构仿真",
+      "role": "第一作者和多位合著者发表时署名北京大学",
+      "sourceLabel": "论文表 2、§7 实验方法及 §8.3 能耗",
+      "url": "https://arxiv.org/html/2605.05639v2#S7",
+      "reason": "直接覆盖 HBM-PIM 与大模型解码，使用周期级仿真评估 KV 缓存分层和堆内数据管理。",
+      "boundary": "适合讨论架构和运行时，当前公开成果是模拟评估，样片交付待确认。",
+      "supports": [
+        "hbm-pim",
+        "llm",
+        "stack"
+      ],
+      "measurements": [
+        {
+          "metricId": "bandwidth",
+          "label": "表 2 每栈 TSV DMA",
+          "value": 896,
+          "unit": "GB/s",
+          "conditions": {
+            "method": "仿真配置",
+            "scope": "每栈内部 TSV DMA",
+            "workload": "参数配置"
+          }
+        },
+        {
+          "metricId": "efficiency",
+          "label": "traceA 每 token 能耗相对 AttAcc 降幅",
+          "value": 47,
+          "unit": "%",
+          "conditions": {
+            "method": "周期级仿真",
+            "scope": "相对每 token 能耗",
+            "workload": "Devstral2-123B，traceA"
+          }
+        }
+      ]
+    },
+    {
+      "id": "hpim",
+      "subjectId": "trial-beihang",
+      "topic": "pim",
+      "title": "HPIM：融合 SRAM-PIM 与 HBM-PIM 的大模型推理加速器",
+      "year": 2025,
+      "stage": "体系结构仿真",
+      "role": "第一作者及通讯作者发表时署名北京航空航天大学",
+      "sourceLabel": "论文 §VII-A 与表 III 带宽参数",
+      "url": "https://arxiv.org/html/2509.12993v1#S7",
+      "reason": "研究用 HBM3-PIM 和 SRAM-PIM 分担推理算子，能补充 HBM 内部带宽与算子映射的设计评估。",
+      "boundary": "表 III 为架构配置。HPIM 仿真包含四组 HBM3-PIM 和 32 个 SRAM-PIM 核。OPT‑6.7B 单批输入 256、生成 768 token 时，图 11 报告端到端延迟较 A100 加速约 3.1 倍。该对比采用周期级仿真，样片实测有效带宽和整机能效待核实。",
+      "supports": [
+        "hbm-pim",
+        "llm"
+      ],
+      "measurements": [
+        {
+          "metricId": "bandwidth",
+          "label": "表 III DRAM 带宽",
+          "value": 3276,
+          "unit": "GB/s",
+          "conditions": {
+            "method": "仿真配置",
+            "scope": "DRAM 接口带宽",
+            "workload": "参数配置"
+          }
+        },
+        {
+          "metricId": "bandwidth",
+          "label": "表 III DRAM 内部带宽",
+          "value": 102.4,
+          "unit": "TB/s",
+          "conditions": {
+            "method": "仿真配置",
+            "scope": "DRAM 内部带宽",
+            "workload": "参数配置"
+          }
+        }
+      ]
+    },
+    {
+      "id": "tri-stack",
+      "subjectId": "trial-bupt",
+      "topic": "chiplet",
+      "title": "Tri-Stack-PIM：异构三层堆叠近存架构",
+      "year": 2026,
+      "stage": "综合与周期级仿真",
+      "role": "第一作者及通讯作者发表时署名北京邮电大学",
+      "sourceLabel": "论文 §4.1 实验设置与 §4.2 评估",
+      "url": "https://arxiv.org/html/2611.13644v1#S4",
+      "reason": "评估了三层裸片分工、混合键合数据通路和注意力调度，可以作为堆叠与数据通路的互补候选。",
+      "boundary": "试验包括综合和仿真，公开的注意力延迟结果适用于论文设置。HBM 样片的端到端带宽和 INT8 能效待核对。",
+      "supports": [
+        "llm",
+        "stack"
+      ],
+      "measurements": []
+    }
+  ],
+  "collaborationReviewedOn": "2026-12-11",
+  "collaborationSubjects": [
+    {
+      "id": "task-pku-guangyu-sun",
+      "kind": "person",
+      "name": "孙广宇",
+      "aliases": [
+        "Guangyu Sun",
+        "Sun Guangyu"
+      ],
+      "city": "北京",
+      "affiliation": "北京大学集成电路学院",
+      "parentId": "trial-pku",
+      "unitType": "university",
+      "summary": "研究存储系统和计算体系结构。可围绕 TokenStack 的 HBM-PIM 架构和 KV 缓存评估交流。",
+      "profile": {
+        "title": "北京大学集成电路学院教师主页",
+        "url": "https://ic.pku.edu.cn/szdw/zzjs/sjzdhyjsxtx1/sgy/index.htm"
+      },
+      "work": "tokenstack",
+      "role": "TokenStack 合著者，论文署名北京大学。"
+    },
+    {
+      "id": "biblio-A5053303853",
+      "kind": "person",
+      "name": "杨建磊",
+      "aliases": [
+        "Jianlei Yang",
+        "Yang Jianlei"
+      ],
+      "city": "北京",
+      "affiliation": "北京航空航天大学计算机学院",
+      "parentId": "trial-beihang",
+      "unitType": "university",
+      "summary": "公开研究方向包括存内计算、大模型计算和高效智能芯片。可围绕 HPIM 的架构与仿真交流。",
+      "profile": {
+        "title": "北京航空航天大学计算机学院教师主页",
+        "url": "https://scse.buaa.edu.cn/info/1131/3220.htm"
+      },
+      "work": "hpim",
+      "role": "HPIM 通讯作者之一，论文署名含北航计算机学院。",
+      "enrich": true
+    },
+    {
+      "id": "task-bupt-jianwang-zhai",
+      "kind": "person",
+      "name": "翟建旺",
+      "aliases": [
+        "Jianwang Zhai",
+        "Zhai Jianwang"
+      ],
+      "city": "北京",
+      "publicationInstitutionId": "trial-bupt",
+      "unitType": "university",
+      "summary": "Tri-Stack-PIM 的通讯作者，可围绕三层堆叠近存架构和注意力调度交流。",
+      "profile": {
+        "title": "翟建旺个人学术主页",
+        "url": "https://zhaijw18.github.io/"
+      },
+      "work": "tri-stack",
+      "role": "Tri-Stack-PIM 通讯作者，论文署名北京邮电大学。"
+    },
+    {
+      "id": "task-sjtu-zhengwei-qi",
+      "kind": "person",
+      "name": "戚正伟",
+      "aliases": [
+        "Zhengwei Qi",
+        "Qi Zhengwei"
+      ],
+      "city": "上海",
+      "affiliation": "上海交通大学计算机学院",
+      "parentId": "review-rtl-hbm-sjtu",
+      "unitType": "university",
+      "summary": "HMA-Serve 合著者，可围绕异构 GPU 推理调度及系统测试交流。",
+      "profile": {
+        "title": "上海交通大学计算机学院教师主页",
+        "url": "https://www.cs.sjtu.edu.cn/jiaoshiml/qizhengwei.html"
+      },
+      "work": "sjtu-paper",
+      "role": "HMA-Serve 合著者，论文署名上海交通大学。"
+    },
+    {
+      "id": "task-ustc-chenrui-cao",
+      "kind": "person",
+      "name": "Chenrui Cao",
+      "aliases": [],
+      "city": "",
+      "publicationInstitutionId": "review-rtl-hbm-ustc",
+      "unitType": "university",
+      "summary": "QiMeng-TheoremV 第一作者，可围绕 RTL 形式证明流程和基准交流。",
+      "work": "ustc-paper",
+      "role": "QiMeng-TheoremV 第一作者，论文列有中国科学技术大学和中科院计算所处理器芯片全国重点实验室双署名。"
+    }
+  ]
+}

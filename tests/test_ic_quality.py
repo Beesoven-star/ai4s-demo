@@ -124,4 +124,25 @@ class ICQualityTests(unittest.TestCase):
         self.assertEqual(info['coverage']['links_found'],2)
         self.assertFalse(info['coverage']['complete'])
 
+    def test_ijiwei_latest_uses_news_cards_instead_of_navigation_links(self):
+        source = {
+            'name': '爱集微', 'url': 'https://www.ijiwei.com/jwnews',
+            'article_url_pattern': r'^https://www\.ijiwei\.com/n/\d+$',
+            'use_news_card_links': True, 'max_articles': 1,
+        }
+        listing = '''
+            <a href="/n/111">Featured article</a>
+            <li data-news-id="222" data-href="https://other.example/n/222"></li>
+            <li data-news-id="333" data-href="/n/333"></li>
+            <li data-news-id="444" data-href="/n/444"></li>
+        '''
+        article = '<h1>芯片设计新闻</h1><script>{"published_time":"20261213080000"}</script>'
+        responses = {source['url']: listing, 'https://www.ijiwei.com/n/333': article}
+        info = {}
+        with patch('time.sleep'):
+            items = collect_html(source, '2026-12-13', lambda url, *_: responses[url].encode(),
+                                 10, 10000, info)
+        self.assertEqual([item['url'] for item in items], ['https://www.ijiwei.com/n/333'])
+        self.assertEqual(info['coverage']['links_found'], 2)
+
 if __name__=='__main__':unittest.main()

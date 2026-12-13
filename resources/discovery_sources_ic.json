@@ -311,10 +311,11 @@
       "id": "ijiwei_ic",
       "name": "爱集微（集微网）",
       "kind": "html_news",
-      "url": "https://www.ijiwei.com/",
+      "url": "https://www.ijiwei.com/jwnews",
       "homepage": "https://www.ijiwei.com/",
       "news_genre": "专业媒体报道",
       "article_url_pattern": "^https://www\\.ijiwei\\.com/n/\\d+$",
+      "use_news_card_links": true,
       "max_articles": 26,
       "title_exclude_patterns": [
         "【中标】|【预成交】|【招标】|回购股份|回购A股|业绩预告"
