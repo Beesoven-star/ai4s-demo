@@ -1,6 +1,4 @@
 <script setup lang="ts">
-import FormalTopicReview from '../components/FormalTopicReview.vue'
-import { openSubject } from '../research-subjects'
 import ICRelationPanel from '../components/ICRelationPanel.vue'
 import PublicationPeriodBadge from '../components/PublicationPeriodBadge.vue'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
@@ -12,7 +10,6 @@ import {
 import { readingNotesBasis, sameReadingText, sourceLinkLabel, sourceReading } from '../discovery-content'
 import type { DiscoveryItem } from '../discovery-types'
 import PersonalLibraryPanel from '../components/PersonalLibraryPanel.vue'
-import PaperAuthorship from '../components/PaperAuthorship.vue'
 
 const props = defineProps<{ id: string }>()
 const route = useRoute()
@@ -131,10 +128,7 @@ const referenceFields = computed(() => {
     { label: '会议年份', value: isPaper.value ? entry.conference_year : undefined },
     { label: '会议 Track', value: isPaper.value ? entry.track : undefined },
     { label: 'DOI', value: isPaper.value ? entry.doi : undefined },
-    { label: 'arXiv 标识', value: isPaper.value ? entry.arxiv_id : undefined,
-      url: isPaper.value && entry.arxiv_id
-        ? `https://arxiv.org/abs/${entry.arxiv_id.split('/').map(encodeURIComponent).join('/')}`
-        : undefined },
+    { label: 'arXiv 标识', value: isPaper.value ? entry.arxiv_id : undefined },
   ].filter(field => field.value)
 })
 
@@ -206,33 +200,6 @@ onBeforeUnmount(() => { ++requestNumber; controller?.abort() })
         </ul>
       </details>
 
-      <div v-if="item.formal_topics" class="mt-5 flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm">
-        <span class="font-medium">正式技术专题</span>
-        <RouterLink v-for="topic in item.formal_topics" :key="topic.id" :to="{ name: 'ic-technology-topic', params: { topicId: topic.id } }" class="text-accent hover:underline">{{ topic.name }}</RouterLink>
-        <span v-if="!item.formal_topics.length">{{ item.formal_topic_review ? '已复核，无适用专题' : '待归类' }}</span>
-        <span v-if="item.formal_topic_review" class="text-xs text-stone-600 dark:text-stone-400">{{ item.formal_topic_review.reason }}</span>
-        <FormalTopicReview :key="item.id" :item-id="item.id" :selected="item.formal_topics.map(topic => topic.id)"
-          :reason="item.formal_topic_review?.reason" @saved="load" />
-      </div>
-      <section v-if="item.formal_subjects?.length" class="mt-4 space-y-1 text-sm" aria-label="本资料对应主体">
-        <h3 class="font-medium">本资料对应主体</h3>
-        <RouterLink :to="{ name: 'visit-screening', query: { material: item.id } }"
-          class="inline-block text-xs text-accent hover:underline">按这条资料筛选合作对象 →</RouterLink>
-        <ul class="space-y-2">
-          <li v-for="subject in item.formal_subjects" :key="subject.id">
-            <button type="button" class="text-accent hover:underline" @click="openSubject(subject.id)">{{ subject.name }}</button>
-            <span class="ml-2 text-xs text-stone-600 dark:text-stone-300">{{ subject.role }}</span>
-            <template v-for="paper in subject.citedPapers ?? (subject.citedPaper ? [subject.citedPaper] : [])" :key="paper.url">
-              <RouterLink v-if="paper.materialId" :to="{ name:'discover-detail', params:{ id:paper.materialId } }"
-                class="ml-2 text-xs text-accent hover:underline">{{ paper.title }}</RouterLink>
-              <a v-else :href="safeExternalUrl(paper.url)" target="_blank" rel="noopener noreferrer"
-                class="ml-2 text-xs text-accent hover:underline">{{ paper.title }} ↗</a>
-            </template>
-            <a v-if="subject.evidenceUrl" :href="safeExternalUrl(subject.evidenceUrl)" target="_blank" rel="noopener noreferrer"
-              class="ml-2 text-xs text-accent hover:underline">查看一手来源 ↗</a>
-          </li>
-        </ul>
-      </section>
       <div v-if="relatedTopics.length || (topics.length && !item.ic_ai)" class="mt-5 flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm">
         <span class="font-medium text-stone-700 dark:text-stone-300">相关专题</span>
         <template v-if="relatedTopics.length">
@@ -245,19 +212,13 @@ onBeforeUnmount(() => { ++requestNumber; controller?.abort() })
         <ICRelationPanel :analysis="item.ic_ai" />
       </details>
 
-      <PaperAuthorship v-if="isPaper" :item="item" />
       <details class="mt-5 border-y border-stone-200 py-3 dark:border-stone-800">
         <summary class="cursor-pointer text-sm font-medium">来源信息</summary>
         <p v-if="sourceNote" class="mt-3 whitespace-pre-wrap break-words text-sm leading-7 text-stone-600 dark:text-stone-400">{{ sourceNote }}</p>
         <div v-if="isPaper && item.publication_timing" class="mt-3"><PublicationPeriodBadge :item="item" /></div>
         <dl class="mt-3 grid gap-x-6 gap-y-3 text-sm sm:grid-cols-2">
-          <div v-for="field in referenceFields" :key="field.label">
-            <dt class="text-xs text-stone-600 dark:text-stone-400">{{ field.label }}</dt>
-            <dd class="mt-1 break-words">
-              <a v-if="field.url" :href="field.url" class="text-accent hover:underline" target="_blank" rel="noopener noreferrer">{{ field.value }} ↗</a>
-              <template v-else>{{ field.value }}</template>
-            </dd>
-          </div>
+          <div v-for="field in referenceFields" :key="field.label"><dt class="text-xs text-stone-600 dark:text-stone-400">{{ field.label }}</dt><dd class="mt-1 break-words">{{ field.value }}</dd></div>
+          <div v-if="isPaper && Array.isArray(item.authors) && item.authors.length" class="sm:col-span-2"><dt class="text-xs text-stone-600 dark:text-stone-400">作者</dt><dd class="mt-1 break-words">{{ item.authors.join('、') }}</dd></div>
         </dl>
         <ul v-if="item.abstract_provenance?.length" class="mt-3 space-y-1 text-sm text-stone-600 dark:text-stone-400">
           <li v-for="(entry,index) in item.abstract_provenance" :key="index">摘要补充来源 · <a v-if="safeExternalUrl(entry.url)" :href="safeExternalUrl(entry.url)" target="_blank" rel="noopener noreferrer" class="text-accent hover:underline">{{ entry.source }}</a><span v-else>{{ entry.source }}</span></li>

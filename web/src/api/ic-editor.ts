@@ -21,7 +21,6 @@ export interface TechnologyTopicIndexEntry extends TechnologyTopic {
   event_count: number
   evaluation_status?: 'ranked' | 'partial'
   latest_event: { title: string; summary: string; date: string; sources: string[] } | null
-  parent_topics?: { id: string; name: string }[]
 }
 
 interface TopicSource {
@@ -29,31 +28,16 @@ interface TopicSource {
   published_at: string; content_type: 'news' | 'paper'; news_genre?: string
   reading_basis?: string
   verified_excerpt?: string
-  organization?: string; authors?: string[]; affiliations?: string[]; author?: string
 }
 
 export interface TechnologyTopicDetail extends TechnologyTopic {
   evaluation?: TopicEvaluation
   events: TechnologyEvent[]
-  formal?: boolean
-  parent_topics?: { id: string; name: string }[]
-}
-
-export type SubjectLinkStatus = '' | 'linked' | 'pending'
-
-export interface TopicMaterialPage {
-  total: number
-  subjects: number
-  subjectCoverage: Record<Exclude<SubjectLinkStatus, ''>, number>
-  items: { id: string; title: string; kind: 'paper' | 'news'; date: string | null; source: string; url: string;
-    inLibrary: boolean; assignments: { id: string; name: string; terms: string[] }[];
-    subjects: { id: string; name: string; scope: string; role: string }[] }[]
 }
 
 export interface TechnologyEvent {
   id: string; title: string; summary: string; boundary?: string; stage?: string; date: string; sources: TopicSource[]
   stage_changes?: { id: string; date: string; from_stage: string; to_stage: string; summary: string; boundary?: string; source_id: string; evidence: string }[]
-  subjects?: string[]; comparison_only?: boolean
 }
 
 interface TopicRun {
@@ -63,9 +47,6 @@ interface TopicRun {
 
 export interface TechnologyTopics {
   topics: TechnologyTopicIndexEntry[]; runs: TopicRun[]; cool_days: number; as_of?: string
-  material_coverage?: Record<'paper' | 'news', {
-    total: number; assigned: number; outOfScope: number; linked: number; pendingSubject: number
-  }>
 }
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
@@ -105,14 +86,6 @@ export async function getTechnologyTopic(id: string, signal?: AbortSignal): Prom
     return details[id]!
   }
   return request<TechnologyTopicDetail>(`/topics/${encodeURIComponent(id)}`, { signal })
-}
-
-export function getTopicMaterials(id: string, kind: string, offset: number, q: string, subjectStatus: SubjectLinkStatus, signal: AbortSignal) {
-  const query = new URLSearchParams({ offset: String(offset), limit: '20' })
-  if (kind) query.set('kind', kind)
-  if (q) query.set('q', q)
-  if (subjectStatus) query.set('subject_status', subjectStatus)
-  return request<TopicMaterialPage>(`/topics/${encodeURIComponent(id)}/materials?${query}`, { signal })
 }
 
 export function getObservationAutomation() {

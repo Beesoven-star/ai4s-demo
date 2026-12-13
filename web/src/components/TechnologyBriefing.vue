@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import TopicMaterials from './TopicMaterials.vue'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { getICBriefing } from '../api/briefing'
@@ -38,14 +37,6 @@ const visibleImportance = computed(() => showAllTechnologies.value ? ranked.valu
 const catalogById = computed(() => new Map((data.value?.topic_catalog?.topics || []).map(topic => [topic.id, topic])))
 const allTopics = computed(() => directory.value?.topics || [])
 const filtered = computed(() => allTopics.value.filter(topic => topic.in_directory && (category.value === 'all' || topic.category_id === category.value)))
-const reviewQueue = ref<'assigned' | 'unassigned' | ''>('')
-const coverageRows = computed(() => {
-  const coverage = directory.value?.material_coverage
-  return coverage ? [
-    { name: '论文', ...coverage.paper },
-    { name: '新闻', ...coverage.news },
-  ] : []
-})
 const selected = computed(() => filtered.value.find(topic => topic.id === route.query.technology) || filtered.value[0])
 const categories = computed(() => data.value?.topic_catalog?.categories || [])
 function topicLink(identity: string) {
@@ -186,7 +177,7 @@ onBeforeUnmount(() => {
       <template v-else>
         <div class="grid items-start gap-5 md:grid-cols-[12rem_minmax(0,1fr)] xl:grid-cols-[14rem_minmax(0,1fr)]">
           <div class="space-y-3">
-            <h3 class="text-sm font-semibold">正式专题 <span class="ml-1 font-normal text-stone-600 dark:text-stone-400">{{ filtered.length }} 个</span></h3>
+            <h3 class="text-sm font-semibold">专题目录 <span class="ml-1 font-normal text-stone-600 dark:text-stone-400">{{ filtered.length }} 个</span></h3>
             <div class="grid gap-2 sm:grid-cols-2 md:grid-cols-1">
               <div>
                 <label for="briefing-category" class="block text-xs font-medium text-stone-600 dark:text-stone-400">技术大类</label>
@@ -209,8 +200,8 @@ onBeforeUnmount(() => {
           <div v-if="selected" class="min-w-0">
             <h3 class="font-serif text-2xl font-bold">{{ selected.name }}</h3>
             <p v-if="selected.status==='history'" class="mt-2 text-sm text-stone-600 dark:text-stone-400">历史专题 · 最近进展 {{ selected.latest_progress }}</p>
-            <RouterLink :to="{ name: 'ic-technology-topic', params: { topicId: selected.id }, query: { days: route.query.days, category: route.query.category } }"
-              class="mt-2 inline-block text-sm font-medium text-accent hover:underline">查看论文、新闻与相关主体 →</RouterLink>
+            <RouterLink v-if="selected.event_count" :to="{ name: 'ic-technology-topic', params: { topicId: selected.id }, query: { days: route.query.days, category: route.query.category } }"
+              class="mt-2 inline-block text-sm font-medium text-accent hover:underline">查看完整时间线与出处（{{ selected.event_count }} 条） →</RouterLink>
             <TopicProgressSummary v-if="detail?.id === selected.id" :topic="detail" />
             <p v-if="detailError" role="alert" class="mt-3 text-sm">{{ detailError }} <button type="button" class="underline" @click="loadDetail">重试</button></p>
             <TopicEvaluationCard v-if="detail?.id === selected.id && detail.evaluation" :evaluation="detail.evaluation" />
@@ -219,43 +210,6 @@ onBeforeUnmount(() => {
         </div>
       </template>
     </div>
-    <section v-if="props.topicMode && coverageRows.length" class="mt-8 space-y-3 border-t border-stone-200 pt-4 text-sm dark:border-stone-700"
-      aria-labelledby="material-coverage-title">
-      <h3 id="material-coverage-title" class="font-serif text-xl font-semibold">库内资料核对进度</h3>
-      <div class="overflow-x-auto">
-        <table class="w-full whitespace-nowrap text-left tabular-nums" aria-labelledby="material-coverage-title">
-          <thead class="border-b border-stone-200 dark:border-stone-700">
-            <tr>
-              <th v-for="label in ['资料类型', '库内总数', '已归类', '已关联主体', '主体待核对', '待归类', '无适用专题']"
-                :key="label" scope="col" class="py-2 pr-4">{{ label }}</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="row in coverageRows" :key="row.name" class="border-b border-stone-200 dark:border-stone-700">
-              <th scope="row" class="py-2 pr-4 font-medium">{{ row.name }}</th>
-              <td>{{ row.total }}</td>
-              <td>{{ row.assigned }}</td>
-              <td>{{ row.linked }}</td>
-              <td>{{ row.pendingSubject }}</td>
-              <td>{{ row.total - row.assigned - row.outOfScope }}</td>
-              <td>{{ row.outOfScope }}</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-      <p class="text-xs text-stone-600 dark:text-stone-400">主体关联按已归类的库内资料计数。</p>
-      <div class="flex flex-wrap gap-x-4 gap-y-2">
-        <button type="button" class="text-accent hover:underline" :aria-expanded="reviewQueue === 'unassigned'"
-          @click="reviewQueue = reviewQueue === 'unassigned' ? '' : 'unassigned'">
-          {{ reviewQueue === 'unassigned' ? '收起待归类资料' : '查看待归类资料' }}
-        </button>
-        <button type="button" class="text-accent hover:underline" :aria-expanded="reviewQueue === 'assigned'"
-          @click="reviewQueue = reviewQueue === 'assigned' ? '' : 'assigned'">
-          {{ reviewQueue === 'assigned' ? '收起主体待核对资料' : '查看主体待核对资料' }}
-        </button>
-      </div>
-      <TopicMaterials v-if="reviewQueue" :key="reviewQueue" :topic-id="reviewQueue" />
-    </section>
     <TechnologyTopicIndex v-if="props.topicMode && directory" :directory="directory" />
   </div>
 </template>

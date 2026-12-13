@@ -7,16 +7,9 @@ import { workspace } from '../workspace'
 import { IS_STATIC } from '../static-mode'
 
 const route = useRoute()
-
 const mainLinks = computed(() => [
   { label: '热点与技术观察', to: '/', active: route.name === 'home' },
   { label: '技术专题与评价', to: '/explore/ic', active: route.name === 'ic-exploration' || route.name === 'ic-technology-topic' },
-  ...(workspace.domain === 'ic' ? [
-    { label: '人和机构', to: '/subjects', active: route.name === 'subject-directory' },
-    { label: '任务匹配', to: '/task-matching/rtl', active: route.name === 'task-matching' },
-    { label: '在研任务', to: '/research-tasks', active: route.name === 'in-progress-tasks' },
-    { label: '调研对象筛选', to: '/visit-screening', active: route.name === 'visit-screening' },
-  ] : []),
   ...(workspace.domain === 'ic' ? [{ label: '标准进展', to: '/standards', active: route.name === 'standards' }] : []),
   { label: '每日发现', to: workspace.domain === 'ic' ? '/discover?content_type=news' : '/discover', active: route.path.startsWith('/discover') },
   ...(workspace.domain === 'ic' ? [{ label: '在研问题', to: '/research-questions', active: route.name === 'research-questions' }] : []),
