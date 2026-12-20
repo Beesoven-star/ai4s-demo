@@ -1,6 +1,18 @@
 {
   "subjects": [
     {
+      "id":"review-rtl-hbm-xiangshan","kind":"team","name":"香山处理器团队",
+      "aliases":["香山团队","OpenXiangShan","XiangShan"],"city":"北京","country":"中国","unitType":"platform",
+      "affiliation":"北京开源芯片研究院联合开发项目","topics":["rtl"],"reviewedOn":"2026-12-17",
+      "summary":"开源 RISC-V 处理器验证。公开资料覆盖与参考模型逐指令比对、验证状态记录和调试。",
+      "identitySources":["report","manual"],
+      "sources":{
+        "report":{"title":"香山双周报第 109 期 · 功能验证","url":"https://docs.xiangshan.cc/zh-cn/latest/blog/2026/08/19/biweekly-109/"},
+        "manual":{"title":"香山官方文档 · DiffTest 调试支持","url":"https://docs.xiangshan.cc/zh-cn/latest/tools/difftest/"}
+      },
+      "results":[{"title":"香山 DiffTest 与 NEMU 参考模型","year":2026,"date":"2026-08-19","stage":"实验验证","role":"团队使用参考模型进行处理器状态比对，公开了记录与重放验证状态的方法。","grade":"B","topics":["rtl"],"sources":["report","manual"]}]
+    },
+    {
       "id":"dtu-physics-bigq","kind":"team","name":"丹麦技术大学物理系 bigQ 宏观量子态研究中心","aliases":["DTU bigQ","Center for Macroscopic Quantum States"],"city":"孔恩斯灵比","country":"丹麦","unitType":"university","affiliation":"丹麦技术大学物理系 · Center for Macroscopic Quantum States","topics":["optics","analog"],"reviewedOn":"2026-12-12",
       "summary":"DTU 研究门户与论文首页确认具体中心。公开成果覆盖集成光电系统和连续变量量子通信。",
       "identitySources":["dtu","paper"],

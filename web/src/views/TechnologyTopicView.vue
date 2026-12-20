@@ -93,6 +93,8 @@ onBeforeUnmount(() => controller?.abort())
         <div class="mt-2 flex flex-wrap items-center justify-between gap-4">
           <h2 class="min-w-0 break-words font-serif text-3xl font-bold sm:text-4xl">{{ topic.name }}</h2>
           <div class="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm">
+            <RouterLink v-if="topic.formal" :to="{ name: 'planning', query: { topic: props.topicId } }" class="text-accent hover:underline">查看攻关建议</RouterLink>
+            <RouterLink v-if="!IS_STATIC && topic.status === 'active'" :to="{ name: 'visit-screening', query: { topic: props.topicId, question: topic.question || undefined } }" class="text-accent hover:underline">找相关团队与议题</RouterLink>
             <RouterLink v-if="!IS_STATIC && ['rtl', 'hbm'].includes(props.topicId)"
               :to="{ name: 'task-matching', params: { taskId: props.topicId } }" class="text-accent hover:underline">查看任务匹配</RouterLink>
             <button type="button" :aria-pressed="followed" aria-label="关注专题"

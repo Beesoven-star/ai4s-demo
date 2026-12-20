@@ -1,4 +1,6 @@
+from contextlib import closing
 from pathlib import Path
+import sqlite3
 from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import MagicMock, patch
@@ -60,6 +62,7 @@ class StandardsProgressTest(unittest.TestCase):
             row('New JEDEC® SPHBM4 Standard Enables HBM4-Class Bandwidth', '/news/pressreleases/sphbm4'),
         ]) + '</table>'
         articles = {
+            'lpddr6': '<p>JULY 9, 2025 – JEDEC announced publication of JESD209-6.</p>',
             'ddr6': '<p>NOVEMBER 18, 2026 – JEDEC unveils a preview.</p>',
             'sphbm4': '<p>JULY 13, 2026 – JEDEC announced the publication of JESD330-4.</p>',
         }
@@ -67,9 +70,11 @@ class StandardsProgressTest(unittest.TestCase):
                                  articles[url.split('/')[-1]] + '</div>')
         self.assertEqual([(event.family, event.version, event.status, event.date, event.series) for event in events], [
             ('ddr', '6', 'announced', '2026-11-18', ''),
+            ('lpddr', '6', 'released', '2025-07-09', ''),
             ('hbm', '4', 'released', '2026-07-13', 'SPHBM'),
         ])
-        self.assertEqual(events[1].document, 'JESD330-4')
+        self.assertEqual(events[1].document, 'JESD209-6')
+        self.assertEqual(events[2].document, 'JESD330-4')
 
     def test_jedec_catalog_discovers_a_new_revision_and_preserves_published_month(self):
         html = '''
@@ -127,6 +132,87 @@ class StandardsProgressTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 standards._read_page(alias)
             self.assertEqual(opener.open.call_count, 1)
+
+    def test_full_pci_blog_accepts_no_draft_but_not_broken_markup(self):
+        def post(name, slug):
+            return f'''<div class="views-row">
+                <div class="views-field-title"><a href="/blog/{slug}">{name}</a></div>
+                <div class="views-field-created">December 16,  2026</div></div>'''
+        news = post('PCIe CEM Form Factor Evolution', 'cem')
+        draft = post('PCIe® 8.0 Specification, Draft 0.5 Now Available', 'draft')
+        with patch.object(standards, '_read_page', side_effect=[news, news + draft, '<p>not a blog</p>']):
+            events, updates = standards._fetch('pcie_newsroom')
+            self.assertEqual(events, [])
+            self.assertEqual([(item.family, item.date) for item in updates], [('pcie', '2026-12-16')])
+            events, updates = standards._fetch('pcie_newsroom')
+            self.assertEqual([(item.version, item.revision) for item in events], [('8.0', '0.5')])
+            self.assertEqual(len(updates), 1)
+            with self.assertRaises(ValueError):
+                standards._fetch('pcie_newsroom')
+
+    def test_cxl_release_and_blog_do_not_confuse_third_party_links(self):
+        def card(title, path):
+            return f'''<div class="vtm_ue_card"><div class="vtm_ue_title"><a href="{path}">{title}</a></div>
+                <div class="vtm_ue_event_date">Nov 18, 2025</div></div>'''
+        title = 'CXL Consortium Releases the Compute Express Link 4.0 Specification'
+        rows = standards.parse('cxl_releases', card(title, '/wp-content/4.pdf') +
+            card(title.replace('4.0', '9.0'), 'https://example.org/wp-content/9.pdf') +
+            card('Statements of Support for CXL 5.0 Specification', '/wp-content/support.pdf'))
+        self.assertEqual([(e.family, e.version, e.date) for e in rows], [('cxl', '4.0', '2025-11-18')])
+        updates = []
+        html = card('CXL DevCon', '/blog/devcon').replace('vtm_ue_event_date','vtm_ue_meta')
+        self.assertEqual(standards.parse('cxl_blog', html, updates=updates), [])
+        self.assertEqual(updates[0].kind, '会议与工作组')
+
+    def test_memory_peripherals_do_not_change_generations(self):
+        def row(title, number):
+            return f'''<tr><td class="views-field-title"><a href="/standards-documents/docs/{number}">{title}</a></td>
+                <td class="views-field-field-doc-full-number">{number}</td>
+                <td class="views-field-field-doc-date-published"><span class="date-display-single"
+                content="2026-12-11T00:00:00-08:00">Dec 2026</span></td></tr>'''
+        updates = []
+        rows = standards.parse('jedec_recent', '<table>' + row('DDR6 DIMM SOCKET', 'SO-035A') +
+            row('LPDDR6 CAMM SOCKET', 'SO-036A') + row('Graphics Double Data Rate 7 SGRAM Standard (GDDR7)', 'JESD239F')
+            + '</table>', updates=updates)
+        self.assertEqual([(e.family, e.version) for e in rows], [('gddr', '7')])
+        self.assertEqual([(u.family, u.date) for u in updates], [('ddr','2026-12-11'), ('lpddr','2026-12-11')])
+        mobile = '''<div class="field-item" property="content:encoded"><div>LPDDR5 and LPDDR5X
+          <a href="/standards-documents/docs/jesd209-5c">website</a></div></div>'''
+        page = '''<h1>LOW POWER DOUBLE DATA RATE (LPDDR) 5/5X</h1><div id="block-system-main">JESD209-5C
+          <span class="date-display-single">Published: Jul 2023</span></div>'''
+        self.assertEqual(standards.parse('jedec_mobile', mobile, lambda url: page)[0].family, 'lpddr')
+
+    def test_nvlink_is_vendor_technology_and_rss_requires_own_origin(self):
+        generation = standards.parse('nvlink_product', '<p>Sixth-generation NVIDIA NVLink compared to PCIe Gen 6.</p>')
+        self.assertEqual([(e.status, e.version, e.date) for e in generation], [('generation','6','')])
+        item = '<item><title>Chiplets</title><pubDate>Wed, 07 Oct 2026 23:06:07 GMT</pubDate><link>/post/a</link></item>'
+        updates = []
+        standards.parse('ucie_blog', '<rss><channel>' + item +
+            item.replace('/post/a', 'https://example.org/post/a') + '</channel></rss>', updates=updates)
+        self.assertEqual([(u.family, u.date) for u in updates], [('ucie','2026-10-07')])
+
+    def test_upgrade_keeps_original_data_and_rechecks_do_not_reset_added_time(self):
+        old = self.db.with_name('legacy.sqlite')
+        with closing(sqlite3.connect(old)) as db, db:
+            db.execute('CREATE TABLE ic_standard_events(id TEXT PRIMARY KEY, priority INTEGER, payload TEXT)')
+        standards.initialize(old)
+        self.assertIsNone(standards.get_standards(old)['last_added_at'])
+        stamp, _ = standards._claim(old)
+        item = standards.Update('cxl_blog','cxl','2026-12-01','CXL blog','https://computeexpresslink.org/blog/test','技术解读')
+        standards._finish(old, 'cxl_blog', stamp, [], None, [item])
+        self.assertIsNotNone(standards.get_standards(old)['last_added_at'])
+        with closing(sqlite3.connect(old)) as db, db:
+            db.execute("UPDATE ic_standard_updates SET added_at='2026-01-01T00:00:00+00:00'")
+        standards.initialize(old)
+        standards._finish(old, 'cxl_blog', stamp, [], None, [item])
+        standards._finish(old, 'ucie', stamp, [], 'offline')
+        with closing(sqlite3.connect(old)) as db:
+            data = standards.public_overview(db)
+        self.assertEqual(data['last_added_at'], '2026-01-01T00:00:00+00:00')
+        self.assertEqual(data['last_checked_at'], stamp)
+        self.assertEqual(len(data['updates']), 1)
+        self.assertTrue(all('error' not in f for f in data['feeds']))
+        self.assertTrue(all(e['title'] != item.title for e in data['events']))
 
     def test_cache_uses_catalog_for_duplicate_and_keeps_previous_data_on_failure(self):
         stamp, due = standards._claim(self.db)

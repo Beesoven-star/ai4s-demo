@@ -14,7 +14,17 @@ from reportlab.lib.styles import ParagraphStyle
 from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.cidfonts import UnicodeCIDFont
 from reportlab.pdfbase.ttfonts import TTFont, TTFError
-from reportlab.platypus import Paragraph, SimpleDocTemplate, Table, TableStyle
+from reportlab.platypus import KeepInFrame, PageBreak, Paragraph, SimpleDocTemplate, Table, TableStyle
+
+
+class PlanningPacket(SimpleDocTemplate):
+    """Use the actual heading page even if a long section flows onto a second sheet."""
+
+    def afterFlowable(self, flowable):
+        if target := getattr(flowable, 'planning_target', None):
+            name, title = target
+            self.canv.bookmarkPage(name)
+            self.canv.addOutlineEntry(title, name, level=0)
 
 
 @lru_cache(maxsize=1)
@@ -61,17 +71,24 @@ def paragraph_markup(node):
     return label
 
 
-def visit_table(block, body, width):
+def visit_table(block, body, width, *, matrix=False):
     cell = ParagraphStyle('VisitCell', parent=body, fontSize=9, leading=14)
     header = ParagraphStyle('VisitHeader', parent=cell, textColor=colors.white)
     rows = []
     for row in block.find_all('tr'):
         cells = row.find_all(['th', 'td'], recursive=False)
-        if len(cells) == 4:
+        valid_width = 2 <= len(cells) <= 7 if matrix else len(cells) in (4, 5)
+        if valid_width and (not rows or len(cells) == len(rows[0])):
             rows.append([Paragraph(paragraph_markup(item), header if item.name == 'th' else cell) for item in cells])
     if not rows:
         return None
-    table = Table(rows, colWidths=[width * fraction for fraction in (0.37, 0.13, 0.24, 0.26)],
+    if matrix:
+        shares = [0.22] + [0.78 / (len(rows[0]) - 1)] * (len(rows[0]) - 1)
+    elif len(rows[0]) == 5:
+        shares = (0.23, 0.36, 0.09, 0.17, 0.15)
+    else:
+        shares = (0.37, 0.13, 0.24, 0.26)
+    table = Table(rows, colWidths=[width * fraction for fraction in shares],
                   repeatRows=1, splitInRow=1, hAlign='LEFT', spaceBefore=9)
     table.setStyle(TableStyle([
         ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#15564f')),
@@ -113,30 +130,55 @@ def export_pdf(title, html, *, layout='standard'):
                                   spaceAfter=6, textColor=muted)
         bullet = ParagraphStyle('CardSource', parent=metadata, leftIndent=13, bulletFontName=font,
                                 bulletColor=accent, spaceAfter=3)
-    document = SimpleDocTemplate(buffer, pagesize=A4, title=title, author='AI4S 科研信息工作台',
-                                 leftMargin=48, rightMargin=48, topMargin=63 if styled else 43, bottomMargin=48)
+    packet = layout == 'planning-pack'
+    template = PlanningPacket if packet else SimpleDocTemplate
+    document = template(buffer, pagesize=A4, title=title, author='AI4S 科研信息工作台',
+                        leftMargin=48, rightMargin=48, topMargin=63 if styled else 43, bottomMargin=48)
     tags = ['h1', 'h2', 'h3', 'p', 'li']
-    if layout == 'visit-list':
+    if layout in ('visit-list', 'comparison'):
         tags.append('table')
     blocks = BeautifulSoup(html, 'html.parser').find_all(tags)
+    headings = [b.get_text(strip=True) for b in blocks if b.name == 'h1' and not b.find_parent('table')
+                and b.get_text(strip=True)] if packet else []
+    section = -1
     story = []
     for block in blocks:
         if block.name == 'table':
-            if table := visit_table(block, body, document.width - 12):
+            if table := visit_table(block, body, document.width - 12, matrix=layout == 'comparison'):
                 story.append(table)
             continue
         if block.find_parent('table'):
             continue
-        if block.name == 'p' and block.find_parent('li'):
+        if block.name in ('p', 'li') and block.find_parent('li'):
             continue
         label = paragraph_markup(block).strip()
         if label:
             paragraph = metadata if styled and block.find_parent('blockquote') else body
             style = {'h1': cover if not story else heading, 'h2': heading, 'h3': subheading,
                      'li': bullet}.get(block.name, paragraph)
+            if layout == 'meeting-brief' and block.name == 'h2':
+                section += 1
+                if section:
+                    story.append(PageBreak())
+            if packet and block.name == 'h1' and block.get_text(strip=True):
+                section += 1
+                if story:
+                    story.append(PageBreak())
+                title_block = Paragraph(label, cover)
+                title_block.planning_target = (f'planning-{section}', headings[section])
+                story.append(title_block)
+                continue
+            if packet and section == 0 and block.name == 'h2' and not block.find('a'):
+                focus = block.get_text(strip=True).split('·', 1)[-1].strip()
+                if focus in headings[1:]:
+                    label = f'<a href="#planning-{headings.index(focus, 1)}">{label}</a>'
             story.append(Paragraph(label, style, bulletText='•' if block.name == 'li' else None))
     if not story:
         story.append(Paragraph(text_markup(title), cover))
+    if layout == 'capability':
+        # The card UI selects three short records. Account for long bilingual names
+        # and wrapped links after actual font metrics, keeping text searchable.
+        story = [KeepInFrame(document.width - 13, document.height - 13, story, mode='shrink')]
 
     def page_details(canvas, _document):
         width, height = A4

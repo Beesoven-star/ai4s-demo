@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { DAILY_SECTIONS, WEEKLY_SECTIONS, isWeeklyPath } from '../sections'
 import ThemeToggle from './ThemeToggle.vue'
@@ -7,14 +7,17 @@ import { workspace } from '../workspace'
 import { IS_STATIC } from '../static-mode'
 
 const route = useRoute()
+const navigationOpen = ref(false)
+watch(() => route.fullPath, () => { navigationOpen.value = false })
 
 const mainLinks = computed(() => [
   { label: '热点与技术观察', to: '/', active: route.name === 'home' },
   { label: '技术专题与评价', to: '/explore/ic', active: route.name === 'ic-exploration' || route.name === 'ic-technology-topic' },
   ...(workspace.domain === 'ic' ? [
-    { label: '人和机构', to: '/subjects', active: route.name === 'subject-directory' },
+    { label: '任务部署与攻关', to: '/planning', active: route.name === 'planning' },
     { label: '任务匹配', to: '/task-matching/rtl', active: route.name === 'task-matching' },
     { label: '在研任务', to: '/research-tasks', active: route.name === 'in-progress-tasks' },
+    { label: '人和机构', to: '/subjects', active: route.name === 'subject-directory' },
     { label: '调研对象筛选', to: '/visit-screening', active: route.name === 'visit-screening' },
   ] : []),
   ...(workspace.domain === 'ic' ? [{ label: '标准进展', to: '/standards', active: route.name === 'standards' }] : []),
@@ -76,12 +79,15 @@ function navClass(active: boolean) {
       <ThemeToggle />
     </div>
   </aside>
-  <header class="border-b border-stone-200 bg-white lg:hidden dark:border-stone-800 dark:bg-stone-900">
+  <header class="border-b border-stone-200 bg-white lg:hidden dark:border-stone-800 dark:bg-stone-900" @keydown.esc="navigationOpen = false">
     <div class="flex items-center justify-between px-4 py-3">
       <router-link to="/" class="font-serif text-lg font-bold">科研信息工作台</router-link>
+      <button type="button" class="ml-auto mr-3 rounded-md border border-stone-300 px-3 py-1.5 text-sm dark:border-stone-700"
+        aria-controls="mobile-workspace-nav" :aria-expanded="navigationOpen" @click="navigationOpen = !navigationOpen">{{ navigationOpen ? '收起菜单' : '工作台菜单' }}</button>
       <ThemeToggle />
     </div>
-    <nav class="border-t border-stone-100 px-3 py-2 dark:border-stone-800" aria-label="主导航">
+    <nav v-show="navigationOpen" id="mobile-workspace-nav" class="border-t border-stone-100 px-3 py-2 dark:border-stone-800"
+      aria-label="主导航" @click="($event.target as HTMLElement).closest('a') && (navigationOpen = false)">
       <div class="grid grid-cols-2 gap-1 sm:flex sm:flex-wrap">
         <router-link v-for="item in mainLinks" :key="item.to" :to="item.to" class="rounded-md px-2.5 py-2 text-sm" :class="navClass(item.active)" :aria-current="item.active ? 'page' : undefined">{{ item.label }}</router-link>
       </div>

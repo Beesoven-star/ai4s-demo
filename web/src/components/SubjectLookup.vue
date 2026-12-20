@@ -5,13 +5,14 @@ import { safeExternalUrl } from '../api/discovery'
 import { IS_STATIC } from '../static-mode'
 import BenchmarkConditions from './BenchmarkConditions.vue'
 import SubjectLeadReview from './SubjectLeadReview.vue'
+import SubjectPublicProfile from './SubjectPublicProfile.vue'
 import JudgmentSources from './JudgmentSources.vue'
 import { contactLabels, downloadJudgmentPdf, evidenceMarkdown, evaluationLabels, gradeLabel, judgment, markdown,
   type Capability, type Contact, type Work } from '../ic-judgment'
 import {
-  closeSubject, findSubject, openSubject, openSubjectLead, searchSubjects, selectedSubject, subjectLeadForReview as lead,
-  collaborationLabels, namedCandidates, namedSubject, refreshSubjects, searchSubjectLeads, subjectDescriptor, subjectKindLabels,
-  subjectSources, subjectTopics, subjectsReviewedOn,
+  closeSubject, findSubject, formalTopicNames, openSubject, openSubjectLead, openSubjectName, searchSubjects, selectedSubject, subjectLeadForReview as lead,
+  collaborationLabels, namedCandidates, namedSubject, refreshSubjectAffiliations, refreshSubjects, searchSubjectLeads, subjectDescriptor, subjectKindLabels,
+  leadStatusLabel, subjectSources, subjectTopics, subjectsReviewedOn,
   type SubjectLead,
 } from '../research-subjects'
 
@@ -19,10 +20,11 @@ defineProps<{ showSearch: boolean }>()
 const route = useRoute()
 const query = ref('')
 const expanded = ref(false)
-const browsing = ref(false)
 const drawer = ref<HTMLDialogElement>()
 let startedOnBackdrop = false
 const leads = ref<SubjectLead[]>([])
+const availableTasks = ref<{ id: string; title: string }[]>([])
+const missingTask = ref('')
 const searchState = ref<'idle' | 'loading' | 'done' | 'error'>('idle')
 const catalogError = ref('')
 const drawerOpen = computed(() => Boolean(selectedSubject.value || lead.value || namedSubject.value))
@@ -44,7 +46,11 @@ const contact = ref<Contact>()
 const cardError = ref('')
 const exporting = ref(false)
 const visitSubject = selectedSubject
+const taskChoice = ref('')
 const taskId = computed(() => {
+  const task = capability.value?.tasks?.find(t => t.id === taskChoice.value) || capability.value?.tasks?.[0]
+  if (task) return task.id
+  if (!IS_STATIC) return ''
   const ids = selectedSubject.value?.topics || []
   return ids.includes('rtl') ? 'rtl' : ids.some(id => ['hbm', 'pim', 'chiplet'].includes(id)) ? 'hbm' : ''
 })
@@ -58,6 +64,22 @@ const allCardResults = computed<Work[]>(() => {
 const filteredCardResults = computed(() => allCardResults.value.filter(result =>
   !selectedEvidenceTopic.value || result.formalTopics?.includes(selectedEvidenceTopic.value)))
 const cardResults = computed(() => filteredCardResults.value.slice(0, evidenceLimit.value))
+const verified = computed(() => filteredCardResults.value.filter(work => ['A', 'B'].includes(work.grade)))
+const mainWork = computed(() => verified.value.find(w => w.level || w.stage) || verified.value[0])
+const reviewedThrough = computed(() => [selectedSubject.value?.reviewedOn || subjectsReviewedOn,
+  ...allCardResults.value.flatMap(w => w.sources?.map(s => s.reviewedOn || '') || [])].sort().pop())
+const positioning = computed(() => {
+  const work = mainWork.value
+  if (!work && selectedSubject.value?.publicProfile?.projects.some(p => p.awardKey)) {
+    return '已核对科研项目的承担记录。具体成果和指标完成情况仍需单独核实。'
+  }
+  if (!work) return allCardResults.value.length ? '目前只有署名或报道线索，具体分工和成果阶段待核实。' : '尚未收录可核实的成果，阶段待确认。'
+  const stage = work.level && capability.value?.stages?.[work.level]
+    ? '第 ' + work.level + ' 级' + capability.value.stages[work.level] : work.stage || '阶段待核实'
+  const direction = work.route || work.evaluation?.bottleneck || work.formalTopics?.map(key => capability.value?.formalTopics?.[key]).find(Boolean)
+  return (direction ? direction.replace(/[。.]$/, '') + '，' : '') + '该项公开成果为' + stage + '。'
+})
+const ambiguity = computed(() => results.value.filter(row => row.exact).length > 1)
 
 function headingMaterial(result: Work) {
   const link = result.materialLinks?.find(item => item.id === result.materialId)
@@ -69,8 +91,10 @@ watch(selectedEvidenceTopic, () => { evidenceLimit.value = 3 })
 let pending: AbortController | undefined
 
 onMounted(async () => {
+  if (!IS_STATIC) void judgment<{topics:Record<string,string>}>('/tasks').then(data => { formalTopicNames.value = data.topics }).catch(() => {})
   try {
-    await refreshSubjects()
+    await refreshSubjects(true)
+    if (!IS_STATIC) void refreshSubjectAffiliations().catch(() => { catalogError.value = '已加载主体库，部分论文署名机构暂未加载。' })
   } catch (cause) {
     catalogError.value = cause instanceof Error ? cause.message : '暂时无法读取正式主体库'
   }
@@ -83,9 +107,11 @@ watch(drawerOpen, (open) => {
   if (!open && dialog.open) dialog.close()
 }, { flush: 'post' })
 
-watch(selectedSubject, async (subject, _, cleanup) => {
+watch(selectedSubject, async (subject, previous, cleanup) => {
   capability.value = undefined
   selectedEvidenceTopic.value = ''
+  taskChoice.value = ''
+  if (drawer.value && subject?.id !== previous?.id) drawer.value.scrollTop = 0
   evidenceLimit.value = 3
   partnerLimit.value = 5
   contact.value = undefined
@@ -94,7 +120,8 @@ watch(selectedSubject, async (subject, _, cleanup) => {
   if (IS_STATIC) {
     const { publicData } = await import('../api/public-judgment')
     const data = await publicData()
-    if (selectedSubject.value?.id === subject.id) capability.value = data.cards[subject.id]
+    if (selectedSubject.value?.id === subject.id && data.cards[subject.id]) capability.value = { ...data.cards[subject.id],
+      formalTopics: Object.values(data.comparisons)[0]?.formalTopics, stages: Object.values(data.comparisons)[0]?.stages }
     return
   }
   const request = new AbortController()
@@ -128,29 +155,36 @@ async function chooseName(id: string) {
 async function exportCard() {
   const subject = selectedSubject.value
   if (!subject || exporting.value) return
-  const works = filteredCardResults.value.slice(0, 3)
-  const partners = capability.value?.partners ?? []
-  const profile = [subjectKindLabels[subject.kind], subject.city, parent.value?.name || subject.affiliation]
-    .filter(Boolean).map(value => markdown(value!)).join(' · ')
+  const works = (verified.value.length ? verified.value : filteredCardResults.value).slice(0, 3)
+  const partners = capability.value?.partners.slice(0, 3) ?? []
+  const trim = (value: string, length = 56) => {
+    const text = value.replace(/\s+/g, ' ').trim()
+    return markdown(text.length > length ? text.slice(0, length - 1) + '…' : text)
+  }
+  const profile = [collaborationLabels[subject.collaborationScope || subject.kind], subject.city,
+    subject.affiliation || parent.value?.name || publicationInstitution.value?.name]
+    .filter(Boolean).map(value => trim(value!, 48)).join(' · ')
   const reviewed = subject.recordBasis === 'bibliographic' ? '论文署名索引截至 ' + subject.indexedThrough :
-    '最近核对 ' + (subject.reviewedOn || subjectsReviewedOn)
-  const rows = ['# ' + markdown(subject.name), '', '> ' + profile,
-    ...(publicationInstitution.value ? ['> 论文署名机构 ' + markdown(publicationInstitution.value.name)] : []),
-    '', markdown(subject.summary), '',
-    ...(topics.value.length ? ['方向：' + topics.value.map(topic => markdown(topic.name)).join('、'), ''] : []),
-    '## 代表成果', '',
+    '最近核对 ' + reviewedThrough.value
+  const rows = ['# ' + trim(subject.name, 88), '', '> ' + profile,
+    ...(parent.value && subject.affiliation && parent.value.name !== subject.affiliation ? ['> 上级机构　' + trim(parent.value.name)] : []),
+    '', trim(positioning.value, 98), '',
+    ...(topics.value.length ? ['方向　' + topics.value.slice(0, 3).map(topic => trim(topic.name, 24)).join('、'), ''] : []),
+    '## 代表成果与依据', '',
     ...works.flatMap(work => [
-      '### ' + markdown(work.title), '',
-      '> ' + [work.date, work.stage, gradeLabel(work.grade)].filter(Boolean).map(markdown).join(' · '), '',
-      markdown(work.reason), ...Object.entries(work.evaluation).map(([key, value]) => evaluationLabels[key] + '：' + markdown(value)),
-      '', ...(work.sources ?? []).map(source => '- ' + evidenceMarkdown(source)), '',
+      '### ' + trim(work.title, 92), '',
+      '> ' + [work.date, work.stage || '阶段待核实'].filter(Boolean).map(value => trim(value, 26)).join(' · ') + '　' +
+      (work.sources?.length ? evidenceMarkdown({ ...work.sources[0], title: '原始依据', grade:work.grade }) : gradeLabel(work.grade)), '',
+      trim(work.reason, 76),
+      ...(Object.keys(work.evaluation).length ? [Object.entries(work.evaluation).map(([key, value]) =>
+        evaluationLabels[key] + '　' + trim(value, 36)).join('　')] : ['三维评价待核实。']), '',
     ]),
     ...(works.length ? [] : ['暂无已核实的代表成果。', '']),
-    ...(partners.length ? ['## 合作伙伴', '', ...partners.flatMap(row => [
-      '### ' + markdown(row.name), '', '> ' + markdown(row.form), '',
-      ...row.sources.map(source => '- ' + evidenceMarkdown(source)), '',
-    ])] : []),
-    '> ' + markdown(reviewed)]
+    '## 合作伙伴与署名线索', '',
+    ...partners.map(row => '- ' + trim(row.name, 30) + ' · ' + markdown(row.form) + ' · ' + row.sources.length + ' 条依据　' +
+      (row.sources[0] ? evidenceMarkdown({ ...row.sources[0], title:'核对出处' }) : '')),
+    ...(partners.length ? [] : ['本库暂无合作记录。']),
+    '', '> ' + markdown(reviewed) + ' · 仅列本库部分公开记录，署名不代表当前任职。']
   exporting.value = true
   try {
     await downloadJudgmentPdf(subject.name + ' - 能力卡', rows.join('\n'), 'capability')
@@ -174,11 +208,12 @@ watch(() => route.fullPath, () => {
 
 watch(query, () => {
   pending?.abort()
-  browsing.value = false
   leads.value = []
   searchState.value = 'idle'
 }, { flush: 'sync' })
-onBeforeUnmount(() => pending?.abort())
+onBeforeUnmount(() => {
+  pending?.abort()
+})
 
 function leaveSearch(event: FocusEvent) {
   const area = event.currentTarget
@@ -189,6 +224,17 @@ function leaveSearch(event: FocusEvent) {
 function choose(id: string) {
   expanded.value = false
   openSubject(id)
+}
+
+async function chooseSearch(id: string) {
+  const remember = ambiguity.value && results.value.some(hit => hit.exact && hit.subject.id === id)
+  choose(id)
+  if (!remember || IS_STATIC) return
+  try {
+    await judgment('/name-choice', 'PUT', { name: query.value.trim(), context: 'quick-lookup', subjectId: id })
+  } catch {
+    if (selectedSubject.value?.id === id) cardError.value = '本次已打开，未能保存快查选择。'
+  }
 }
 
 function review(candidate: SubjectLead) {
@@ -219,28 +265,22 @@ function saved(id: string) {
 
 function submit() {
   const [first] = results.value
-  if (results.value.length === 1 && first.exact) {
+  if (ambiguity.value) {
+    expanded.value = false
+    void openSubjectName(query.value.trim(), 'quick-lookup')
+    return
+  }
+  if (first?.exact || (first?.qualified && results.value.filter(hit => hit.qualified).length === 1)) {
     choose(first.subject.id)
     return
   }
   void lookupLeads()
 }
 
-function browseLeads() {
-  if (browsing.value && expanded.value) {
-    expanded.value = false
-    pending?.abort()
-    return
-  }
-  query.value = ''
-  void lookupLeads(true)
-}
-
-async function lookupLeads(browse = false) {
+async function lookupLeads() {
   expanded.value = true
-  browsing.value = browse
-  const term = browse ? '' : query.value.trim()
-  if (IS_STATIC || (!browse && term.length < 2) || term.length > 160) return
+  const term = query.value.trim()
+  if (IS_STATIC || term.length < 2 || term.length > 160) return
   pending?.abort()
   const request = new AbortController()
   pending = request
@@ -250,6 +290,13 @@ async function lookupLeads(browse = false) {
     const candidates = await searchSubjectLeads(term, request.signal)
     if (request.signal.aborted) return
     leads.value = candidates
+    if (!candidates.length && !results.value.length) {
+      missingTask.value = typeof route.params.taskId === 'string' ? route.params.taskId : ''
+      availableTasks.value = []
+      const list = await judgment<{tasks: {id: string; title: string}[]}>('/tasks', 'GET', undefined, request.signal).catch(() => null)
+      if (request.signal.aborted) return
+      availableTasks.value = list?.tasks || []
+    }
     searchState.value = 'done'
   } catch {
     if (!request.signal.aborted) searchState.value = 'error'
@@ -258,17 +305,9 @@ async function lookupLeads(browse = false) {
 </script>
 
 <template>
-  <div v-if="showSearch" class="relative z-10 mb-5 max-w-lg text-sm" @focusout="leaveSearch" @keydown.esc="expanded = false">
+  <div v-if="showSearch" class="relative z-20 mb-5 max-w-xl text-sm" @focusout="leaveSearch" @keydown.esc="expanded = false">
     <form role="search" aria-label="人和机构快查" @submit.prevent="submit">
-      <div class="mb-1.5 flex flex-wrap items-center justify-between gap-2">
-        <label for="subject-search" class="font-medium">人和机构快查</label>
-        <div v-if="!IS_STATIC" class="flex items-center gap-2">
-          <RouterLink :to="{ name: 'subject-directory' }" class="text-xs font-medium text-accent hover:underline">浏览主体库</RouterLink>
-          <button type="button" :aria-expanded="browsing && expanded" aria-controls="subject-lookup-results"
-            class="rounded-md border border-stone-300 px-2.5 py-1 text-xs font-medium text-accent hover:underline dark:border-stone-700"
-            @click="browseLeads">待核对线索</button>
-        </div>
-      </div>
+      <label for="subject-search" class="mb-1.5 block font-medium">人和机构快查</label>
       <div class="flex gap-2">
         <input id="subject-search" v-model="query" type="search" autocomplete="off" maxlength="160" placeholder="姓名、团队或机构，可在姓名后加单位"
           class="min-w-0 flex-1 rounded-md border border-stone-300 bg-white px-3 py-2 dark:border-stone-700 dark:bg-stone-900"
@@ -277,15 +316,15 @@ async function lookupLeads(browse = false) {
       </div>
     </form>
     <p v-if="catalogError" role="status" class="mt-1 text-xs text-red-700 dark:text-red-400">{{ catalogError }}</p>
-    <div v-if="expanded && (query.trim() || browsing)" id="subject-lookup-results"
+    <div v-if="expanded && query.trim()" id="subject-lookup-results"
       class="absolute inset-x-0 top-full mt-1 max-h-80 overflow-auto rounded-md border border-stone-200 bg-white shadow-lg dark:border-stone-700 dark:bg-stone-900">
       <p v-if="IS_STATIC && !results.length" role="status" class="px-3 py-3 text-stone-600 dark:text-stone-300">
         未收录。待核对线索与建档功能可在本地完整版使用。
       </p>
       <ul v-if="results.length" class="divide-y divide-stone-200 dark:divide-stone-700" aria-label="快查候选">
-        <li v-if="results.filter(row => row.exact || row.qualified).length > 1" class="px-3 py-2 text-xs">有多个候选，请依据单位、方向和代表作选择。</li>
+        <li v-if="results.filter(row => row.exact || row.qualified).length > 1" class="px-3 py-2 text-xs">可能为同一人或同名对象，待确认。请核对单位、方向、代表作和年份。<template v-if="ambiguity && !IS_STATIC">本机将记住快查选择，可重新点选。</template></li>
         <li v-for="{ subject, publicationAffiliation } in results" :key="subject.id">
-          <button type="button" class="block w-full px-3 py-2 text-left hover:bg-stone-50 dark:hover:bg-stone-800" @click="choose(subject.id)">
+          <button type="button" class="block w-full px-3 py-2 text-left hover:bg-stone-50 dark:hover:bg-stone-800" @click="chooseSearch(subject.id)">
             <span class="font-medium">{{ subject.name }}</span>
             <span class="ml-2 text-xs text-stone-600 dark:text-stone-300">{{ collaborationLabels[subject.collaborationScope || subject.kind] }}</span>
             <span class="mt-1 block text-xs text-stone-600 dark:text-stone-300">
@@ -300,27 +339,34 @@ async function lookupLeads(browse = false) {
       <template v-if="!IS_STATIC">
         <button v-if="results.length" type="button"
           class="block w-full border-t border-stone-200 px-3 py-2 text-left text-accent hover:underline dark:border-stone-700"
-          @click="lookupLeads()">同时查找待核对线索</button>
-        <p v-if="searchState === 'loading'" role="status" class="px-3 py-2">正在查询本地回填线索…</p>
-        <p v-else-if="searchState === 'error'" role="alert" class="px-3 py-2">读取待核对线索失败，请重试。</p>
+          @click="lookupLeads()">同时查找论文署名</button>
+        <p v-if="searchState === 'loading'" role="status" class="px-3 py-2">正在查找论文署名…</p>
+        <p v-else-if="searchState === 'error'" role="alert" class="px-3 py-2">读取论文线索失败，请重试。</p>
         <p v-else-if="searchState === 'idle' && !results.length" class="px-3 py-2">
-          {{ query.trim().length < 2 ? '至少输入两个字符可查找回填线索。' : '点击查询或按回车查找回填线索。' }}
+          {{ query.trim().length < 2 ? '至少输入两个字符可查找论文署名。' : '点击查询或按回车查找论文署名。' }}
         </p>
         <p v-else-if="searchState === 'done' && !results.length && !leads.length" role="status" class="px-3 py-2">
-          {{ browsing ? '暂无待核对线索。' : '未收录。试点线索来自 JSSC、TCAD 和 ISSCC 的中国机构署名。可以试搜论文上的英文署名。' }}
+          未收录。可尝试论文上的英文名，或在任务页补充队伍和公开依据。
+          <span v-if="availableTasks.length" class="mt-2 flex flex-wrap items-center gap-2">
+            <select v-model="missingTask" class="judgment-field min-w-0 max-w-full flex-1" aria-label="选择要补充队伍的任务">
+              <option value="">选择要补充队伍的任务</option>
+              <option v-for="task in availableTasks" :key="task.id" :value="task.id">{{ task.title }}</option>
+            </select>
+            <RouterLink v-if="missingTask" :to="{name:'task-matching',params:{taskId:missingTask},query:{addTeam:query.trim()},hash:'#peer-comparison'}" class="text-accent hover:underline">去补充队伍</RouterLink>
+          </span>
         </p>
-        <p v-else-if="searchState === 'done' && results.length && !leads.length" role="status" class="px-3 py-2">没有其他待核对线索。</p>
-        <section v-if="leads.length" aria-label="OpenAlex 待核对线索">
-          <h3 class="border-t border-stone-200 px-3 py-2 text-xs font-semibold dark:border-stone-700">OpenAlex 待核对线索</h3>
-          <p v-if="browsing || leads.length === 12" class="px-3 pb-2 text-xs text-stone-600 dark:text-stone-300">
-            {{ browsing ? '按最新论文日期展示，输入名称可查询其他候选。' : '最多显示 12 条，可输入更完整的名称缩小范围。' }}
+        <p v-else-if="searchState === 'done' && results.length && !leads.length" role="status" class="px-3 py-2">没有其他论文线索。</p>
+        <section v-if="leads.length" aria-label="论文线索">
+          <h3 class="border-t border-stone-200 px-3 py-2 text-xs font-semibold dark:border-stone-700">论文线索</h3>
+          <p v-if="leads.length === 12" class="px-3 pb-2 text-xs text-stone-600 dark:text-stone-300">
+            最多显示 12 条，可输入更完整的名称缩小范围。
           </p>
           <ul class="divide-y divide-stone-200 dark:divide-stone-700">
             <li v-for="candidate in leads" :key="candidate.id">
               <button type="button" class="block w-full px-3 py-2 text-left hover:bg-stone-50 dark:hover:bg-stone-800" @click="review(candidate)">
                 <span class="font-medium">{{ candidate.name }}</span>
                 <span class="ml-2 text-xs">{{ subjectKindLabels[candidate.kind] }}</span>
-                <span v-if="candidate.conflict" class="ml-2 text-xs font-semibold text-amber-800 dark:text-amber-300">姓名冲突</span>
+                <span class="ml-2 text-xs" :class="candidate.status === 'pending' ? 'text-amber-800 dark:text-amber-300' : 'text-teal-800 dark:text-teal-300'">{{ leadStatusLabel(candidate) }}</span>
                 <span v-if="candidate.evidence[0]" class="mt-1 block text-xs text-stone-600 dark:text-stone-300">
                   {{ candidate.evidence[0].affiliations.join('、') }} · {{ candidate.evidence[0].venue }} · {{ candidate.evidence[0].date }}
                 </span>
@@ -355,7 +401,7 @@ async function lookupLeads(browse = false) {
           </li>
         </ul>
       </template>
-      <p v-else class="text-sm">主体库未找到同名记录。可以查询待核对线索。</p>
+      <p v-else class="text-sm">未收录。可按公开署名查询待核对线索。</p>
       <RouterLink v-if="!IS_STATIC" :to="{name: 'subject-directory', query: {view: 'leads', q: namedSubject.name} }"
         class="text-sm text-accent hover:underline" @click="closeSubject">按此名称查询待核对线索</RouterLink>
     </div>
@@ -380,12 +426,25 @@ async function lookupLeads(browse = false) {
           <button type="button" class="text-accent hover:underline" @click="openSubject(publicationInstitution.id)">{{ publicationInstitution.name }}</button>
         </p>
         <p v-if="selectedSubject.recordBasis === 'bibliographic'" class="mt-2 text-xs text-stone-600 dark:text-stone-300">
-          依据 OpenAlex 署名索引和 DOI 题录建档。作者单位按论文发表时记录，现任单位和职位待核实。
+          <template v-if="selectedSubject.publicProfile?.projects.some(p => p.awardKey)">
+            {{ selectedSubject.kind === 'person' ? '项目角色以所列时期为准，现任单位和职务仍需核实。' : '项目按公开记录中的承担单位归档，具体分工请核对项目负责人。' }}
+          </template>
+          <template v-else>仅按论文署名建档。{{ selectedSubject.kind === 'person' ? '署名单位以发表时为准，现任单位和职务待核实。' : '机构署名不代表具体团队的攻关能力。' }}</template>
+        </p>
+        <p v-if="selectedSubject.leadReview?.issue" class="mt-2 text-xs leading-5 text-amber-800 dark:text-amber-300">
+          关联线索仍有疑点（{{ selectedSubject.leadReview.issue }}），请以具体论文的原始署名为准。
         </p>
         <p v-if="selectedSubject.aliases.length" class="mt-2 text-sm text-stone-600 dark:text-stone-300">别名 {{ selectedSubject.aliases.join('、') }}</p>
         <p v-if="selectedSubject.summary" class="mt-3 text-sm leading-6">{{ selectedSubject.summary }}</p>
+        <div v-if="capability" class="mt-3 rounded bg-teal-50 p-3 text-sm leading-6 dark:bg-teal-950">
+          <p class="font-medium">{{ positioning }}</p>
+          <p class="text-xs">{{ verified.length }} 项有 A/B 级依据，共 {{ filteredCardResults.length }} 条相关记录。阶段仅指所列成果。</p>
+          <JudgmentSources v-if="mainWork?.sources?.length" :sources="mainWork.sources.slice(0, 1)" />
+        </div>
+        <p v-else-if="!cardError" class="mt-2 text-sm" role="status">正在核对公开成果…</p>
       </header>
 
+      <SubjectPublicProfile :key="selectedSubject.id" />
       <section v-if="topics.length">
         <h3 class="font-semibold">相关专题</h3>
         <ul class="mt-2 space-y-1 text-sm">
@@ -412,6 +471,8 @@ async function lookupLeads(browse = false) {
         <ul v-else class="mt-2 divide-y divide-stone-200 dark:divide-stone-700">
           <li v-for="result in cardResults" :key="result.title" class="py-2 text-sm">
             <RouterLink v-if="headingMaterial(result)" :to="{ name:'discover-detail', params:{ id:headingMaterial(result) } }"
+              class="font-medium text-accent hover:underline" @click="closeSubject">{{ result.title }}</RouterLink>
+            <RouterLink v-else-if="result.topic && result.id && !result.evidenceOnly && !IS_STATIC" :to="{ name:'ic-technology-topic', params:{topicId:result.topic},query:{progress:result.progress || 'comparison-' + result.id} }"
               class="font-medium text-accent hover:underline" @click="closeSubject">{{ result.title }}</RouterLink>
             <p v-else class="font-medium">{{ result.title }}</p>
             <p class="mt-1 text-stone-600 dark:text-stone-300">{{ result.year }} · {{ result.stage || '阶段待核实' }} · {{ gradeLabel(result.grade) }}</p>
@@ -462,22 +523,30 @@ async function lookupLeads(browse = false) {
           论文索引截至 <time :datetime="selectedSubject.indexedThrough">{{ selectedSubject.indexedThrough }}</time>。
         </p>
         <p v-else class="mt-2 text-xs leading-5 text-stone-600 dark:text-stone-300">
-          最近核对 <time :datetime="selectedSubject.reviewedOn || subjectsReviewedOn">{{ selectedSubject.reviewedOn || subjectsReviewedOn }}</time>。仅覆盖本试点已核实的公开材料。
+          最近核对 <time :datetime="reviewedThrough">{{ reviewedThrough }}</time>。本库收录可能不全，具体范围见各条依据。
         </p>
       </section>
       <section v-if="!IS_STATIC && contact" class="capability-private text-sm">
         <h3 class="font-semibold">内部联系</h3>
-        <p class="mt-1">{{ [contactLabels[contact.status], contact.date].filter(Boolean).join(' · ') }}</p>
+        <p class="mt-1">{{ [contactLabels[contact.status], contact.date, contact.contact].filter(Boolean).join(' · ') }}</p>
+        <p v-if="contact.updated && contact.status === 'unknown'" class="text-xs">上次登记已超过六个月，请重新确认。</p>
       </section>
-      <footer class="capability-actions flex flex-wrap gap-x-3 gap-y-2 border-t border-stone-200 pt-3 text-sm dark:border-stone-700">
-        <RouterLink v-if="taskId" :to="{ name: 'task-matching', params: { taskId }, hash: '#peer-comparison' }"
+      <footer class="capability-actions sticky -bottom-px flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-stone-200 bg-white py-3 text-sm dark:border-stone-700 dark:bg-stone-900">
+        <label v-if="(capability?.tasks?.length || 0) > 1" class="w-full">对照任务
+          <select class="judgment-field block w-full" :value="taskId" @change="taskChoice = ($event.target as HTMLSelectElement).value">
+            <option v-for="task in capability?.tasks" :key="task.id" :value="task.id">{{ task.title }} · {{ task.direct ? '已关联' : '同专题' }}</option>
+          </select>
+        </label>
+        <RouterLink v-if="taskId" :to="{ name: 'task-matching', params: { taskId }, query:{subject:selectedSubject.id}, hash: '#peer-comparison' }"
           class="text-accent hover:underline" @click="closeSubject">查看同类队伍</RouterLink>
+        <RouterLink v-else-if="!IS_STATIC && capability" :to="{name:'task-matching',params:{taskId:'rtl'},query:{compareTopic:topics[0]?.id || 'choose'}}"
+          class="text-accent hover:underline" @click="closeSubject">新建同方向对照</RouterLink>
         <RouterLink v-if="!IS_STATIC && visitSubject?.collaborationScope === 'parent'" :to="{ name: 'visit-screening', query: { organization: visitSubject.id } }"
-          class="text-accent hover:underline" @click="closeSubject">查看下属单位和相关作者</RouterLink>
-        <RouterLink v-else-if="visitSubject && (!IS_STATIC || visitSubject.collaborationScope !== 'parent')" :to="{ name: 'visit-screening', query: { subject: visitSubject.id, add: '1' } }"
-          class="text-accent hover:underline" @click="closeSubject">加入拜访清单</RouterLink>
-        <button v-if="!IS_STATIC" type="button" class="text-accent hover:underline" :disabled="exporting" @click="exportCard">
-          {{ exporting ? '正在生成 PDF…' : '下载能力卡 PDF' }}
+          class="text-accent hover:underline" @click="closeSubject">按方向筛选下属单位和作者</RouterLink>
+        <RouterLink v-else-if="visitSubject && (!IS_STATIC || visitSubject.collaborationScope !== 'parent')" :to="{ name: 'visit-screening', query: { ...(route.name === 'visit-screening' ? route.query : {}), subject: visitSubject.id } }"
+          class="text-accent hover:underline" @click="closeSubject">按方向查看调研依据</RouterLink>
+        <button v-if="!IS_STATIC" type="button" class="text-accent hover:underline" :disabled="exporting || !capability" @click="exportCard">
+          {{ exporting ? '正在生成 PDF…' : '导出一页能力卡 PDF' }}
         </button>
         <button type="button" class="text-accent hover:underline" @click="printCard">
           {{ IS_STATIC ? '打印或另存为 PDF' : '打印能力卡' }}

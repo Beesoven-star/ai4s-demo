@@ -46,25 +46,39 @@ def options(request: Request):
     return filter_options(request.app.state.research_analysis.db_path)
 
 
+def _with_reading_status(request: Request, status: dict):
+    if os.environ.get('DNEWS_RESEARCH_DOMAIN') == 'ic':
+        from src.ic_paper_analysis import QUEUE
+        waiting = QUEUE.held_paper_count(request.app.state.research_analysis.db_path)
+        if waiting is not None:
+            return {**status, 'paused_paper_count': waiting}
+    return status
+
+
 @router.get('/connection')
-async def connection():
-    return analysis_connection.status()
+async def connection(request: Request):
+    return _with_reading_status(request, analysis_connection.status())
 
 
 @router.put('/connection')
 async def save_connection(request:Request):
     try:
         value=await request.json()
-        return analysis_connection.save(value)
+        return _with_reading_status(request, analysis_connection.save(value))
     except (ValueError,TypeError):
         # Do not allow validation errors to echo credentials from the request.
         raise HTTPException(422,'连接设置无效；请检查模型名、HTTPS 服务地址和密钥。更换服务地址需要重新填写密钥。')
 
 
 @router.post('/connection/test')
-async def test_connection():
+async def test_connection(request: Request, resume_readings: bool = False):
     try:
         await analysis_connection.complete('Reply with OK only.',check=True)
+        if resume_readings and os.environ.get('DNEWS_RESEARCH_DOMAIN') == 'ic':
+            from src.ic_paper_analysis import QUEUE
+            waiting = QUEUE.resume_after_connection_test(request.app.state.research_analysis.db_path)
+            if waiting:
+                return {'ok':True,'message':f'模型连接成功，已恢复 {waiting} 篇论文的后台解读'}
         return {'ok':True,'message':'模型连接成功'}
     except ValueError as error:
         raise HTTPException(400,str(error))

@@ -80,7 +80,7 @@ def create_app() -> FastAPI:
                                     news_interval_hours=3 if is_ic else 0)
         workers = []
         if is_ic:
-            from src import ic_topic_scope, research_subjects, task_matching
+            from src import ic_topic_scope, research_subjects, task_matching, ic_planning_updates
             pilot = task_matching.load_pilot()
             task_matching.install_subjects(pilot)
             research_subjects.install_bibliography()
@@ -100,6 +100,7 @@ def create_app() -> FastAPI:
                 ReadingWorker(service.db_path, ic_news_analysis.process_next, service.config_path),
                 ReadingWorker(service.db_path, ic_topic_evaluation.process_next, interval=45),
                 ReadingWorker(service.db_path, standards_progress.process_next, interval=60),
+                ReadingWorker(service.db_path, ic_planning_updates.process_next, interval=15),
             ]
             for worker in workers:
                 worker.start()

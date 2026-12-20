@@ -1,0 +1,37 @@
+{
+  "tsinghua.edu.cn": [
+    "https://web.ee.tsinghua.edu.cn/{Given}/en/index.htm",
+    "https://web.ee.tsinghua.edu.cn/{family}{given}/en/index.htm"
+  ],
+  "buaa.edu.cn": [
+    "https://shi.buaa.edu.cn/{given}",
+    "https://shi.buaa.edu.cn/{family}{given}"
+  ],
+  "hust.edu.cn": [
+    "https://faculty.hust.edu.cn/{family}{given}/en/index.htm"
+  ],
+  "dlut.edu.cn": [
+    "https://faculty.dlut.edu.cn/{family}{given}/en/index.htm"
+  ],
+  "sjtu.edu.cn": [
+    "https://faculty.sjtu.edu.cn/{family}{given}/en/index.htm"
+  ],
+  "nwpu.edu.cn": [
+    "https://teacher.nwpu.edu.cn/{family}{given}/en/index.htm"
+  ],
+  "hit.edu.cn": [
+    "https://homepage.hit.edu.cn/{family}{given}"
+  ],
+  "zju.edu.cn": [
+    "https://person.zju.edu.cn/en/{family}{given}"
+  ],
+  "ustc.edu.cn": [
+    "https://faculty.ustc.edu.cn/{family}{given}/en/index.htm"
+  ],
+  "csu.edu.cn": [
+    "https://faculty.csu.edu.cn/{family}{given}/en/index.htm"
+  ],
+  "xjtu.edu.cn": [
+    "https://gr.xjtu.edu.cn/en/web/{given}.{family}"
+  ]
+}

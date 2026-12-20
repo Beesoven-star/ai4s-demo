@@ -358,6 +358,27 @@ def test_benchmark_conditions_follow_the_publication_and_do_not_assert_a_task_me
     assert not result.get('measurements') and not result.get('values')
 
 
+def test_survey_waits_for_a_research_focus_and_lists_task_indicators(local):
+    api.scope('rtl', api.Scope(topic='rtl', owners=['ict-processors-lab'],
+                              indicators=['riscv', 'testbench', 'reproduction']))
+    for extra in ({}, {'regions': ['上海']}, {'types': ['university']},
+                  {'scopes': ['person', 'team', 'unit', 'institution'], 'keyword': '  '}):
+        result = api.survey(api.Survey(**extra))
+        assert result['groups'] == {} and not result['recommendations']
+    for task in result['options']['tasks']:
+        expected = api.comparison(task['id'])['indicators']
+        assert task['indicators'] == [{'id': item['id'], 'label': item['label']} for item in expected]
+
+
+def test_survey_research_keyword_must_describe_work_not_just_a_name(local):
+    name = '珊瑚联合研究室'
+    identity = api.add_work('rtl', api.Work(**form(name=name)))['id']
+    by_name = api.survey(api.Survey(keyword=name))
+    assert not any(row['id'] == identity for rows in by_name['groups'].values() for row in rows)
+    by_work = api.survey(api.Survey(keyword='核对用研究报告'))
+    assert any(row['id'] == identity for rows in by_work['groups'].values() for row in rows)
+
+
 def test_survey_grouping_source_requirements_and_name_confirmation(local):
     subject = api.add_work('rtl', api.Work(**form(science='national-project')))['id']
     other = api.add_work('rtl', api.Work(**form(
@@ -543,6 +564,14 @@ def test_bibliography_keeps_manual_cards_and_promotes_in_place(local):
 
 def test_task_survey_matches_specific_authors_and_task_evidence(local):
     result = api.survey(api.Survey(task='hbm', scopes=['person']))
+    active = {item['label'] for item in result['options']['indicators']}
+    assert result['options']['taskGoal'] == api.comparison('hbm')['task']['question']
+    for group in result['groups'].values():
+        order = []
+        for row in group:
+            assert set(row['matchedIndicators'] + row['limitedIndicators']) <= active
+            order.append(2 if row['matchedIndicators'] else 1 if row['limitedIndicators'] else 0)
+        assert order == sorted(order, reverse=True)
     matches = [row for group in result['groups'].values() for row in group]
     assert {'孙广宇', '杨建磊', '翟建旺'} <= {row['name'] for row in matches}
     assert all(row['scope'] == 'person' and row['matchedWorks'] for row in matches)
@@ -563,3 +592,182 @@ def test_institution_granularity_treats_academy_affiliated_institute_as_specific
     assert scope({'name': '中国科学院', 'kind': 'institution'}) == 'parent'
     assert scope({'name': '中国科学院微电子研究所', 'kind': 'institution'}) == 'institution'
     assert scope({'name': '电子科技大学信息与软件工程学院', 'kind': 'institution'}) == 'unit'
+
+
+def test_no_missing_or_internal_only_gap_is_promoted_to_a_visit_issue(local):
+    owner = 'ict-processors-lab'
+    api.scope('rtl', api.Scope(topic='rtl', owners=[owner], indicators=['riscv', 'testbench', 'reproduction']))
+    api.add_work('rtl', api.Work(**form(subjectId=owner, grade='internal', level=5,
+        title='内部复核记录', url='https://example.test/internal',
+        values={'reproduction': {'value': '待核对日志', 'status': '缺口'}})))
+    result = api.comparison('rtl')
+    decision = result['decisions'][-1]
+    assert decision['owners'][0]['label'] == '未见公开'
+    assert decision['owners'][0]['internal'] == '缺口'
+    assert result['owners'][0]['publicLevel'] == 3 and result['owners'][0]['internalLevel'] == 5
+    assert all(s['grade'] == 'internal' for s in result['owners'][0]['stageEvidence'])
+    assert '内部复核记录' not in str(api.survey(api.Survey(task='rtl')))
+    assert len(result['decisions']) == 3
+    assert not any('person' == team['scope'] for team in result['peers'] if team.get('stageSignature'))
+
+
+def test_gap_has_two_traceable_sources_and_is_bound_to_one_metric(local):
+    owner = 'ict-processors-lab'
+    api.scope('rtl', api.Scope(topic='rtl', owners=[owner], indicators=['riscv', 'testbench', 'reproduction']))
+    api.add_work('rtl', api.Work(**form(subjectId=owner, url='https://example.test/owner',
+        values={'reproduction': {'value': '独立复现未通过', 'status': '缺口'}})))
+    peer = api.add_work('rtl', api.Work(**form(name='复现实验室', url='https://example.test/replay',
+        values={'reproduction': {'value': '提供脚本、日志与版本清单', 'status': '已公开'}})))['id']
+    unrelated = api.add_work('rtl', api.Work(**form(name='只测回归的团队')))['id']
+    item = api.comparison('rtl')['decisions'][-1]
+    assert item['owners'][0]['state'] == 'gap'
+    assert not item['owners'][0]['conflict']
+    assert peer in {offer['id'] for offer in item['offers']}
+    found = api.survey(api.Survey(task='rtl', indicator='reproduction'))
+    visits = {row['id']:row for rows in found['groups'].values() for row in rows}
+    assert unrelated not in visits and owner not in visits
+    visit = visits[peer]
+    issue = visit['issues'][0]
+    assert issue['url'].endswith('/owner') and issue['source']['url'].endswith('/replay')
+    assert '独立复现未通过' in issue['text'] and issue['grade'] in ('A', 'B')
+    assert visit['taskTitle'] == api.comparison('rtl')['task']['title']
+    assert issue['indicator'] == 'reproduction' and issue['origin'] == '同向队伍对照'
+    assert 2 <= len(visit['issues']) <= 3
+    direction = api.survey(api.Survey(direction='rtl', subject=peer))
+    candidates = [row for rows in direction['groups'].values() for row in rows]
+    assert candidates and not any(i.get('taskId') for row in candidates for i in row['issues'])
+    assert '独立复现未通过' not in str(direction['groups'])
+    assert '缺口' not in str(api.survey(api.Survey(task='rtl', subject=unrelated))['groups'])
+    api.add_work('rtl', api.Work(**form(subjectId=owner, url='https://example.test/pass',
+        values={'reproduction': {'value': '完成复现', 'status': '优势'}})))
+    item = api.comparison('rtl')['decisions'][-1]
+    assert item['owners'][0]['state'] == 'conflict' and len(item['owners'][0]['basis']) == 2
+    visits = api.survey(api.Survey(task='rtl', indicator='reproduction'))
+    assert '有已核实缺口' not in str(visits['groups'])
+    assert not any(api.survey(api.Survey(task='rtl', indicator='unrelated'))['groups'].values())
+    with pytest.raises(HTTPException, match='422'):
+        api.survey(api.Survey(indicator='riscv'))
+
+
+def test_expert_review_does_not_relabel_evidence_or_survive_a_changed_stage(local):
+    team = api.comparison('rtl')['peers'][0]
+    assert team['level'] > 0 and team.get('stageSignature')
+    assert api.comparison('rtl')['audit']['percent'] is None
+    rating = dict(subjectId=team['id'], related=True, signature=team['stageSignature'])
+    api.stage_check('rtl', api.StageCheck(**rating, level=team['level']))
+    before = api.comparison('rtl')['audit']
+    assert (before['checked'], before['percent']) == (1, 100)
+    api.stage_check('rtl', api.StageCheck(**rating, level=1))
+    fresh = api.comparison('rtl')
+    assert fresh['audit']['checked'] == 1 and fresh['audit']['percent'] == 0
+    assert fresh['peers'][0]['level'] == team['level']
+    api.stage_check('rtl', api.StageCheck(**rating, level=None))
+    assert api.comparison('rtl')['audit']['checked'] == 0
+    api.stage_check('rtl', api.StageCheck(**rating, level=team['level']))
+    api.add_work('rtl', api.Work(**form(subjectId=team['id'], level=5)))
+    updated = api.comparison('rtl')['audit']
+    assert updated['checked'] == 0 and updated['outdated'] == 1
+    with pytest.raises(HTTPException, match='409'):
+        api.stage_check('rtl', api.StageCheck(**rating, level=3))
+    assert 'stageSignature' not in str(api.card(team['id']))
+
+
+def test_strict_visit_groups_and_rolling_dates(local):
+    from src import ic_visits
+
+    today = date(2026, 12, 11)
+    assert ic_visits.recent({'date':'2023-12-11'}, today)
+    assert not ic_visits.recent({'date':'2023-12-10'}, today)
+    assert not ic_visits.recent({'date':'2023'}, today)
+    assert not ic_visits.recent({'date':'2027-01-01'}, today)
+    peer = api.add_work('rtl', api.Work(**form(name='普通团队')))['id']
+    project = api.add_work('rtl', api.Work(**form(name='项目团队', science='national-project')))['id']
+    old = api.add_work('rtl', api.Work(**form(name='较早团队', science='award', date='2022-10-02')))['id']
+    groups = api.survey(api.Survey(direction='rtl', regions=['上海']))['groups']
+    assert {peer, old} <= {row['id'] for row in groups['other']}
+    assert project in {row['id'] for row in groups['potential']}
+    with pytest.raises(ValueError, match='意向'):
+        api.Work(**form(title='人工智能合作签约仪式', partnerId=peer, cooperation='project'))
+    for record, expected in [({'venue':'ISSCC', 'grade':'B'}, 'potential'),
+                             ({'venue':'Engineering', 'grade':'B'}, 'potential'),
+                             ({'venue':'Journal of Electrical Engineering', 'grade':'A'}, 'other'),
+                             ({'venue':'DAC', 'grade':'C'}, 'other'),
+                             ({'venue':'DAC Workshop', 'grade':'A'}, 'other')]:
+        work = {**record, 'title':'验证', 'year':2025, 'sources':[{'url':'https://example.test', 'grade':record['grade']}]}
+        assert ic_visits.qualify({}, [], [work], set(), today, False)[0] == expected
+
+
+def test_task_fit_does_not_override_ai_visit_evidence(local, monkeypatch):
+    entry = api.add_task(api.TaskInput(title='同口径任务', goal='测试', topic='rtl',
+                                      criteria=['复核日志','测试平台','指标单位']))
+    identity = api.add_work(entry['id'], api.Work(**form(name='技术匹配团队',
+        values={'criterion-1':{'value':'日志核验通过', 'status':'已核实同口径'}})))['id']
+    monkeypatch.setattr(ic_judgment, 'task_review', lambda *args: {'matches':[], 'materials':1})
+    result = api.survey(api.Survey(task=entry['id']))
+    assert not result['groups']['priority']
+    row = next(row for row in result['groups']['other'] if row['id'] == identity)
+    assert '同口径' in row['taskFit']
+
+
+def test_dynamic_topics_require_an_actual_source_match(local, monkeypatch):
+    _, topics = local
+    person = 'ict-processors-lab'
+    entry = api.card(person)['results'][0]
+    topical = {**entry, 'materialLinks':[{'id':'m-one', 'title':'shared', 'kind':'paper'}]}
+    graph, evidence = ic_judgment.evidence_index()
+    monkeypatch.setattr(ic_judgment, 'evidence_index', lambda *args:(graph,
+        {**evidence, person:{'results':[topical], 'partners':[]}}))
+    for code, status, source in [('first','active','m-one'), ('second','active','m-two'), ('old','merged','m-one')]:
+        topics.append({'id':code,'name':code,'status':status,'follow_up':'核对版本',
+                       'events':[{'id':'e', 'sources':[{'id':source}]}]})
+    options = {t['id'] for t in api.survey(api.Survey())['options']['topics']}
+    assert {'first','second'} <= options and 'old' not in options
+    rows = api.survey(api.Survey(direction='first', subject=person))['groups']
+    hit = next(row for group in rows.values() for row in group)
+    assert hit['issues'][0]['topic'] == 'first'
+    assert hit['issues'][0]['progress'] == 'e'
+    assert not any(api.survey(api.Survey(direction='second', subject=person))['groups'].values())
+
+
+def test_same_topic_does_not_transfer_another_papers_questions():
+    from src import ic_visits, ic_topic_scope
+    record = {'id': 'analog', 'name': '模拟电路', 'follow_up': '该框架如何复现？',
+              'events': [{'id': 'p1', 'sources': [{'url': 'https://example.test/framework'}]}]}
+    works = [{'title': '读出集成电路', 'grade': 'B'}]
+    unrelated = ic_topic_scope.source_keys('https://example.test/circuit')
+    assert not ic_visits.follow_up_for(['analog'], {'analog': record}, works, unrelated)
+    assert '测试条件' in ic_visits.question_for_work(works[0])
+    keys = ic_topic_scope.source_keys('https://example.test/framework')
+    issue = ic_visits.follow_up_for(['analog'], {'analog': record}, works, keys)
+    assert issue['progress'] == 'p1' and issue['url'] == 'https://example.test/framework'
+
+
+def test_venue_evidence_is_tied_to_subject_and_work_even_with_shared_page():
+    j = ic_judgment
+    venues = j._reviewed_venues(j.CAMPUS_REVIEW.stat().st_mtime_ns)
+    zju = [(name, title, url) for name, title, url in venues if 'ic.zju.edu.cn' in url]
+    assert len(zju) >= 2
+    name, title, url = zju[0]
+    item = {'title': title, 'year': 2026, 'grade': 'B', 'role': '验证', 'sources': ['u']}
+    subj = {'id': 'one', 'name': name, 'results': [item], 'sources': {'u': {'url': url, 'title': '官网'}}}
+    def read():
+        return j.capability_evidence(subj, [], {}, venues=venues)[0]
+    assert read()['venue'] == 'ISSCC'
+    subj['name'] = zju[1][0]
+    assert not read().get('venue')
+    item['title'] = zju[1][1]
+    assert read()['venue'] == 'ISSCC'
+    item['grade'] = 'C'
+    assert not read().get('venue')
+
+
+def test_batch_classification_keeps_independent_records_and_refreshes():
+    from src import ic_topic_scope as scope
+    original = scope.classify('RISC-V RTL testbench')
+    assert original
+    with scope.classification_batch():
+        result = scope.classify('RISC-V RTL testbench')
+        assert result == original
+        result[0]['terms'].clear()
+        assert scope.classify('RISC-V RTL testbench') == original
+    assert scope._batch.get() is None

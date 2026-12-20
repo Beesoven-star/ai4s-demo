@@ -1,7 +1,8 @@
 """Shared IC topic classification and source-backed subject retrieval."""
 
 from collections import Counter, defaultdict
-from contextlib import closing
+from contextlib import closing, contextmanager
+from contextvars import ContextVar
 from functools import lru_cache
 import hashlib
 import json
@@ -70,8 +71,8 @@ def publication_author_links(item, subjects):
     return links
 
 
-def verified_publication_affiliations(cards, path=None):
-    indexed, _, subjects = material_subject_index(path, cards)
+def verified_publication_affiliations(cards, path=None, *, graph=None):
+    indexed, _, subjects = graph or material_subject_index(path, cards)
     affiliations = defaultdict(dict)
     for item_id, item in indexed.items():
         related = subjects[item_id]
@@ -102,8 +103,22 @@ def _load_catalog(modified_at):
     return data
 
 
+_batch = ContextVar('ic_topic_batch', default=None)
+
+
+@contextmanager
+def classification_batch():
+    """Use one version of the rules and avoid reclassifying shared papers in a single index build."""
+    token = _batch.set((catalog(), {}))
+    try:
+        yield
+    finally:
+        _batch.reset(token)
+
+
 def catalog():
-    return _load_catalog(RESOURCE.stat().st_mtime_ns)
+    batch = _batch.get()
+    return batch[0] if batch else _load_catalog(RESOURCE.stat().st_mtime_ns)
 
 
 def names():
@@ -150,9 +165,21 @@ def install_reviewed_evidence():
 
 
 def classify(title, body='', labels=(), explicit=()):
+    batch = _batch.get()
+    if not batch:
+        return _classify(title, body, labels, explicit)
+    key = (title, body[:6500], tuple(labels), tuple(explicit))
+    cache = batch[1]
+    if key not in cache:
+        cache[key] = _classify(*key)
+    return [{**item, 'terms': list(item['terms'])} for item in cache[key]]
+
+
+def _classify(title, body, labels, explicit):
     config = catalog()
     mapped = {config['legacy_labels'].get(label, label) for label in labels}
     ranked = []
+    normalized_title = title.replace(' ', '').casefold()
     for row in config['topics']:
         key = row['id']
         heading, excerpt = title, body[:6500]
@@ -160,7 +187,7 @@ def classify(title, body='', labels=(), explicit=()):
             heading, excerpt = exclusions.sub(' ', heading), exclusions.sub(' ', excerpt)
         in_title = list(dict.fromkeys(term.casefold() for term in row['pattern'].findall(heading)))
         in_body = list(dict.fromkeys(term.casefold() for term in row['pattern'].findall(excerpt)))
-        canonical = row['name'].replace(' ', '').casefold() in title.replace(' ', '').casefold()
+        canonical = row['name'].replace(' ', '').casefold() in normalized_title
         score = (14 if canonical else 0) + (9 if key in explicit else 0) + (4 if key in mapped else 0)
         score += min(3, len(in_title)) * 5 + min(4, len(in_body)) * 2
         if score >= 4:
@@ -193,6 +220,12 @@ def save_material_review(item_id, topic_ids, reason, path=None):
 
 
 def source_keys(url='', doi='', arxiv=''):
+    # Consumers may add citation IDs to their own set. Never mutate the cached keys.
+    return set(_source_keys(url, doi, arxiv))
+
+
+@lru_cache(maxsize=16384)
+def _source_keys(url, doi, arxiv):
     keys = set()
     if url:
         try:
@@ -214,16 +247,30 @@ def source_keys(url='', doi='', arxiv=''):
         keys.add('doi:' + normal)
     if arxiv and (normal := discovery.normalize_arxiv(arxiv)):
         keys.add('arxiv:' + normal)
-    return keys
+    return frozenset(keys)
 
 
 def work_topics(work):
     labels = work.get('topics', [])
     explicit = [work['topic']] if work.get('topic') else []
-    return list(dict.fromkeys([
+    result = list(dict.fromkeys([
         *[value for value in [*explicit, *labels] if value in names()],
         *[row['id'] for row in classify(work['title'], work.get('route', ''), labels, explicit)],
     ]))
+    if not result and work.get('verifiedByline') and work.get('verifiedAbstract'):
+        return [a['id'] for a in _screened_assignment(work['title'],work['verifiedAbstract'])]
+    return result
+
+
+def _screened_assignment(title,body):
+    from src.subject_relevance import topic_evidence
+    match=topic_evidence(title,body)
+    if match:
+        key,term=match
+        for topic in catalog()['topics']:
+            if topic['id']==key:
+                return [{'id':key,'name':topic['name'],'terms':[term],'scope':topic['scope'],'score':4}]
+    return []
 
 
 def _signature(path):
@@ -262,10 +309,17 @@ def _indexed_materials(path, signature, catalog_version):
             if review := reviews.get(item_id):
                 assignments = [{'id': key, 'name': allowed[key], 'terms': [], 'score': 0}
                                for key in review[0] if key in allowed]
+            elif not assignments and item['content_type']=='paper':
+                from src.subject_relevance import PROFILE_NOTE
+                if (item.get('verification_note') or '').startswith(PROFILE_NOTE):
+                    assignments = _screened_assignment(item['title'],body)
             records[item_id] = {
                 'id': item_id, 'title': item['title'], 'kind': item['content_type'], 'source': item['source'],
                 'date': item.get('published_at'), 'url': item['url'], 'assignments': assignments,
                 'evidence_text': body[:1500],
+                # Manual notes and demo records are not public model inputs.
+                'source_excerpt': item.get('origin') == 'collected' and item.get('sample_role') == 'live' and
+                                  bool(item.get('abstract_text') or item.get('summary_kind') == 'source'),
                 'keys': source_keys(item['url'], item.get('doi'), item.get('arxiv_id')),
                 'authorships': (reviewed_authorship(item) or item).get('authorships', [])
                 if item['content_type'] == 'paper' else [],
@@ -487,7 +541,11 @@ def material_subject_index(path=None, cards=None):
         for link in links:
             subject = catalog_by_id.get(link['id'])
             if subject and subject['collaborationScope'] != 'parent':
+                # A reviewed description augments the byline. It should not erase
+                # distinct, conflict-checked author identities on the same paper.
+                prior = subjects[item_id].get(subject['id'], {})
                 subjects[item_id][subject['id']] = {
+                    **{k: prior[k] for k in ('authorKeys', 'bylineAffiliations', 'identityVerified') if k in prior},
                     'id': subject['id'], 'name': subject['name'], 'role': link['role'],
                     'scope': subject['collaborationScope'],
                     **({'evidenceUrl': link['evidenceUrl']} if link.get('evidenceUrl') else {}),

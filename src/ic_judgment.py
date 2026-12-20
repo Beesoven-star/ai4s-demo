@@ -6,10 +6,11 @@ import hashlib
 import json
 from itertools import combinations
 import re
+from threading import Lock
 from urllib.parse import urlsplit
 from uuid import uuid4
 
-from src import ic_topic_scope, ic_topics, judgment_task_analysis, paper_authorship, research_subjects, task_matching
+from src import ic_collaborations, ic_decisions, ic_visits, indicator_retrieval, ic_topic_scope, ic_topics, judgment_task_analysis, paper_authorship, research_subjects, task_matching
 from src.ic_topic_evaluation import RUBRIC
 from src.ic_observations import SHANGHAI
 
@@ -42,11 +43,11 @@ DOMESTIC_REGIONS = set(REGIONS.values()) | {
 }
 DOMESTIC_COUNTRIES = {'cn', 'chn', 'china', 'prc', '中国', '中华人民共和国', '中国大陆', '大陆'}
 COLLABORATION_FORMS = {
+    'preprint': '联合公开预印本',
     'paper': '联合发表论文', 'byline': '论文共同署名', 'project': '联合承担项目', 'platform': '共建平台', 'deployment': '落地使用',
 }
-SCIENCE_BASIS = {'publication': '高水平成果', 'national-project': '国家级项目', 'award': '重要奖项'}
-TRACKS = {'ai-for-ic': {'rtl', 'analog'}, 'ic-for-ai': {'hbm', 'pim', 'chiplet', 'optics', 'power-thermal'}}
-VENUES = {'ISSCC', 'DAC', 'JSSC', 'DATE', 'TCAD', 'IEDM', 'VLSI', 'ENGINEERING'}
+TRACKS = {'ai-for-ic': {'rtl', 'analog', 'eda-physical', 'auto-cd60c61849faa8f8', 'auto-0a2ef5a5af7d87f4'},
+          'ic-for-ai': {'hbm', 'pim', 'chiplet', 'optics', 'power-thermal', 'ai-accelerators', 'memory-devices'}}
 EVIDENCE_META = {
     # Evaluations describe the disclosed object and its scope, without assigning a team score.
     'theoremv': (3, 'parallel', ('对照规范验证 RTL 功能', '覆盖论文所列指令和模块', '可为待测核规范对齐提供参考')),
@@ -59,8 +60,20 @@ EVIDENCE_META = {
 SCHEMA = '''
 CREATE TABLE IF NOT EXISTS judgment_scopes (task_id TEXT PRIMARY KEY, payload TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS judgment_tasks (id TEXT PRIMARY KEY, payload TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS judgment_planning_reviews (topic TEXT PRIMARY KEY, payload TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS judgment_task_reviews (task_id TEXT PRIMARY KEY, signature TEXT NOT NULL, payload TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS judgment_team_reports (task_id TEXT PRIMARY KEY, signature TEXT NOT NULL, payload TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS judgment_visit_reports (
+    signature TEXT PRIMARY KEY, created TEXT NOT NULL, payload TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS judgment_team_searches (
+    signature TEXT PRIMARY KEY, expires TEXT NOT NULL, payload TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS judgment_works (id TEXT PRIMARY KEY, task_id TEXT NOT NULL, payload TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS judgment_stage_checks (
+    task_id TEXT NOT NULL, subject_id TEXT NOT NULL, signature TEXT NOT NULL, payload TEXT NOT NULL,
+    PRIMARY KEY (task_id, subject_id, signature)
+);
 CREATE TABLE IF NOT EXISTS judgment_contacts (subject_id TEXT PRIMARY KEY REFERENCES subjects(id), payload TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS judgment_names (
     context TEXT NOT NULL, name TEXT NOT NULL, subject_id TEXT NOT NULL REFERENCES subjects(id),
@@ -173,7 +186,8 @@ def in_progress_tasks(path=None):
         topic = config.get('topic', task['topic'])
         result.append({'id': task['id'], 'title': config.get('title') or task['title'],
                        'goal': config.get('goal') or task['question'], 'topic': topic,
-                       'topicName': topic_names.get(topic, ''), 'indicators': indicators, 'owners': teams})
+                       'topicName': topic_names.get(topic, '单独跟踪' if _standalone(topic, task.get('planning')) else ''),
+                       'indicators': indicators, 'owners': teams})
     return result
 
 
@@ -245,8 +259,13 @@ def verify_task_sources(task, path=None, source_url=''):
     return review['verification']
 
 
-def create_task(body, path=None):
-    if body['topic'] not in ic_topic_scope.names():
+def _standalone(topic, planning):
+    """Only a verified planning handoff can reserve its own non-catalogue scope."""
+    return bool(planning and topic and topic == planning.get('lead') and topic.startswith('insight-'))
+
+
+def create_task(body, path=None, *, planning=None):
+    if body['topic'] not in ic_topic_scope.names() and not _standalone(body['topic'], planning):
         raise ValueError('请先确认正式技术专题')
     allowed_owners = {row['id'] for row in research_subjects.catalog(path)
                       if row['collaborationScope'] not in ('person', 'parent')}
@@ -259,11 +278,30 @@ def create_task(body, path=None):
     criteria = [{'id': f'criterion-{i}', 'label': label} for i, label in enumerate(labels, 1)]
     task = {'id': task_id, 'title': body['title'], 'question': body['goal'], 'topic': body['topic'],
             'relatedTopics': [], 'criteria': criteria, 'metrics': [], 'directCriteria': []}
+    if planning:
+        task['planning'] = planning
     scope = {'title': body['title'], 'goal': body['goal'], 'owners': body['owners'],
              'topic': body['topic'], 'indicators': [row['id'] for row in criteria]}
     with connect(path) as db:
         prepare(db)
         with db:
+            if planning:
+                db.execute('BEGIN IMMEDIATE')
+                expected = {body['topic']: planning['reviewVersion']}
+                if planning.get('originTopic'):
+                    expected[planning['originTopic']] = planning['originReviewVersion']
+                for topic, version in expected.items():
+                    row = db.execute('SELECT payload FROM judgment_planning_reviews WHERE topic=?', (topic,)).fetchone()
+                    review = json.loads(row[0]) if row else {}
+                    if review.get('hold') or review.get('version', 0) != version:
+                        raise ValueError('研判记录已更新，请刷新后再确认。')
+                for record in db.execute('SELECT payload FROM judgment_tasks'):
+                    existing = json.loads(record[0])
+                    origin = existing.get('planning', {})
+                    same = (origin.get('topic') == body['topic'] or planning.get('lead', '').startswith('insight-')) and (
+                        origin.get('lead', '') == planning.get('lead', ''))
+                    if same or existing['title'] == task['title']:
+                        raise ValueError('已有相同任务或已从该方向建项，请刷新后打开已有任务。')
             db.execute('INSERT INTO judgment_tasks VALUES (?, ?)', (task_id, research_subjects.encode(task)))
             db.execute('INSERT INTO judgment_scopes VALUES (?, ?)', (task_id, research_subjects.encode(scope)))
     return task
@@ -279,7 +317,9 @@ def delete_task(task_id, path=None):
             if deleted:
                 db.execute('DELETE FROM judgment_scopes WHERE task_id=?', (task_id,))
                 db.execute('DELETE FROM judgment_task_reviews WHERE task_id=?', (task_id,))
+                db.execute('DELETE FROM judgment_team_reports WHERE task_id=?', (task_id,))
                 db.execute('DELETE FROM judgment_works WHERE task_id=?', (task_id,))
+                db.execute('DELETE FROM judgment_stage_checks WHERE task_id=?', (task_id,))
     return bool(deleted)
 
 
@@ -287,7 +327,7 @@ def save_task_config(task_id, config, path=None):
     task = next((row for row in tasks(path) if row['id'] == task_id), None)
     if task is None:
         raise KeyError(task_id)
-    if config['topic'] not in ic_topic_scope.names():
+    if config['topic'] not in ic_topic_scope.names() and not _standalone(config['topic'], task.get('planning')):
         raise ValueError('请选择正式技术专题')
     ids = set(config['owners'])
     if ids and not ids <= {row['id'] for row in research_subjects.catalog(path)
@@ -313,6 +353,14 @@ def source_key(url):
 
 
 HBM_BENCHMARKS = research_subjects.ROOT / 'resources/ic_hbm_benchmarks.json'
+CAMPUS_REVIEW = research_subjects.ROOT / 'resources/ic_campus_review_20261213.json'
+
+
+@lru_cache(maxsize=1)
+def _reviewed_venues(modified_at):
+    # A university news article can cover distinct papers from several groups.
+    return {(r['name'], r['title'], r['url']): (r['venue'], r['venueReviewedOn'])
+            for r in json.loads(CAMPUS_REVIEW.read_text(encoding='utf-8')) if r.get('venueReviewedOn')}
 
 
 @lru_cache(maxsize=1)
@@ -321,8 +369,9 @@ def _benchmark_index(modified_at):
     return {source_key(url): row['benchmarks'] for row in records for url in row['sources']}
 
 
-def _benchmarks(urls):
-    index = _benchmark_index(HBM_BENCHMARKS.stat().st_mtime_ns)
+def _benchmarks(urls, index=None):
+    if index is None:
+        index = _benchmark_index(HBM_BENCHMARKS.stat().st_mtime_ns)
     return next((index[key] for url in urls if (key := source_key(url)) in index), [])
 
 
@@ -354,9 +403,9 @@ def works(data=None, path=None, topics=(), catalog=None):
         if not source or not work:
             continue
         attributed = task_matching.collaboration_work({**work, 'id': key + '-' + source_id, 'subjectId': identity}, data)
-        results.append({**attributed, 'topic': topic,
+        results.append({**attributed, 'topic': topic, 'venue': VENUE_EVIDENCE.get(key + '-' + source_id, ''),
                         'level': level, 'grade': 'B', 'relation': relation, 'route': route, 'reason': dimensions[0],
-                        'evaluation': dict(zip(RUBRIC, dimensions)), 'boundary': boundary, 'date': str(work['year']),
+                        'evaluation': dict(zip(RUBRIC, dimensions)), 'boundary': boundary, 'date': work.get('date') or str(work['year']),
                         'url': source['url'], 'sourceLabel': source['title'], 'measurements': [], 'supports': supports,
                         'reviewedOn': subject.get('reviewedOn') or data['reviewedOn'], 'values': {},
                         'progress': progress.get((topic, source_key(source['url'])))})
@@ -394,12 +443,12 @@ def public_source(row):
     return {'title': row['title'], 'url': row['url'], 'grade': row['grade'], 'date': row['date']}
 
 
-def _local_comparison_evidence(scope, catalog, rows, path, material_graph):
+def _local_comparison_evidence(scope, catalog, rows, indexed_cards):
     known = {}
     for row in rows:
         if row['grade'] in ('A', 'B'):
             known.setdefault(row['subjectId'], set()).update(ic_topic_scope.source_keys(row['url']))
-    for identity, card in cards(path, link_materials=True, material_graph=material_graph).items():
+    for identity, card in indexed_cards.items():
         subject = catalog.get(identity)
         if not subject or subject['collaborationScope'] == 'parent':
             continue
@@ -422,6 +471,14 @@ def _local_comparison_evidence(scope, catalog, rows, path, material_graph):
                    'values': {}, 'measurements': [], 'supports': [], 'evidenceOnly': True}
 
 
+def _comparison_keys(work):
+    keys = ic_topic_scope.source_keys(work['url'])
+    if work.get('experiment'):
+        for source in work.get('sources', ()):
+            keys = keys | ic_topic_scope.source_keys(source['url'])
+    return keys
+
+
 def _task_tier(task, public, matches, selected):
     # Only a reviewer can confirm comparable conditions on a custom indicator.
     for work in public:
@@ -430,7 +487,7 @@ def _task_tier(task, public, matches, selected):
             return 'priority', '至少一项指标已人工核实同口径，其他指标仍需逐项确认。'
     platforms = judgment_task_analysis._platforms(task)
     for work in public:
-        keys = ic_topic_scope.source_keys(work['url'])
+        keys = _comparison_keys(work)
         linked = [m for m in matches if m['indicator'] in selected and keys & ic_topic_scope.source_keys(m['source']['url'])]
         context = work['title'] + ' ' + work['reason']
         verified = (platforms and (work.get('excerpt') or work.get('verifiedAbstract')) and
@@ -442,6 +499,13 @@ def _task_tier(task, public, matches, selected):
                                                 work.get('relation') in ('parallel', 'alternative')):
             return 'potential', work['reason'] + ' 需补核同口径测试记录。'
     return 'other', (matches[0]['relevance'] if matches else public[0]['reason'] if public else '')
+
+
+def _task_indicators(task, config):
+    criteria = task['criteria'] + task['metrics']
+    defaults = {'hbm': ['hbm-pim', 'llm', 'silicon', 'bandwidth', 'efficiency']}
+    selected = (config or {}).get('indicators', defaults.get(task['id'], [row['id'] for row in criteria]))
+    return [row for row in criteria if row['id'] in selected]
 
 
 def compare(task, include_related, *, path=None, topics=None):
@@ -459,18 +523,16 @@ def compare(task, include_related, *, path=None, topics=None):
         scope.update([task['topic'], *task['relatedTopics']])
         if review:
             scope.update(row['id'] for row in judgment_task_analysis.topic_recommendations(task, task['criteria']))
-    criteria = task['criteria'] + task['metrics']
-    defaults = {'hbm': ['hbm-pim', 'llm', 'silicon', 'bandwidth', 'efficiency']}
-    selected = (config or {}).get('indicators', defaults.get(task['id'], [row['id'] for row in criteria]))
-    indicators = [row for row in criteria if row['id'] in selected]
+    indicators = _task_indicators(task, config)
     if topics is None:
         topics = ic_topics.get_topics()
     local_task = task['id'].startswith('local-')
     rows = []
     for row in works(data, path, topics, catalog):
         subject = catalog.get(row['subjectId'])
+        direct = _standalone(row.get('topic'), task.get('planning')) and row.get('taskId') == task['id']
         if (not subject or (subject['id'] not in domestic and subject['id'] not in owners)
-                or not scope.intersection(ic_topic_scope.work_topics(row)) or
+                or not (direct or scope.intersection(ic_topic_scope.work_topics(row))) or
                 (subject['collaborationScope'] == 'parent' and subject['id'] not in owners)):
             continue
         same_task = row.get('taskId') == task['id']
@@ -482,8 +544,8 @@ def compare(task, include_related, *, path=None, topics=None):
             row = {**row, 'values': {}, 'measurements': [], 'supports': []}
         rows.append(row)
     if local_task:
-        material_graph = ic_topic_scope.material_subject_index(cards=list(catalog.values()))
-        rows.extend(row for row in _local_comparison_evidence(scope, catalog, rows, path, material_graph)
+        material_graph, indexed_cards = evidence_index(path)
+        rows.extend(row for row in _local_comparison_evidence(scope, catalog, rows, indexed_cards)
                     if row['subjectId'] in domestic or row['subjectId'] in owners)
     groups = {}
     for row in rows:
@@ -495,10 +557,20 @@ def compare(task, include_related, *, path=None, topics=None):
         subject = catalog[identity]
         public = [row for row in groups.get(identity, []) if row['grade'] in ('A', 'B')]
         related_matches = [match for match in (review or {}).get('matches', []) if identity in match['subjects']]
+        if local_task:
+            for work in public:
+                if work.get('taskId') == task['id']:
+                    continue
+                for indicator in indicators:
+                    if any(m['indicator']==indicator['id'] and _comparison_keys(work) & ic_topic_scope.source_keys(m['source']['url']) for m in related_matches):
+                        continue
+                    found = indicator_retrieval.local_reference(task, indicator, work)
+                    if found:
+                        related_matches.append(found)
         if review is not None:
             keys = {key for match in related_matches for key in ic_topic_scope.source_keys(match['source']['url'])}
             public = [row for row in public if row.get('taskId') == task['id'] or
-                      bool(keys.intersection(ic_topic_scope.source_keys(row['url'])))]
+                      bool(keys.intersection(_comparison_keys(row)))]
         public.sort(key=lambda row: (row['level'], row['date'], row['id']), reverse=True)
         related_to_owners = {
             (partner['topic'], source_key(source['url']))
@@ -507,7 +579,8 @@ def compare(task, include_related, *, path=None, topics=None):
         }
         public = [{**row, 'relation': 'partner'} if (row['topic'], source_key(row['url'])) in related_to_owners else row
                   for row in public]
-        internal = [row for row in groups.get(identity, []) if row['grade'] == 'internal'] if identity in owners else []
+        internal = sorted((row for row in groups.get(identity, []) if row['grade'] == 'internal'),
+                          key=lambda row: (row['level'], row['date']), reverse=True) if identity in owners else []
         matrix = {}
         for indicator in indicators:
             key = indicator['id']
@@ -532,21 +605,38 @@ def compare(task, include_related, *, path=None, topics=None):
             matrix[key] = cells
         for match in related_matches:
             keys = ic_topic_scope.source_keys(match['source']['url'])
-            evidence = next((row for row in public if keys & ic_topic_scope.source_keys(row['url'])), None)
-            if evidence and match['indicator'] in matrix and (match.get('fit') == 'result' or evidence.get('excerpt')
+            evidence = next((row for row in public if keys & _comparison_keys(row)), None)
+            if evidence and match['indicator'] in matrix and (match.get('fit') == 'result' or evidence.get('excerpt') or evidence.get('verifiedAbstract')
                                                               or evidence.get('verifiedByline')):
                 status = '公开结果 · 待核对口径' if match.get('fit') == 'result' else '方法参考 · 不可直接比较'
-                matrix[match['indicator']].append({'value': match['relevance'], 'quote': match['quote'],
-                                                   'status': '不可直接比较' if match.get('differentGeneration') else status,
+                notes = match.get('conditionGaps', [])
+                conflict = match.get('differentGeneration') or any('不能' in n or '未对应' in n or '未见 P99' in n for n in notes)
+                detail = match['relevance'] + ('（' + '、'.join(notes) + '）' if notes else '')
+                matrix[match['indicator']].append({'value': detail, 'quote': match['quote'],
+                                                   'status': '不可直接比较' if conflict and match.get('fit') == 'result' else status,
                                                    'evidence': {**match['source'], 'grade': evidence['grade']}})
+        attribution = {key: work for work in public for key in _comparison_keys(work)}
+        for cells in matrix.values():
+            for cell in cells:
+                if cell['evidence']['grade'] not in ('A', 'B'):
+                    continue
+                work = next((attribution[k] for k in sorted(ic_topic_scope.source_keys(cell['evidence']['url']))
+                             if k in attribution), None)
+                if work:
+                    cell.update(relation=work['relation'], help=work.get('evaluation', {}).get('enablement', ''))
+        ic_decisions.add_methods(task['id'], identity, matrix, public)
         tier, explanation = _task_tier(task, public, related_matches, set(matrix)) if review is not None else (None, '')
+        level = max((row['level'] for row in [*public, *internal]), default=0)
+        public_level = max((row['level'] for row in public), default=0)
         return {
             'tier': tier, 'tierReason': explanation,
             'id': identity, 'name': subject['name'], 'unit': subject.get('affiliation') or
             catalog.get(subject.get('parentId') or subject.get('publicationInstitutionId'), {}).get('name') or '',
             'scope': subject['collaborationScope'],
-            'level': max((row['level'] for row in [*public, *internal]), default=0),
-            'stageEvidence': [public_source(row) for row in [*public, *internal] if row['level']],
+            'level': level, 'publicLevel': public_level,
+            'internalLevel': max((row['level'] for row in internal), default=0),
+            'stageEvidence': [public_source(row) for row in [*public, *internal] if row['level'] == level and level],
+            'publicStageEvidence': [public_source(row) for row in public if row['level'] == public_level and public_level],
             'works': [*public[:3], *internal[:3]], 'matrix': matrix,
         }
 
@@ -554,8 +644,22 @@ def compare(task, include_related, *, path=None, topics=None):
                   and any(row['grade'] in ('A', 'B') for row in evidence)]
     if review is not None:
         candidates = [entry for entry in candidates if entry['works']]
-    candidates.sort(key=lambda row: ({'priority': 0, 'potential': 1, 'other': 2}.get(row['tier'], 0),
-                                     -row['level'], row['name']))
+    elif local_task and judgment_task_analysis._platforms(task) and any(indicator_retrieval.metric(i['label'])[0] for i in indicators):
+        candidates = [entry for entry in candidates if any(entry['matrix'].values())
+                      or any(w.get('taskId') == task['id'] for w in entry['works'])]
+    if local_task:
+        # Count one team per shared publication, keeping independent author results.
+        covered = {}
+        for team in candidates:
+            for member in catalog[team['id']].get('verifiedMembers', []):
+                covered.setdefault(member, set()).update(
+                    (key,cell['evidence']['url']) for key,cells in team['matrix'].items() for cell in cells)
+        def duplicates_team(entry):
+            cells = {(key,cell['evidence']['url']) for key,items in entry['matrix'].items() for cell in items}
+            return cells and cells <= covered.get(entry['id'],set()) and not any(
+                w.get('taskId')==task['id'] for w in entry['works'])
+        candidates = [entry for entry in candidates if not duplicates_team(entry)]
+    candidates.sort(key=lambda row: (-row['level'], row['name'], row['id']))
     leads = [{'id': key, 'name': catalog[key]['name'], 'sources': [public_source(row) for row in evidence if row['grade'] in ('C', 'D')]}
              for key, evidence in groups.items() if key not in owners and
              not any(row['grade'] in ('A', 'B') for row in evidence) and any(row['grade'] in ('C', 'D') for row in evidence)]
@@ -590,23 +694,64 @@ def compare(task, include_related, *, path=None, topics=None):
     related_tests = []
     if local_task and (platforms := judgment_task_analysis._platforms(task)):
         for row in rows:
-            if row['grade'] not in ('A', 'B') or not row.get('excerpt'):
+            experiment = row.get('experiment')
+            if row['grade'] not in ('A', 'B') or not (row.get('excerpt') or experiment):
                 continue
             text = row['title'] + ' ' + row['reason']
             if judgment_task_analysis._platform_hits(text, platforms) == len(platforms):
+                source = public_source(row)
+                if experiment:
+                    source.update(url=experiment['url'], title=row['title'] + ' · ' + experiment['location'])
+                    if any(test['source']['url'] == source['url'] for test in related_tests):
+                        continue
                 related_tests.append({'subject': catalog[row['subjectId']]['name'], 'id': row['subjectId'],
-                                      'source': public_source(row), 'result': row['reason'], 'boundary': row['boundary']})
+                                      'source': source, 'result': row['reason'], 'boundary': row['boundary']})
+    assigned = [candidate(key) for key in owners if key in catalog]
+    decisions = ic_decisions.outline(assigned, candidates, indicators)
+    with connect(path) as db:
+        checks = {(row['subject_id'], row['signature']): json.loads(row['payload']) for row in
+                  db.execute('SELECT * FROM judgment_stage_checks WHERE task_id=?', (task['id'],))}
+    checkable = [t for t in [*assigned, *candidates] if t['scope'] != 'person' and t['level']]
+    for team in checkable:
+        signature = ic_decisions.stage_signature(task, config, team, include_related)
+        team.update(stageSignature=signature, check=checks.get((team['id'], signature)))
+    # Match the count to the public evidence actually available on the displayed teams.
+    shown = [t for t in [*assigned, *candidates] if t['id'] in domestic and t['scope'] != 'person']
+    records = [work for team in shown for work in [*team['works'], *team['publicStageEvidence']]
+               if work['grade'] in ('A', 'B')]
+    records.extend(cell['evidence'] for team in shown for cells in team['matrix'].values()
+                   for cell in cells if cell['evidence']['grade'] in ('A', 'B'))
+    sources = {source_key(s['url']) for s in records}
     return {'task': task, 'config': config, 'analysis': review, 'relatedTests': related_tests, 'formalTopics': ic_topic_scope.names(),
-            'indicators': indicators, 'owners': [candidate(key) for key in owners if key in catalog],
+            'indicators': indicators, 'owners': assigned, 'decisions': decisions,
+            'audit': ic_decisions.stage_audit(checkable, {key for key, _ in checks}),
             'peers': candidates, 'leads': leads, 'stages': STAGES, 'relations': RELATIONS,
-            'reviewedOn': max([data['reviewedOn'], *(row['reviewedOn'] for row in rows)]),
-            'coverage': len({source_key(row['url']) for row in rows
-                             if row['grade'] != 'internal' and row['subjectId'] in domestic})}
+            'reviewedOn': max([data['reviewedOn'], *(s['reviewedOn'] for s in records if s.get('reviewedOn'))]),
+            'coverage': len(sources)}
+
+
+def save_stage_check(task, body, path=None):
+    result = compare(task, body['related'], path=path)
+    team = next((t for t in [*result['owners'], *result['peers']] if t['id'] == body['subjectId']), None)
+    if not team or not team.get('stageSignature') or team['stageSignature'] != body['signature']:
+        raise ValueError('阶段或依据已变化，请刷新对照后再登记。')
+    record = {'level': body['level'], 'date': today().isoformat()}
+    with connect(path) as db, db:
+        db.execute('BEGIN IMMEDIATE')
+        _require_active_task(db, task['id'])
+        key = task['id'], team['id'], team['stageSignature']
+        if body['level'] is None:
+            db.execute('DELETE FROM judgment_stage_checks WHERE task_id=? AND subject_id=? AND signature=?', key)
+        else:
+            db.execute('INSERT OR REPLACE INTO judgment_stage_checks VALUES (?,?,?,?)',
+                       (*key, research_subjects.encode(record)))
+    return {'saved': True}
 
 
 def add_work(task, body, path=None):
     current = task_config(task['id'], path)
-    if body['topic'] not in ic_topic_scope.names():
+    standalone = _standalone(body['topic'], task.get('planning'))
+    if body['topic'] not in ic_topic_scope.names() and not standalone:
         raise ValueError('请选择正式技术专题')
     if not set(body['values']) <= {row['id'] for row in task['criteria'] + task['metrics']}:
         raise ValueError('指标不属于此任务')
@@ -647,10 +792,10 @@ def add_work(task, body, path=None):
                     raise ValueError('请填写具体的院系、实验室或团队名称')
                 card = {'id': identity, 'kind': 'team', 'name': body['name'], 'aliases': [], 'city': body['city'],
                         'province': REGIONS.get(body['city'], ''), 'unitType': body['unitType'],
-                        'affiliation': body['affiliation'], 'summary': '', 'topics': [body['topic']],
+                        'affiliation': body['affiliation'], 'summary': '', 'topics': [] if standalone else [body['topic']],
                         'identitySources': [], 'results': [], 'reviewedOn': now}
                 db.execute('INSERT INTO subjects VALUES (?, NULL, ?)', (identity, research_subjects.encode(card)))
-            elif body['grade'] in ('A', 'B'):
+            elif body['grade'] in ('A', 'B') and not standalone:
                 card = json.loads(row['payload'])
                 card['topics'] = list(dict.fromkeys([*card['topics'], body['topic']]))
                 card['reviewedOn'] = max(card.get('reviewedOn') or '', now)
@@ -669,10 +814,10 @@ def contact_status(record, as_of):
     return {**record, 'status': 'unknown' if as_of >= expires else record['status']}
 
 
-def contact_records(path=None):
+def contact_records(path=None, as_of=None):
     with connect(path) as db:
         prepare(db)
-        return {row['subject_id']: contact_status(json.loads(row['payload']), today())
+        return {row['subject_id']: contact_status(json.loads(row['payload']), as_of or today())
                 for row in db.execute('SELECT * FROM judgment_contacts')}
 
 
@@ -708,19 +853,17 @@ def resolve_name(context, name, subject_id=None, path=None):
         row = db.execute('SELECT subject_id FROM judgment_names WHERE context=? AND name=?', (context, key)).fetchone()
         return row['subject_id'] if row else None
 
-COLLABORATION = (
-    ('ict-processors-lab', 'task-ustc-chenrui-cao', 'theoremv', True),
-    ('task-pku-guangyu-sun', 'ict-cas', 'tokenstack', False),
-)
 VENUE_EVIDENCE = {
-    'review-rtl-hbm-hkustgz-lyu': 'DATE',
-    'review-rtl-hbm-ime-cas': 'Engineering',
+    'hkustgz-lyu-code': 'DATE',
+    'ime-cas-paper': 'Engineering',
 }
 CAPABILITY_TERMS = {
     '存内计算': ('in-memory comput', 'computing-in-memory', 'processing-in-memory', 'pim', 'cim'),
     '近存计算': ('near-memory', 'processing-in-memory', 'pim'),
     '先进封装': ('advanced packaging', 'chiplet', 'hybrid bonding', '先进封装', '混合键合'),
-    '大模型推理': ('llm inference', 'llm serving', '大模型推理'),
+    '大模型推理': ('llm inference', 'llm-inference', 'llm decoding', 'llm serving',
+                 'large language model inference', '大模型解码', '大语言模型推理', '大模型推理'),
+    '大模型': ('llm', 'large language model', '大语言模型'),
     '形式验证': ('formal verif', 'theorem prov', 'equivalence checking', '形式证明'),
     '高带宽内存': ('hbm', 'high-bandwidth memory', 'high bandwidth memory'),
 }
@@ -792,13 +935,17 @@ def domestic_subject_ids(catalog):
     return {row['id'] for row in catalog.values() if is_domestic(row)}
 
 
-def capability_evidence(subject, rows, seed_sources):
+def capability_evidence(subject, rows, seed_sources, *, benchmarks=None, venues=None):
     result = []
     indexed = {}
     for row in sorted(rows, key=lambda work: (work['grade'] in ('A', 'B'), work['date'], work['id']), reverse=True):
         if row['subjectId'] != subject['id'] or row['grade'] == 'internal':
             continue
         item = {**row, 'sources': [public_source(row)]}
+        for method in ic_decisions.METHODS:
+            if method['team'] == subject['id'] and method['work'] == row['id']:
+                item['sources'].append({'title': method['title'], 'url': method['url'], 'grade': 'B',
+                                        'reviewedOn': method['reviewedOn']})
         indexed[source_key(row['url'])] = item
         result.append(item)
     sources = seed_sources | subject.get('sources', {})
@@ -809,17 +956,23 @@ def capability_evidence(subject, rows, seed_sources):
         if prior := next((indexed[source_key(link['url'])] for link in links if source_key(link['url']) in indexed), None):
             seen = {entry['url'] for entry in prior['sources']}
             prior['sources'].extend({**source, 'grade': prior['grade']} for source in links if source['url'] not in seen)
+            if item.get('venue') and item.get('grade') in ('A', 'B') and not prior.get('venue'):
+                prior['venue'] = item['venue']
             continue
         grade = item.get('grade') or ('C' if subject.get('externalId') else '待核定')
-        if subject['id'] in VENUE_EVIDENCE and (subject['id'] == 'review-rtl-hbm-ime-cas' or 'DATE' in item['role']):
-            grade = 'B'
         result.append({**item, 'grade': grade, 'date': item.get('date', str(item['year'])),
                        'sources': [{**source, 'grade': grade} for source in links],
                        'reason': item.get('reason') or item['role'], 'evaluation': item.get('evaluation', {})})
     for item in result:
+        if not item.get('venue') and venues and item['grade'] in ('A', 'B'):
+            for source in item['sources']:
+                record = venues.get((subject['name'], item['title'], source['url']))
+                if record:
+                    item['venue'], item['venueReviewedOn'] = record
+                    break
         item['formalTopics'] = ic_topic_scope.work_topics(item)
-        if not item.get('benchmarks') and (benchmarks := _benchmarks(source['url'] for source in item['sources'])):
-            item['benchmarks'] = benchmarks
+        if not item.get('benchmarks') and (match := _benchmarks((s['url'] for s in item['sources']), benchmarks)):
+            item['benchmarks'] = match
     return result
 
 
@@ -847,16 +1000,21 @@ def _publication_partnerships(material_graph, catalog):
             yield left, right, form, {**material, 'topic': material['assignments'][0]['id'], 'grade': grade}, False
 
 
-def partnerships(rows, catalog, material_graph=None):
+def partnerships(rows, catalog, material_graph=None, path=None):
     result = {}
-    work_index = {row['id']: row for row in rows}
-    links = [(left, right, 'paper', work_index[key], ai) for left, right, key, ai in COLLABORATION if key in work_index]
+    records = ic_collaborations.reviewed()
+    if material_graph is not None and (saved := ic_collaborations.saved_reviews(path)):
+        leads = collaboration_candidates(material_graph, catalog)
+        current = ic_collaborations.current_reviews(leads, saved)
+        records = records | {key: item['paper'] for key, item in current.items() if item['status'] == 'confirmed'}
+    links = list(ic_collaborations.edges(catalog, records,
+                                         rows if material_graph is None else None))
     links.extend((row['subjectId'], row['partnerId'], row['cooperation'], row, True) for row in rows
                  if row.get('cooperation') and row['grade'] in ('A', 'B'))
     if material_graph is not None:
         explicit_papers = {}
         for left, right, form, work, _ in links:
-            if form == 'paper':
+            if form in ('paper', 'preprint'):
                 explicit_papers.setdefault(frozenset((left, right)), set()).update(ic_topic_scope.source_keys(work['url']))
         links.extend(link for link in _publication_partnerships(material_graph, catalog)
                      if not (ic_topic_scope.source_keys(link[3]['url']) &
@@ -864,13 +1022,15 @@ def partnerships(rows, catalog, material_graph=None):
     for left, right, form, work, ai in links:
         if left not in catalog or right not in catalog or not form:
             continue
+        if ai and ic_visits.INTENT.search(work['title']):
+            continue
         for identity, partner in ((left, right), (right, left)):
             group = result.setdefault(identity, {})
-            entry = group.setdefault((partner, form, work['topic']),
+            entry = group.setdefault((partner, form, work['topic'], ai),
                                      {'id': partner, 'name': catalog[partner]['name'], 'form': COLLABORATION_FORMS[form],
                                       'topic': work['topic'], 'sources': [], 'ai': False})
-            entry['ai'] |= ai
-            source = public_source(work)
+            entry['ai'] = ai
+            source = work if work.get('studyId') else public_source(work)
             if source['url'] not in {item['url'] for item in entry['sources']}:
                 entry['sources'].append(source)
     return {identity: list(group.values()) for identity, group in result.items()}
@@ -883,9 +1043,11 @@ def cards(path=None, *, link_materials=False, material_graph=None):
     rows = works(data, path, catalog=catalog)
     if link_materials and material_graph is None:
         material_graph = ic_topic_scope.material_subject_index(cards=list(catalog.values()))
-    partners = partnerships(rows, catalog, material_graph)
+    partners = partnerships(rows, catalog, material_graph, path)
+    benchmarks = _benchmark_index(HBM_BENCHMARKS.stat().st_mtime_ns)
+    venues = _reviewed_venues(CAMPUS_REVIEW.stat().st_mtime_ns)
     result = {
-        subject['id']: {'results': capability_evidence(subject, rows, seed['sources']),
+        subject['id']: {'results': capability_evidence(subject, rows, seed['sources'], benchmarks=benchmarks, venues=venues),
                         'partners': partners.get(subject['id'], [])}
         for subject in catalog.values()
     }
@@ -943,7 +1105,78 @@ def cards(path=None, *, link_materials=False, material_graph=None):
     return result
 
 
-def survey(filters, path=None, topics=None, as_of=None):
+_index_lock = Lock()
+
+
+@lru_cache(maxsize=2)
+def _evidence_index(subject_path, discovery_path, signature, graph_builder):
+    with ic_topic_scope.classification_batch():
+        graph = graph_builder(cards=research_subjects.catalog(subject_path))
+        return graph, cards(subject_path, link_materials=True, material_graph=graph)
+
+
+def evidence_index(path=None):
+    """Read-only graph and cards. Rebuild on either database, WAL or resource change."""
+    from pathlib import Path
+    from src import discovery
+
+    subjects = Path(path or research_subjects.database_path()).resolve()
+    materials = discovery._path().resolve()
+    resources = (ic_topic_scope.RESOURCE, ic_topic_scope.REVIEW_RESOURCE, ic_topic_scope.SUBJECT_EVIDENCE,
+                 research_subjects.SEED, HBM_BENCHMARKS, CAMPUS_REVIEW, ic_collaborations.RESOURCE,
+                 ic_collaborations.BYLINES)
+    signature = (ic_topic_scope._signature(subjects), ic_topic_scope._signature(materials),
+                 *(p.stat().st_mtime_ns for p in resources))
+    # Page and global search can both request a cold index on the first visit.
+    with _index_lock:
+        return _evidence_index(subjects, materials, signature, ic_topic_scope.material_subject_index)
+
+
+def collaboration_candidates(graph=None, catalog=None, path=None):
+    if catalog is None:
+        catalog = {row['id']: row for row in research_subjects.catalog(path)}
+    domestic = domestic_subject_ids(catalog)
+    eligible = {key for key in domestic if catalog[key]['collaborationScope'] != 'parent'}
+    if graph is None:
+        graph = evidence_index(path)[0]
+    return ic_collaborations.discover(graph, catalog, eligible)
+
+
+def collaboration_queue(path=None):
+    leads = collaboration_candidates(path=path)
+    checked = ic_collaborations.current_reviews(leads, ic_collaborations.saved_reviews(path))
+    items = [{**candidate, **checked.get(key, {'status': 'pending'})} for key, candidate in leads.items()]
+    items.sort(key=lambda row: (not row['blocker'], row['date'], row['studyId']), reverse=True)
+    return {'items': items, 'topics': ic_topic_scope.names()}
+
+
+def review_collaboration(body, path=None):
+    candidate = collaboration_candidates(path=path).get(body['studyId'])
+    if candidate and ic_visits.INTENT.search(candidate['title'] + ' ' + body['aiUse']):
+        raise ValueError('签约、意向或宣传记录不能确认为实质合作。')
+    return ic_collaborations.save_review(candidate, body, today(), path)
+
+
+def visit_location(row, catalog, parent_names, filters):
+    """The same hard constraints apply to both the evidence browser and visit advice."""
+    related = affiliations(row, catalog, parent_names)
+    cities = {place for member in [row, *related] for place in
+              (member['city'], member.get('province') or REGIONS.get(member['city'])) if place}
+    unit_type = next((kind for member in [row, *related] if
+                      (kind := member.get('unitType') or UNIT_TYPES.get(member['id']))), '')
+    if unit_type == 'enterprise':
+        unit_type = 'company'
+    checks = {
+        'regions': not filters.get('regions') or bool(cities.intersection(filters['regions'])),
+        'types': not filters.get('types') or unit_type in filters['types'],
+        'scopes': not filters.get('scopes') or row['collaborationScope'] in filters['scopes'],
+        'organization': not filters.get('organization') or any(member['id'] == filters['organization'] for member in related),
+        'subject': not filters.get('subject') or row['id'] == filters['subject'],
+    }
+    return cities, unit_type, related, [key for key, passed in checks.items() if not passed]
+
+
+def survey(filters, path=None, topics=None, as_of=None, *, options_only=False):
     if topics is None:
         topics = ic_topics.get_topics()
     if as_of is None:
@@ -951,111 +1184,141 @@ def survey(filters, path=None, topics=None, as_of=None):
     topic_map = {topic['id']: topic for topic in topics if topic['status'] != 'merged'}
     catalog = {row['id']: row for row in research_subjects.catalog(path)}
     domestic = domestic_subject_ids(catalog)
-    publication_people = {}
-    parent_names = {}
+    eligible = {key for key in domestic if catalog[key]['collaborationScope'] != 'parent'}
+    coverage = {'catalog': len(catalog), 'outside': len(catalog) - len(domestic),
+                'parents': len(domestic) - len(eligible), 'eligible': len(eligible)}
+    material_id = filters.get('material', '')
+    task_records = tasks(path)
+    configs = {task['id']: task_config(task['id'], path) or {} for task in task_records}
+    formal = ic_topic_scope.names()
+    emerging = {key: topic['name'] for key, topic in topic_map.items() if topic['status'] == 'active' and key not in formal}
+    options = {'coverage': coverage, 'topics': [{'id': key, 'name': name, 'emerging': key in emerging}
+                          for key, name in (formal | emerging).items()],
+               'tasks': [{'id': task['id'], 'title': configs[task['id']].get('title') or task['title'],
+                          'indicators': [{'id': item['id'], 'label': item['label']}
+                                         for item in _task_indicators(task, configs[task['id']])]}
+                         for task in task_records],
+               'organization': catalog.get(filters.get('organization'), {}).get('name', ''),
+               'material': '',
+               'regions': sorted({region for row in catalog.values() if row['id'] in domestic
+                                  for city in [row['city']]
+                                  for region in (city, row.get('province') or REGIONS.get(city)) if region})}
+    if options_only and material_id:
+        (indexed, supplemental, _), _ = evidence_index(path)
+        options['material'] = (indexed.get(material_id) or supplemental.get(material_id) or {}).get('title', '')
+    if options_only or not any(filters.values()):
+        return {'options': options, 'groups': {}, 'relax': [], 'recommendations': []}
+    # The public snapshot still needs rule-based results. The local form
+    # only needs labels and choices, never a second list of subjects.
+    task_scope = next((task for task in task_records if task['id'] == filters.get('task')), None)
+    event_links = ic_visits.topic_sources(topics, formal)
+    publication_people, parent_names = {}, {}
     for person in catalog.values():
         if person['kind'] == 'person' and person.get('publicationInstitutionId'):
             publication_people.setdefault(person['publicationInstitutionId'], []).append(person)
         if person['collaborationScope'] == 'parent':
             for label in {research_subjects.normalize_name(text) for text in [person['name'], *person['aliases']]}:
                 parent_names.setdefault(label, []).append(person['id'])
-    material_id = filters.get('material', '')
-    material_graph = ic_topic_scope.material_subject_index(cards=list(catalog.values())) if material_id else None
-    indexed, supplemental, relationships = material_graph or ({}, {}, {})
+    if path is None or material_id:
+        (indexed, supplemental, relationships), evidence = evidence_index(path)
+    else:
+        indexed, supplemental, relationships = {}, {}, {}
+        evidence = cards(path)
     selected_material = indexed.get(material_id) or supplemental.get(material_id) or {}
+    coverage['strongResults'] = sum(any(w['grade'] in ('A', 'B') and w['sources']
+                                        for w in evidence[key]['results']) for key in eligible)
+    options['material'] = selected_material.get('title', '')
     material_subjects = relationships.get(material_id, {})
-    material_topics = {topic['id'] for topic in selected_material.get('assignments', ())}
+    material_topics = {topic['id'] for topic in selected_material.get('assignments', ())} | event_links.get(material_id, set())
     material_keys = ic_topic_scope.source_keys(selected_material.get('url', ''))
-    evidence = cards(path, link_materials=path is None or bool(material_id), material_graph=material_graph)
-    task_records = tasks(path)
-    task_scope = next((task for task in task_records if task['id'] == filters.get('task')), None)
-    review = task_review(task_scope, path) if task_scope else None
-    reviewed_comparison = compare(task_scope, True, path=path, topics=topics) if review is not None else None
-    tiers = {peer['id']: peer for peer in (reviewed_comparison or {}).get('peers', [])}
+    comparison = compare(task_scope, True, path=path, topics=topics) if task_scope else None
+    review = comparison['analysis'] if comparison else None
+    tiers = {peer['id']: peer for peer in (comparison or {}).get('peers', [])}
     reviewed_subjects = {}
     for match in (review or {}).get('matches', []):
         for identity in match['subjects']:
             reviewed_subjects.setdefault(identity, []).append(match)
-    configs = {task['id']: task_config(task['id'], path) or {} for task in task_records}
     primary = configs[task_scope['id']].get('topic', task_scope['topic']) if task_scope else ''
     task_topics = {primary, *task_scope['relatedTopics']} if task_scope else set()
     task_indicators = {row['id']: row['label'] for row in (task_scope['criteria'] + task_scope['metrics'])} if task_scope else {}
-    formal = ic_topic_scope.names()
-    options = {'topics': [{'id': key, 'name': name} for key, name in formal.items()],
-               'tasks': [{'id': task['id'], 'title': task['title']} for task in task_records],
-               'organization': catalog.get(filters.get('organization'), {}).get('name', ''),
-               'material': selected_material.get('title', ''),
-               'regions': sorted({region for row in catalog.values() if row['id'] in domestic and row['kind'] != 'person'
-                                  for city in [row['city']]
-                                  for region in (city, row.get('province') or REGIONS.get(city)) if region})}
-    active = {key: value for key, value in filters.items() if value}
-    if not active:
-        return {'options': options, 'groups': {}, 'relax': [], 'recommendations': []}
-    evidence_by_topic = {}
-    for task in [task_scope] if task_scope else task_records:
-        config = configs[task['id']]
-        if not config.get('owners'):
-            continue
-        result = reviewed_comparison or compare(task, True, path=path, topics=topics)
-        for owner in result['owners']:
-            for indicator in result['indicators']:
-                cells = owner['matrix'][indicator['id']]
-                failed = next((cell for cell in cells if cell['status'] in ('同口径未达标', '缺口')
-                               and cell['evidence']['grade'] in ('A', 'B')), None)
-                satisfied = any(cell['status'] in ('同口径达标', '优势') for cell in cells)
-                if failed and not satisfied:
-                    evidence_by_topic.setdefault(config.get('topic', task['topic']), []).append({
-                        'text': f"讨论如何验证或补齐{indicator['label']}。", 'origin': '同向队伍对照',
-                        'taskId': task['id'], 'url': failed['evidence']['url'],
-                    })
+    options['indicators'] = (comparison or {}).get('indicators', [])
+    if comparison:
+        options['taskGoal'] = comparison['task']['question']
+    current_indicators = {item['id']: item['label'] for item in options['indicators']}
+    selected = filters.get('indicator', '')
+    focus = next((item for item in (comparison or {}).get('decisions', []) if item['id'] == selected), None)
+    if selected and not focus:
+        return {'options': options, 'groups': {}, 'relax': ['indicator'], 'recommendations': []}
+    offers = {offer['id']: offer for offer in focus['offers']} if focus else {}
+    suggestions = {}
+    if task_scope:
+        from src import judgment_team_fit
+        suggestions = judgment_team_fit.for_visit(task_scope, configs[task_scope['id']], catalog,
+                                                  evidence, indexed, selected, path)
+    # An exploratory search must not borrow a different task's open questions.
+    questions = ic_visits.task_questions(comparison, selected) if comparison else {}
     keyword = filters.get('keyword', '').casefold()
     capability = filters.get('capability', '').casefold()
     recommendations = ic_topic_scope.recommend(keyword, '', capability)
     recommended = {row['id'] for row in recommendations if row['score'] >= 5}
     keyword_topics = {row['id'] for row in ic_topic_scope.recommend(keyword) if row['score'] >= 5} if capability else recommended
-    contacts = contact_records(path)
+    contacts = contact_records(path, as_of)
     buckets = {'priority': [], 'potential': [], 'other': []}
     relax = set()
     for row in catalog.values():
-        if row['id'] not in domestic or row['collaborationScope'] == 'parent':
+        if row['id'] not in eligible:
             continue
         topic_ids = set(row['topics'])
         review_matches = reviewed_subjects.get(row['id'], [])
         local_review = review is not None
-        if local_review and row['id'] not in tiers:
+        suggestion = suggestions.get(row['id'])
+        suggestion_keys = ic_topic_scope.source_keys(suggestion['source']['url']) if suggestion else set()
+        if local_review and row['id'] not in tiers and not suggestion:
             continue
         review_keys = {key for match in review_matches for key in ic_topic_scope.source_keys(match['source']['url'])}
         material = evidence[row['id']]
-        work_rows = material['results']
-        related = affiliations(row, catalog, parent_names)
-        identity_text = ' '.join([row['name'], *row['aliases'], row.get('affiliation') or '',
-                                  *(name for member in related for name in [member['name'], *member['aliases']])]).casefold()
+        work_rows = ic_collaborations.visit_works(material)
         direction = filters.get('direction', '')
         chosen_topics = (TRACKS[direction] if direction in TRACKS else {direction}) if direction else recommended or topic_ids
-        cities = {place for member in [row, *related] for place in
-                  (member['city'], member.get('province') or REGIONS.get(member['city'])) if place}
-        unit_type = next((kind for member in [row, *related] if
-                          (kind := member.get('unitType') or UNIT_TYPES.get(member['id']))), '')
-        if unit_type == 'enterprise':
-            unit_type = 'company'
+        cities, unit_type, related, failed = visit_location(row, catalog, parent_names, filters)
+
+        def topic_ids_for(work):
+            # A general news roundup must not transfer every direction to all cited papers.
+            linked = list(work.get('formalTopics', ()))
+            for link in work.get('materialLinks', ()):
+                if link['kind'] == 'paper' or link['title'] == work['title']:
+                    linked.extend(sorted(event_links.get(link['id'], ())))
+            return list(dict.fromkeys(linked))
 
         def work_matches(work, omit=''):
             work_topics = {work['topic']} if work.get('topic') else set(work.get('topics', []))
             if not work_topics and len(topic_ids) == 1 and not row.get('recordBasis'):
                 work_topics = topic_ids
+            linked = topic_ids_for(work)
             terms = ' '.join([work['title'], work.get('route', ''), work.get('stage') or '', work['reason'],
+                              work.get('visitTitle', ''), work.get('visitContext', ''),
+                              *(formal.get(k) or emerging.get(k, '') for k in linked),
                               *(task_indicators[key] for key in work.get('supports', []) if key in task_indicators),
                               *work.get('evaluation', {}).values()]).casefold()
             supported = (set(work.get('supports', [])) | set(work.get('values', {})) |
                          {item['metricId'] for item in work.get('measurements', [])})
             complement = work.get('relation') == 'complementary' and work['grade'] in ('A', 'B')
-            linked_topics = set(work['formalTopics']) if 'formalTopics' in work and direction in formal else (
-                set(work.get('formalTopics', ())) | work_topics)
+            linked_topics = set(linked) if 'formalTopics' in work and direction in formal else set(linked) | work_topics
             task_match = (not task_scope or bool(linked_topics & task_topics) and
                           (task_scope['id'].startswith('local-') or bool(task_indicators.keys() & supported or complement)))
             if local_review:
                 task_match = (work.get('taskId') == task_scope['id'] or
                               any(review_keys & ic_topic_scope.source_keys(source['url']) for source in work['sources']))
+            proposed = bool(suggestion_keys) and work['grade'] in ('A', 'B') and any(
+                suggestion_keys & ic_topic_scope.source_keys(source['url']) for source in work['sources'])
+            if proposed:
+                task_match = True
+            elif selected and omit != 'indicator':
+                offer = offers.get(row['id'])
+                if not offer or not any(ic_topic_scope.source_keys(offer['workUrl']) &
+                                        ic_topic_scope.source_keys(s['url']) for s in work['sources']):
+                    return False
+                task_match = True
             restrict_material = bool(material_id and omit != 'material')
             material_match = (not restrict_material or row['id'] in material_subjects and (
                 any(link['id'] == material_id for link in work.get('materialLinks', ())) or
@@ -1063,76 +1326,88 @@ def survey(filters, path=None, topics=None, as_of=None):
                                                      for source in work['sources']))
             ))
             direction_topics = material_topics & linked_topics if restrict_material else linked_topics
+            direction_match = not (direction or recommended) or bool(chosen_topics & direction_topics)
+            # An affiliation alone says nothing about the subject of this work.
+            direct = matches_term(keyword, terms)
+            if not direction and (keyword or capability):
+                # An inferred topic may miss a direct hit (e.g. LLM inference on HBM).
+                direction_match |= direct
+            if direction in TRACKS and work.get('visitTrack'):
+                direction_match = work['visitTrack'] == direction
+            if work.get('visitStudy') and restrict_material:
+                if (ic_collaborations.study_id(selected_material.get('url', '')) == work['visitStudy']
+                        and not any(ic_collaborations.matches(selected_material['url'], source)
+                                    for partner in material['partners'] for source in partner['sources']
+                                    if source.get('studyId') == work['visitStudy'])):
+                    return False
             return (work['sources'] and (omit == 'task' or task_match) and
                     material_match and
-                    (omit == 'direction' or not (direction or recommended) or bool(chosen_topics & direction_topics)) and
-                    (omit == 'keyword' or matches_term(keyword, identity_text) or matches_term(keyword, terms)
-                     or bool(keyword_topics & chosen_topics & linked_topics)) and
+                    (omit == 'direction' or direction_match) and
+                    (omit == 'keyword' or direct or
+                     (not work.get('visitStudy') and bool(keyword_topics & chosen_topics & linked_topics))) and
                     (omit == 'capability' or matches_capability(capability, work, terms)))
 
-        checks = {
-                  'regions': not filters.get('regions') or bool(cities.intersection(filters['regions'])),
-                  'types': not filters.get('types') or unit_type in filters['types'],
-                  'scopes': not filters.get('scopes') or row['collaborationScope'] in filters['scopes'],
-                  'organization': not filters.get('organization') or any(member['id'] == filters['organization'] for member in related),
-                  'subject': not filters.get('subject') or row['id'] == filters['subject']}
-        failed = [key for key, passed in checks.items() if not passed]
         relevant = [work for work in work_rows if work_matches(work)]
         if failed or not relevant:
             if len(failed) == 1 and relevant:
                 relax.update(failed)
             if not failed:
-                relax.update(key for key in ('task', 'direction', 'keyword', 'capability', 'material') if filters.get(key)
+                relax.update(key for key in ('task', 'indicator', 'direction', 'keyword', 'capability', 'material') if filters.get(key)
                              and any(work_matches(work, key) for work in work_rows))
             continue
-        relevant_topics = list(dict.fromkeys(topic for work in relevant for topic in work.get('formalTopics', ())))
+        relevant_topics = list(dict.fromkeys(topic for work in relevant for topic in topic_ids_for(work)))
         relevant_sources = {key for work in relevant for source in work['sources']
                             for key in ic_topic_scope.source_keys(source['url'])}
-        substantive = [partner for partner in material['partners']
-                       if partner['ai'] and partner['topic'] in relevant_topics and
-                       (not (capability or material_id) or any(ic_topic_scope.source_keys(source['url']) & relevant_sources
-                                                              for source in partner['sources']))]
-        strong = next(((work, venue) for work in relevant if work['year'] >= as_of.year - 2
-                       for venue in [work.get('venue') or VENUE_EVIDENCE.get(row['id'], '')]
-                       if any(marker == venue.upper() or marker in venue.upper().split() for marker in VENUES)
-                       and (work.get('venue') or 'DATE' in work['reason'] or row['id'] == 'review-rtl-hbm-ime-cas')), None)
         latest = max(relevant, key=lambda item: item['date'], default=None)
         ranked = sorted(relevant, key=lambda item: (item['grade'] == 'A', item['grade'] == 'B', item['date']), reverse=True)
-        lead = (ranked or [None])[0]
-        if substantive:
-            group, sources = 'priority', substantive[0]['sources']
-            reason = f"与{substantive[0]['name']}有{substantive[0]['form']}依据"
-        elif strong and row.get('recordBasis') != 'bibliographic':
-            work, venue = strong
-            group, sources = 'potential', work['sources']
-            reason = f"近三年有 {venue} 成果，库内未见相关实质 AI 合作"
-        elif (science := next((work for work in relevant if work['year'] >= as_of.year - 2 and
-                              work['grade'] in ('A', 'B') and work.get('science')), None)):
-            group, sources = 'potential', science['sources']
-            reason = '有近三年的' + SCIENCE_BASIS[science['science']] + '依据，库内未见相关实质 AI 合作'
-        elif lead and lead['grade'] in ('A', 'B'):
-            group, sources = 'potential', lead['sources']
-            reason = f"可围绕「{lead['title']}」所覆盖的能力开展对接"
-        else:
-            group, sources = 'other', lead['sources'] if lead else []
-            reason = '有匹配的论文署名，宜先核实作者分工和可合作范围' if row.get('recordBasis') else lead['reason']
-        if local_review:
-            peer = tiers[row['id']]
-            group, reason, sources = peer['tier'], peer['tierReason'], lead['sources']
+        lead = ranked[0]
         issue_topics = [key for key in relevant_topics if not (direction or recommended) or key in chosen_topics]
-        issues = [issue for key in issue_topics for issue in evidence_by_topic.get(key, [])][:1]
-        follow_up = next((topic_map[key] for key in issue_topics if key in topic_map and topic_map[key].get('follow_up')), None)
-        if follow_up:
-            issues.append({'text': follow_up['follow_up'], 'origin': '专题待验证事项', 'topic': follow_up['id']})
-        if latest:
-            issues.append({'text': f"核对{latest['title']}的验证条件、进展和可共享资料。",
-                           'origin': '对象最新进展', 'url': (latest['sources'] or [{}])[0].get('url')})
+        eligible_topics = set(issue_topics)
+        if direction in emerging or not direction:
+            eligible_topics.update(relevant_topics)
+        if direction in TRACKS:
+            eligible_topics.update(topic for work in relevant if work.get('visitTrack') == direction
+                                   for topic in work['formalTopics'])
+        if task_scope:
+            eligible_topics &= task_topics
+        group, reason, sources = ic_visits.qualify(row, material['partners'], ranked, eligible_topics, as_of,
+                                                   bool(capability or material_id or selected or task_scope or keyword or direction in emerging))
+        proof = sources[0] if group == 'priority' and sources[0].get('studyId') else None
+        if proof:
+            proof_keys = {s['studyId'] for s in sources if s.get('studyId')}
+            ranked = [w for w in ranked if w.get('visitStudy') in proof_keys]
+            ranked.sort(key=lambda work: work.get('visitStudy') != proof['studyId'])
+            lead = ranked[0]
+            relevant_sources = {key for source in lead['sources'] for key in ic_topic_scope.source_keys(source['url'])}
+        issues = [item for item in questions.get(row['id'], ())
+                  if ic_topic_scope.source_keys(item['workUrl']) & relevant_sources][:1]
+        if suggestion and not suggestion_keys.intersection(relevant_sources):
+            suggestion = None
+        if suggestion:
+            issues.insert(0, {'text': suggestion['check'], 'origin': '任务分工待核实',
+                              'url': suggestion['source']['url'], 'grade': suggestion['source']['grade']})
+        if proof:
+            issues.append({'text': proof['question'], 'origin': 'AI 合作论文',
+                           'url': proof['url'], 'grade': proof['grade']})
+        if not proof and not selected and (follow_up := ic_visits.follow_up_for(
+                issue_topics, topic_map, [lead], {key for source in lead['sources']
+                                                 for key in ic_topic_scope.source_keys(source['url'])})):
+            issues.append(follow_up)
+        if proof and len(issues) < 2:
+            issues.append({'text': '双方分别负责哪一部分？哪些代码、数据或测试条件可以用来做一次联合复测？',
+                           'origin': '合作分工', 'url': proof['bylineUrl'], 'grade': proof['grade']})
+        if not proof and latest and len(issues) < 3:
+            prompt = ('目前验证到了哪一步？哪些原始记录可以共享？' if latest['grade'] in ('A', 'B')
+                      else '中提到的工作与贵方有何关联？能否核实参与情况？')
+            issues.append({'text': f"「{latest['title']}」{prompt}",
+                           'origin': '对象最新进展', 'url': latest['sources'][0]['url'], 'grade': latest['grade']})
         if len(issues) == 1 and latest and lead and latest is not lead:
-            issues.append({'text': f"核对{lead['title']}能支撑的对接范围。",
-                           'origin': '代表成果', 'url': lead['sources'][0]['url']})
+            issues.append({'text': f"「{lead['title']}」中有哪些条件或方法可用于联合验证？",
+                           'origin': '代表成果', 'url': lead['sources'][0]['url'], 'grade': lead['grade']})
         elif len(issues) == 1 and lead:
-            issues.append({'text': '确认开展联合复现所需的测试脚本、数据和平台是否可共享。',
-                           'origin': '代表成果', 'url': lead['sources'][0]['url']})
+            issues.append({'text': ic_visits.question_for_work(lead),
+                           'origin': '代表成果' if lead['grade'] in ('A','B') else '待核实线索',
+                           'url': lead['sources'][0]['url'], 'grade': lead['grade']})
         people = [{'id': person['id'], 'name': person['name']} for person in catalog.values()
                   if person['kind'] == 'person' and person.get('parentId') == row['id'] and
                   (not material_id or person['id'] in material_subjects)]
@@ -1141,11 +1416,15 @@ def survey(filters, path=None, topics=None, as_of=None):
             if (not direction or chosen_topics.intersection(person['topics'])) and
             (not material_id or person['id'] in material_subjects)
         ][:3]
-        task_evidence = [work for work in relevant if not task_scope or
+        task_evidence = [work for work in ranked if not task_scope or
                          work.get('taskId', task_scope['id']) == task_scope['id']]
         matched = {key for work in task_evidence for key in [*work.get('supports', []), *work.get('values', {})]}
         limited = set()
         limited.update(match['indicator'] for match in review_matches)
+        if suggestion:
+            limited.update(link['indicator'] for link in suggestion['links'])
+        if selected and row['id'] in offers:
+            (limited if offers[row['id']]['limited'] else matched).add(selected)
         for metric in task_scope['metrics'] if task_scope else []:
             key = metric['id']
             for work in task_evidence:
@@ -1157,24 +1436,32 @@ def survey(filters, path=None, topics=None, as_of=None):
                         limited.add(key)
                     else:
                         matched.add(key)
-        matched_indicators = [label for key, label in task_indicators.items() if key in matched]
-        limited_indicators = [label for key, label in task_indicators.items() if key in limited - matched]
+        # Related methods can be useful without matching any of the task's configured indicators.
+        matched_indicators = [label for key, label in current_indicators.items() if key in matched and (not selected or selected == key)]
+        limited_indicators = [label for key, label in current_indicators.items() if key in limited - matched and (not selected or selected == key)]
         match_detail = [{'title': work['title'], 'reason': work['reason'], 'role': work.get('role', ''),
-                         'formalTopics': work.get('formalTopics', []), 'materialId': work.get('materialId'),
-                         'sources': work['sources'], 'benchmarks': work.get('benchmarks', [])} for work in ranked[:2]]
+                         **({'stage': work.get('stage', ''), 'grade': work['grade']} if proof else {}),
+                         **({'studyId': work['visitStudy']} if work.get('visitStudy') else {}),
+                         'formalTopics': topic_ids_for(work), 'materialId': work.get('materialId'),
+                         'sources': work['sources'], 'benchmarks': work.get('benchmarks', [])}
+                        for work in (ranked if proof else ranked[:2])]
         buckets[group].append({'id': row['id'], 'name': row['name'], 'unit': row.get('affiliation') or
                                catalog.get(row.get('parentId'), {}).get('name', ''),
                                'publicationUnit': catalog.get(row.get('publicationInstitutionId'), {}).get('name', ''),
                                'scope': row['collaborationScope'], 'matchedIndicators': matched_indicators,
                                'limitedIndicators': limited_indicators,
                                'matchedWorks': match_detail, 'city': row['city'], 'unitType': unit_type, 'people': people,
+                               'regions': sorted(cities), 'organizationIds': [parent['id'] for parent in related],
                                'publicationPeople': publication_authors,
                                'reason': reason, 'sources': sources, 'issues': issues,
+                               'taskTitle': comparison['task']['title'] if comparison else '',
+                               'taskFit': ('建议核实分工　' + suggestion['role'] if suggestion
+                                           else tiers.get(row['id'], {}).get('tierReason', '')),
                                'latest': latest['date'] if latest else '', 'contact': contacts.get(row['id'], contact_status(None, as_of))})
-    for bucket in buckets.values():
-        bucket.sort(key=lambda item: (max(({'A': 3, 'B': 2, 'C': 1}.get(source.get('grade'), 0)
-                                           for source in item['sources']), default=0), item['latest']), reverse=True)
-    return {'options': options, 'groups': buckets, 'relax': sorted(relax or active.keys()),
+    for tier, bucket in buckets.items():
+        bucket.sort(key=lambda item: (2 if item['matchedIndicators'] else 1 if item['limitedIndicators'] else 0,
+                                      ic_visits.visit_order(item, tier)), reverse=True)
+    return {'options': options, 'groups': buckets, 'relax': sorted(relax) if not any(buckets.values()) else [],
             'taskAnalysis': {'references': len(review['matches'])} if review is not None else None,
             'recommendations': recommendations}
 

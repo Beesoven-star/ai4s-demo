@@ -1,0 +1,796 @@
+[
+  {
+    "title": "QiMeng-TheoremV：面向大规模 RTL 的形式验证",
+    "url": "https://arxiv.org/html/2611.36857v1",
+    "date": "2026-11-27",
+    "bylineUrl": "https://arxiv.org/html/2611.36857v1",
+    "reviewedOn": "2026-12-17",
+    "topics": [
+      "rtl"
+    ],
+    "track": "design",
+    "aiUse": "用智能体和定理证明检查大规模 RTL 设计是否符合参考模型。第一作者同时署名中国科大和处理器芯片实验室。",
+    "question": "能否挑一个验证失败的模块，展示怎样定位是参考模型还是硬件实现出了问题？",
+    "parties": [
+      {
+        "id": "ict-processors-lab",
+        "author": "Chongxiao Li",
+        "affiliation": "State Key Lab of Processors, Institute of Computing Technology, Chinese Academy of Sciences"
+      },
+      {
+        "id": "task-ustc-chenrui-cao",
+        "author": "Chenrui Cao",
+        "affiliation": "University of Science and Technology of China / State Key Lab of Processors, ICT, CAS"
+      }
+    ]
+  },
+  {
+    "title": "TokenStack：异构 HBM-PIM 架构与运行时",
+    "url": "https://arxiv.org/html/2605.05639v2",
+    "date": "2026-08-12",
+    "bylineUrl": "https://arxiv.org/html/2605.05639v2",
+    "reviewedOn": "2026-12-17",
+    "topics": [
+      "hbm",
+      "pim"
+    ],
+    "track": "compute",
+    "aiUse": "共同研究用高带宽存储和存内计算加速大模型推理。第二版列出双方署名，性能结果来自仿真。",
+    "question": "能否给出固定模型和批量下的仿真配置，并说明哪些环节还需要上板验证？",
+    "parties": [
+      {
+        "id": "task-pku-guangyu-sun",
+        "author": "Guangyu Sun",
+        "affiliation": "Peking University, Beijing, China"
+      },
+      {
+        "id": "ict-cas",
+        "author": "Xueqi Li",
+        "affiliation": "Institute of Computing Technology, Chinese Academy of Sciences, Beijing, China"
+      }
+    ]
+  },
+  {
+    "title": "AgenticPD · 分阶段优化芯片物理设计",
+    "url": "https://arxiv.org/html/2607.04758v2",
+    "date": "2026-07-08",
+    "bylineUrl": "https://arxiv.org/html/2607.04758v2",
+    "reviewedOn": "2026-12-17",
+    "topics": [
+      "eda-physical"
+    ],
+    "track": "design",
+    "aiUse": "用智能体分阶段调整芯片物理设计参数，观察前一阶段的决定怎样影响后续结果。第二版列出双方署名。",
+    "question": "能否用一个设计展示智能体怎样根据布局结果调整布线参数，并与固定参数作对照？",
+    "parties": [
+      {
+        "id": "seu-ic-school",
+        "author": "Zijin Cheng",
+        "affiliation": "School of Integrated Circuits, Southeast University / National Center of Technology Innovation for EDA"
+      },
+      {
+        "id": "reviewed-A5062800747",
+        "author": "Tsung-Yi Ho",
+        "affiliation": "Department of Computer Science and Engineering, The Chinese University of Hong Kong"
+      }
+    ]
+  },
+  {
+    "title": "FlightLLM: Efficient Large Language Model Inference with a Complete Mapping Flow on FPGAs",
+    "url": "https://doi.org/10.1145/3626202.3637562",
+    "date": "2024-04-01",
+    "bylineUrl": "https://nicsefc.ee.tsinghua.edu.cn/nics_file/pdf/3fa036e2-0d62-45c4-81e2-20d9b7189504.pdf#page=1",
+    "reviewedOn": "2026-12-17",
+    "topics": [
+      "hbm"
+    ],
+    "track": "compute",
+    "aiUse": "联合研究大模型从算子映射到 FPGA 推理的完整流程，涉及高带宽存储的使用。",
+    "question": "能否固定模型、精度和输入长度，展示 FPGA 端到端推理的实测带宽和时延？",
+    "parties": [
+      {
+        "id": "reviewed-thu-nics-efc",
+        "author": "Shulin Zeng",
+        "affiliation": "Tsinghua University / Infinigence-AI"
+      },
+      {
+        "id": "reviewed-A5015946486",
+        "author": "Guohao Dai",
+        "affiliation": "Shanghai Jiao Tong University / Infinigence-AI"
+      }
+    ]
+  },
+  {
+    "title": "Multi-Scale Feature Refinement Network for Lithography Hotspot Detection",
+    "url": "https://doi.org/10.1145/3815196",
+    "date": "2026-11-02",
+    "bylineUrl": "https://api.crossref.org/works/10.1145/3815196",
+    "reviewedOn": "2026-12-17",
+    "topics": [
+      "process"
+    ],
+    "track": "design",
+    "aiUse": "用多尺度特征网络识别版图中的光刻热点，重点处理容易错判的样本。",
+    "question": "能否拿一组难判版图，对比模型与原有方法的漏检和误报？",
+    "parties": [
+      {
+        "id": "gdut-ic-school",
+        "author": "Peng Gao",
+        "affiliation": "School of Integrated Circuits, Guangdong University of Technology"
+      },
+      {
+        "id": "seu-ic-school",
+        "author": "Ziran Zhu",
+        "affiliation": "School of Integrated Circuits, Southeast University"
+      }
+    ]
+  },
+  {
+    "title": "HaVen-Agent: Enhancing Hallucination-Mitigated Verilog Code Generation Aligned with HDL Engineers through Code Repair and Multi-Agent Orchestration",
+    "url": "https://doi.org/10.1145/3856825",
+    "date": "2026-10-28",
+    "bylineUrl": "https://api.crossref.org/works/10.1145/3856825",
+    "reviewedOn": "2026-12-17",
+    "topics": [
+      "rtl"
+    ],
+    "track": "design",
+    "aiUse": "用大模型生成 Verilog 代码，研究怎样减少模型误解需求和生成错误逻辑。",
+    "question": "能否用同一份电路需求展示生成的代码、失败用例和修正后的仿真结果？",
+    "parties": [
+      {
+        "id": "zju-software-tech",
+        "author": "Fu Teng",
+        "affiliation": "School of Software Technology, Zhejiang University"
+      },
+      {
+        "id": "sjtu-intelligent-computing",
+        "author": "Pengju Liu",
+        "affiliation": "Intelligent Computing Research Group, Shanghai Jiao Tong University"
+      },
+      {
+        "id": "biblio-I4391012619",
+        "author": "Chen Nie",
+        "affiliation": "Shanghai Jiao Tong University"
+      },
+      {
+        "id": "sjtu-computer-science",
+        "author": "Cheng Zou",
+        "affiliation": "School of Computer Science, Shanghai Jiao Tong University"
+      },
+      {
+        "id": "sjtu-global-college",
+        "author": "Ruitong An",
+        "affiliation": "Global College, Shanghai Jiao Tong University"
+      }
+    ]
+  },
+  {
+    "title": "Constraint-aware HLS optimization via LLM-based multi-role agent with iterative reflexion",
+    "url": "https://doi.org/10.1145/3849869",
+    "date": "2026-10-19",
+    "bylineUrl": "https://api.crossref.org/works/10.1145/3849869",
+    "reviewedOn": "2026-12-17",
+    "topics": [
+      "eda-physical"
+    ],
+    "track": "design",
+    "aiUse": "用多个大模型智能体根据实际综合结果反复调整高级综合参数，兼顾性能和资源上限。",
+    "question": "在固定资源预算下，能否对比人工调参和智能体调参各自需要的综合次数？",
+    "parties": [
+      {
+        "id": "hit-school-ee",
+        "author": "Delang Chen",
+        "affiliation": "School of Electrical Engineering and Automation, Harbin Institute of Technology"
+      },
+      {
+        "id": "hit-school-cs",
+        "author": "Jizhou Luo",
+        "affiliation": "School of Computer Science and Technology, Harbin Institute of Technology"
+      },
+      {
+        "id": "hit-school-mse",
+        "author": "Zhongli Liu",
+        "affiliation": "School of Materials Science and Engineering, Harbin Institute of Technology"
+      }
+    ]
+  },
+  {
+    "title": "SHyLA: 3D-Stacked NVM-DRAM Hybrid LLM-Inference Architecture Exploiting Data and Memory Heterogeneity",
+    "url": "https://doi.org/10.1109/isca66397.2026.00058",
+    "date": "2026-06",
+    "bylineUrl": "https://he-liu-ooo.github.io/files/papers/isca2026-shyla-paper.pdf#page=1",
+    "reviewedOn": "2026-12-17",
+    "topics": [
+      "memory-devices"
+    ],
+    "track": "compute",
+    "aiUse": "把大模型推理中的参数和缓存放在不同类型的存储器上，研究长上下文的容量与带宽限制。",
+    "question": "上下文变长后，哪些数据搬运最耗时？能否展示相同容量下的推理时延对照？",
+    "parties": [
+      {
+        "id": "ic-unit-990033c43cec25",
+        "author": "Liu He",
+        "affiliation": "Department of Electronic Engineering, Tsinghua University, Beijing, China"
+      },
+      {
+        "id": "biblio-I2250955327",
+        "author": "Guowei Zhang",
+        "affiliation": "Huawei Technologies Co., Ltd."
+      }
+    ]
+  },
+  {
+    "title": "SparseMap: A Sparse CNN Mapping Framework Tailored for Streaming Coarse-grained Reconfigurable Array",
+    "url": "https://doi.org/10.1145/3830473",
+    "date": "2026-12-09",
+    "bylineUrl": "https://api.crossref.org/works/10.1145/3830473",
+    "reviewedOn": "2026-12-17",
+    "topics": [
+      "ai-accelerators"
+    ],
+    "track": "compute",
+    "aiUse": "把稀疏卷积神经网络映射到流式可重构阵列，研究如何减少配置和数据调度开销。",
+    "question": "在同一模型上改变稀疏度后，配置时间和端到端时延各会怎样变化？",
+    "parties": [
+      {
+        "id": "ustc-school-ic",
+        "author": "Xiaobing Ni",
+        "affiliation": "School of Integrated Circuits, University of Science and Technology of China"
+      },
+      {
+        "id": "ic-unit-9dba5dac66fff4",
+        "author": "Mengke Ge",
+        "affiliation": "Institute of Artificial Intelligence, Hefei Comprehensive National Science Center"
+      }
+    ]
+  },
+  {
+    "title": "DuoPIM: RRAM–DRAM Hybrid PIM Acceleration for Flexible-Batch LLM Decoding",
+    "url": "https://doi.org/10.1109/tcad.2025.3648674",
+    "date": "2026-09",
+    "bylineUrl": "https://api.crossref.org/works/10.1109/tcad.2025.3648674",
+    "reviewedOn": "2026-12-17",
+    "topics": [
+      "pim",
+      "memory-devices",
+      "ai-accelerators"
+    ],
+    "track": "compute",
+    "aiUse": "研究用 RRAM 和 DRAM 混合存内计算加速大模型解码，重点比较不同批量下的表现。",
+    "question": "从单请求切换到多请求时，怎样分配两类存储的计算量？能否给出逐词解码时延？",
+    "parties": [
+      {
+        "id": "ict-cas",
+        "author": "Xiaotian Sun",
+        "affiliation": "Institute of Computing Technology, Chinese Academy of Sciences"
+      },
+      {
+        "id": "review-rtl-hbm-ime-cas",
+        "author": "Chunmeng Dou",
+        "affiliation": "Institute of Microelectronics, Chinese Academy of Sciences"
+      }
+    ]
+  },
+  {
+    "title": "General Purpose Deep Learning Accelerator Based on Bit Interleaving",
+    "url": "https://doi.org/10.1109/tcad.2023.3342728",
+    "date": "2024-05",
+    "bylineUrl": "https://api.crossref.org/works/10.1109/tcad.2023.3342728",
+    "reviewedOn": "2026-12-17",
+    "topics": [
+      "ai-accelerators"
+    ],
+    "track": "compute",
+    "aiUse": "研究用比特交织减少深度神经网络计算中的冗余，并设计相应的加速器。",
+    "question": "对同一网络关闭比特交织后，计算量、吞吐和能耗分别有什么变化？",
+    "parties": [
+      {
+        "id": "ict-processors-lab",
+        "author": "Hang Lu",
+        "affiliation": "State Key Laboratory of Processors, Institute of Computing Technology, Chinese Academy of Sciences, Beijing, China"
+      },
+      {
+        "id": "gap-unit-4891ca394213062e50d5fba1",
+        "author": "Liang Chang",
+        "affiliation": "School of Information and Communication Engineering, University of Electronic Science and Technology of China, Chengdu, China"
+      }
+    ]
+  },
+  {
+    "title": "An Area-Efficient Lookup-Table -Based eDRAM Digital CIM Macro for Neural Network Inference",
+    "url": "https://doi.org/10.1109/jssc.2025.3595012",
+    "date": "2026-04",
+    "bylineUrl": "https://api.crossref.org/works/10.1109/jssc.2025.3595012",
+    "reviewedOn": "2026-12-17",
+    "topics": [
+      "pim"
+    ],
+    "track": "compute",
+    "aiUse": "针对神经网络推理，用查找表实现 eDRAM 数字存内计算，研究怎样降低运算电路占用的面积。",
+    "question": "在相同推理精度下，查找表节省的面积和额外访存开销各有多大？",
+    "parties": [
+      {
+        "id": "ic-unit-990033c43cec25",
+        "author": "Yifan He",
+        "affiliation": "Department of Electronic Engineering, Tsinghua University, Beijing, China"
+      },
+      {
+        "id": "review-rtl-hbm-ime-cas",
+        "author": "Jinshan Yue",
+        "affiliation": "Institute of Microelectronics of the Chinese Academy of Sciences, Beijing, China"
+      }
+    ]
+  },
+  {
+    "title": "A Multiply-Less Approximate SRAM Compute-In-Memory Macro for Neural-Network Inference",
+    "url": "https://doi.org/10.1109/jssc.2024.3433417",
+    "date": "2025-02",
+    "bylineUrl": "https://api.crossref.org/works/10.1109/jssc.2024.3433417",
+    "reviewedOn": "2026-12-17",
+    "topics": [
+      "pim",
+      "memory-devices"
+    ],
+    "track": "compute",
+    "aiUse": "针对神经网络推理，研究用近似运算替代 SRAM 存内计算中的乘法。",
+    "question": "能否给出同一网络采用近似计算前后的准确率和能耗对照？",
+    "parties": [
+      {
+        "id": "gap-unit-7430531f41f758b0779568db",
+        "author": "Yuan Wang",
+        "affiliation": "School of Integrated Circuits, Peking University, Beijing, China"
+      },
+      {
+        "id": "ic-unit-990033c43cec25",
+        "author": "Yifan He",
+        "affiliation": "Department of Electronic Engineering, Tsinghua University, Beijing, China"
+      },
+      {
+        "id": "review-rtl-hbm-ime-cas",
+        "author": "Jinshan Yue",
+        "affiliation": "Institute of Microelectronics of the Chinese Academy of Sciences, Beijing, China"
+      }
+    ]
+  },
+  {
+    "title": "Interpretable CNN-Based Lithographic Hotspot Detection Through Error Marker Learning",
+    "url": "https://doi.org/10.1109/tcad.2024.3468016",
+    "date": "2025-03",
+    "bylineUrl": "https://api.crossref.org/works/10.1109/tcad.2024.3468016",
+    "reviewedOn": "2026-12-17",
+    "topics": [
+      "process"
+    ],
+    "track": "design",
+    "aiUse": "用卷积神经网络学习版图上的错误标记，研究怎样解释光刻热点的判定。",
+    "question": "能否用真实版图展示模型标出的错误区域，并与工艺验证结果逐处对照？",
+    "parties": [
+      {
+        "id": "ic-unit-ead7e2e6c740c6",
+        "author": "Haoyang Sun",
+        "affiliation": "School of Computer Science and Technology, Huazhong University of Science and Technology, Wuhan, China"
+      },
+      {
+        "id": "biblio-I4210138186",
+        "author": "Dan Feng",
+        "affiliation": "Wuhan National Laboratory for Optoelectronics, Huazhong University of Science and Technology, Wuhan, China"
+      }
+    ]
+  },
+  {
+    "title": "Theseus: Exploring Efficient Wafer-Scale Chip Design for Large Language Models",
+    "url": "https://doi.org/10.1109/tcad.2025.3566297",
+    "date": "2025-12",
+    "bylineUrl": "https://api.crossref.org/works/10.1109/tcad.2025.3566297",
+    "reviewedOn": "2026-12-17",
+    "topics": [
+      "ai-accelerators"
+    ],
+    "track": "compute",
+    "aiUse": "面向大语言模型研究晶圆级芯片的架构设计，比较不同架构的计算与通信代价。",
+    "question": "同一模型在不同芯片划分下，计算和通信各占多少时间？哪些结果来自仿真？",
+    "parties": [
+      {
+        "id": "thu-school-ic",
+        "author": "Yu Jiang",
+        "affiliation": "School of Integrated Circuits, Tsinghua University, Beijing, China"
+      },
+      {
+        "id": "gap-unit-7430531f41f758b0779568db",
+        "author": "Chenhao Xue",
+        "affiliation": "School of Integrated Circuits, Peking University, Beijing, China"
+      }
+    ]
+  },
+  {
+    "title": "Dynamic Supply Noise Aware Timing Analysis With JIT Machine Learning Integration",
+    "url": "https://doi.org/10.1109/tcad.2023.3342603",
+    "date": "2024-05",
+    "bylineUrl": "https://api.crossref.org/works/10.1109/tcad.2023.3342603",
+    "reviewedOn": "2026-12-17",
+    "topics": [
+      "eda-physical"
+    ],
+    "track": "design",
+    "aiUse": "将即时机器学习用于芯片时序分析，研究动态供电噪声怎样影响时序估计。",
+    "question": "能否用同一批路径比较机器学习估计与电路仿真的误差，并列出最差情况？",
+    "parties": [
+      {
+        "id": "gap-unit-a354af3d70214b487f60b9ad",
+        "author": "Yufei Chen",
+        "affiliation": "College of Information Science and Electronic Engineering, Zhejiang University, Hangzhou, China"
+      },
+      {
+        "id": "gap-unit-7430531f41f758b0779568db",
+        "author": "Zizheng Guo",
+        "affiliation": "School of Integrated Circuits, Peking University, Beijing, China"
+      }
+    ]
+  },
+  {
+    "title": "Customized Retrieval Augmented Generation and Benchmarking for EDA Tool Documentation QA",
+    "url": "https://doi.org/10.1109/tcad.2025.3568776",
+    "date": "2025-12",
+    "bylineUrl": "https://api.crossref.org/works/10.1109/tcad.2025.3568776",
+    "reviewedOn": "2026-12-17",
+    "topics": [
+      "eda-physical"
+    ],
+    "track": "design",
+    "aiUse": "用检索增强生成回答电子设计自动化工具的文档问题，并构建测试集评估回答质量。",
+    "question": "能否用一条真实工具指令展示引用的手册段落，并说明如何识别版本不匹配的回答？",
+    "parties": [
+      {
+        "id": "gap-unit-bcd2a2906cdccabf9a933364",
+        "author": "Yuan Pu",
+        "affiliation": "Department of Computer Science and Engineering, The Chinese University of Hong Kong, Hong Kong, SAR, China"
+      },
+      {
+        "id": "gap-unit-d286a56c0fde384c0de09f8a",
+        "author": "Yuqi Jiang",
+        "affiliation": "College of Integrated Circuits, Zhejiang University, Hangzhou, China"
+      }
+    ]
+  },
+  {
+    "title": "FLAME: Enhancing Functional Coverage in Processor Verification via Large Language Models",
+    "url": "https://doi.org/10.1109/tcad.2026.3666802",
+    "date": "2026-11",
+    "bylineUrl": "https://superpung.github.io/flame/",
+    "reviewedOn": "2026-12-17",
+    "topics": [
+      "rtl"
+    ],
+    "track": "design",
+    "aiUse": "把大模型和功能覆盖率反馈结合起来，为处理器生成测试用例，检查原有测试遗漏的行为。",
+    "question": "用同一款处理器和相同测试时间，哪些原来覆盖不到的行为现在能测到了？",
+    "parties": [
+      {
+        "id": "reviewed-A5100365555",
+        "author": "Junjie Chen",
+        "affiliation": "Tianjin University"
+      },
+      {
+        "id": "biblio-I2250955327",
+        "author": "Zhentao Tang",
+        "affiliation": "Huawei Noah’s Ark Laboratory"
+      }
+    ]
+  },
+  {
+    "title": "LE-Timing: Layout-Aware and Explainable Timing Prediction",
+    "url": "https://doi.org/10.1145/3816027",
+    "date": "2026-11-03",
+    "bylineUrl": "https://api.crossref.org/works/10.1145/3816027",
+    "reviewedOn": "2026-12-17",
+    "topics": [
+      "eda-physical"
+    ],
+    "track": "design",
+    "aiUse": "用机器学习从版图中提取互连信息，预测电路时序并解释误差来源。",
+    "question": "能否挑出几条关键路径，对照版图特征、预测时延和实际时序分析结果？",
+    "parties": [
+      {
+        "id": "ict-processors-lab",
+        "author": "Zidong Du",
+        "affiliation": "State Key Lab of Processors, Institute of Computing Technology Chinese Academy of Sciences"
+      },
+      {
+        "id": "biblio-A5063860382",
+        "author": "Xiaqing Li",
+        "affiliation": "Department of Computer Science and Technology, Beijing Jiaotong University"
+      }
+    ]
+  },
+  {
+    "title": "Fast TDDB Hotspot Detection of Large-Scale BEOL Circuits Using Physics-Informed Central Emphasized CNN",
+    "url": "https://doi.org/10.1145/3812547",
+    "date": "2026-11-03",
+    "bylineUrl": "https://api.crossref.org/works/10.1145/3812547",
+    "reviewedOn": "2026-12-17",
+    "topics": [
+      "process"
+    ],
+    "track": "design",
+    "aiUse": "把物理规律引入卷积网络，预测芯片后端互连中容易发生介质击穿的位置。",
+    "question": "更换布线密度后，模型与数值仿真判定的高风险位置是否一致？漏检集中在哪里？",
+    "parties": [
+      {
+        "id": "ic-unit-dd3415e003615a",
+        "author": "Haibao Chen",
+        "affiliation": "The School of Integrated Circuits, Shanghai Jiao Tong University"
+      },
+      {
+        "id": "reviewed-A5002760019",
+        "author": "Runsheng Wang",
+        "affiliation": "Peking University"
+      }
+    ]
+  },
+  {
+    "title": "A 1.2GHz 12.77GB/s/mm\n                    <sup>2</sup>\n                    3D Two-DRAM-One-Logic Process-Near-Memory Chip for Edge LLM Applications",
+    "url": "https://doi.org/10.1109/isscc49663.2026.11409184",
+    "date": "2026-02-15",
+    "bylineUrl": "https://api.crossref.org/works/10.1109/isscc49663.2026.11409184",
+    "reviewedOn": "2026-12-17",
+    "topics": [
+      "memory-devices",
+      "chiplet",
+      "pim"
+    ],
+    "track": "compute",
+    "aiUse": "研究把两层 DRAM 和一层逻辑芯片堆叠，用近存计算支持端侧大模型。",
+    "question": "能否区分芯片互连带宽实测和大模型端到端推理表现，并提供各自的测试条件？",
+    "parties": [
+      {
+        "id": "biblio-A5063861198",
+        "author": "Chunmeng Dou",
+        "affiliation": "Institute of Microelectronics of the Chinese Academy of Sciences,Beijing,China"
+      },
+      {
+        "id": "biblio-A5100642558",
+        "author": "Ming Liu",
+        "affiliation": "Fudan University,Shanghai,China"
+      }
+    ]
+  },
+  {
+    "title": "RegPlace: Regularity-Aware Placement for Full-System DNN Accelerator Designs",
+    "url": "https://doi.org/10.1109/tcad.2025.3585796",
+    "date": "2026-02",
+    "bylineUrl": "https://www.cse.cuhk.edu.hk/~byu/papers/J158-TCAD2026-RePlace.pdf#page=1",
+    "reviewedOn": "2026-12-17",
+    "topics": [
+      "ai-accelerators"
+    ],
+    "track": "compute",
+    "aiUse": "面向深度神经网络加速器，利用重复模块的规律优化整套芯片的布局。",
+    "question": "更换网络或阵列规模后，规则布局在布线拥塞和时序方面的优势能否保留？",
+    "parties": [
+      {
+        "id": "gap-unit-bcd2a2906cdccabf9a933364",
+        "author": "Jiaxi Jiang",
+        "affiliation": "Department of Computer Science and Engineering, The Chinese University of Hong Kong, Shatin, SAR, Hong Kong"
+      },
+      {
+        "id": "biblio-A5000933188",
+        "author": "Yibo Lin",
+        "affiliation": "School of Integrated Circuits and the Beijing Advanced Innovation Center for Integrated Circuits, Peking University, Beijing, China"
+      }
+    ]
+  },
+  {
+    "title": "HyCTor: A Hybrid CNN-Transformer Network Accelerator With Flexible Weight/Output Stationary Dataflow and Multicore Extension",
+    "url": "https://doi.org/10.1109/tcad.2024.3490173",
+    "date": "2025-05",
+    "bylineUrl": "https://api.crossref.org/works/10.1109/tcad.2024.3490173",
+    "reviewedOn": "2026-12-17",
+    "topics": [
+      "ai-accelerators"
+    ],
+    "track": "compute",
+    "aiUse": "设计同时处理卷积网络和 Transformer 的加速器，研究切换数据流对不同层计算效率的影响。",
+    "question": "在同一混合模型上，切换数据流的开销占多少？扩展到多核后瓶颈出现在哪里？",
+    "parties": [
+      {
+        "id": "ic-unit-990033c43cec25",
+        "author": "Zhenhua Zhu",
+        "affiliation": "Department of Electronic Engineering, Tsinghua University, Beijing, China"
+      },
+      {
+        "id": "biblio-A5067161373",
+        "author": "Zhuoran Song",
+        "affiliation": "School of Electronic Information and Electrical Engineering, Shanghai Jiao Tong University, Shanghai, China"
+      },
+      {
+        "id": "reviewed-A5054897331",
+        "author": "Guanghui He",
+        "affiliation": "Department of Micro-Nano Electronics and the MoE Key Laboratory of Artificial Intelligence, Shanghai Jiao Tong University, Shanghai, China"
+      }
+    ]
+  },
+  {
+    "title": "SMART: Graph Learning-Boosted Subcircuit Matching for Large-Scale Analog Circuits",
+    "url": "https://doi.org/10.1109/tcad.2025.3549701",
+    "date": "2025-10",
+    "bylineUrl": "https://www.cse.cuhk.edu.hk/~byu/papers/J144-TCAD2025-SMART.pdf#page=1",
+    "reviewedOn": "2026-12-17",
+    "topics": [
+      "analog"
+    ],
+    "track": "design",
+    "aiUse": "利用图学习在大规模模拟电路网表里查找相似的子电路，减少匹配耗时。",
+    "question": "换一套模拟电路网表后，怎样判断哪些子电路被漏掉或误配？",
+    "parties": [
+      {
+        "id": "gap-unit-bcd2a2906cdccabf9a933364",
+        "author": "Bei Yu",
+        "affiliation": "Department of Computer Science and Engineering, The Chinese University of Hong Kong, Hong Kong, SAR"
+      },
+      {
+        "id": "biblio-A5022945347",
+        "author": "Tinghuan Chen",
+        "affiliation": "School of Science and Engineering, The Chinese University of Hong Kong (Shenzhan), Shenzhen, Guangdong, China"
+      }
+    ]
+  },
+  {
+    "title": "Fine-Grained Structured Sparse Computing for FPGA-Based AI Inference",
+    "url": "https://doi.org/10.1109/tcad.2024.3524356",
+    "date": "2025-07",
+    "bylineUrl": "https://dai.sjtu.edu.cn/my_file/pdf/22570fa0-ea41-4f21-a376-f43cd77bbf25.pdf#page=1",
+    "reviewedOn": "2026-12-17",
+    "topics": [
+      "ai-accelerators"
+    ],
+    "track": "compute",
+    "aiUse": "通过细粒度结构化剪枝减少神经网络计算量，配合 FPGA 实现推理加速。",
+    "question": "固定模型精度和批量后，剪枝带来的稀疏性有多少转化成了实际推理加速？",
+    "parties": [
+      {
+        "id": "reviewed-A5002760019",
+        "author": "Runsheng Wang",
+        "affiliation": "Peking University, Beijing, China"
+      },
+      {
+        "id": "reviewed-A5100374175",
+        "author": "Chen Zhang",
+        "affiliation": "Shanghai Jiao Tong University, Shanghai, China"
+      }
+    ]
+  },
+  {
+    "title": "HEIRS-PS: Hybrid 3-D RRAM- and SRAM-CIM for Pipelined Sparse Multitask Transformer Acceleration",
+    "url": "https://doi.org/10.1109/tcad.2026.3687152",
+    "date": "2026-11",
+    "bylineUrl": "https://api.crossref.org/works/10.1109/tcad.2026.3687152",
+    "reviewedOn": "2026-12-17",
+    "topics": [
+      "pim",
+      "ai-accelerators"
+    ],
+    "track": "compute",
+    "aiUse": "研究用两类存内计算单元加速稀疏 Transformer 的多任务推理，通过动态分配各层计算量减少流水线等待。",
+    "question": "换一组稀疏度不同的模型后，怎样调整各层的分工？能否对比调整前后的端到端时延？",
+    "parties": [
+      {
+        "id": "biblio-A5008057183",
+        "author": "Jianfei Jiang",
+        "affiliation": "Shanghai Jiao Tong University"
+      },
+      {
+        "id": "biblio-A5100764674",
+        "author": "Xueqing Li",
+        "affiliation": "Tsinghua University"
+      }
+    ]
+  },
+  {
+    "title": "A 28-nm Hybrid-Domain Outer Product-Based Floating-Point SRAM Computing-in-Memory Macro With Logarithm Bit-Width Residual ADC for Edge AI",
+    "url": "https://doi.org/10.1109/jssc.2026.3668132",
+    "date": "2026-08",
+    "bylineUrl": "https://api.crossref.org/works/10.1109/jssc.2026.3668132",
+    "reviewedOn": "2026-12-17",
+    "topics": [
+      "pim",
+      "ai-accelerators"
+    ],
+    "track": "compute",
+    "aiUse": "用浮点存内计算电路支持边缘 AI，论文用 ResNet-18 和 CIFAR-100 检查计算精度对识别结果的影响。",
+    "question": "能否复核同一批图像在软件基线与存内计算方案上的预测差异，并标出误差最大的层？",
+    "parties": [
+      {
+        "id": "biblio-A5053627404",
+        "author": "Jinshan Yue",
+        "affiliation": "Institute of Microelectronics"
+      },
+      {
+        "id": "biblio-A5064865111",
+        "author": "Qirui Chen",
+        "affiliation": "Beijing Institute of Technology"
+      }
+    ]
+  },
+  {
+    "title": "A Multicore Programmable Variable-Precision Near-Memory Accelerator for CNN and Transformer Models",
+    "url": "https://doi.org/10.1109/jssc.2025.3624011",
+    "date": "2026-06",
+    "bylineUrl": "https://ieeexplore.ieee.org/document/11235947/",
+    "reviewedOn": "2026-12-17",
+    "topics": [
+      "ai-accelerators"
+    ],
+    "track": "compute",
+    "aiUse": "设计多核可变精度近存加速器，在同一芯片上验证卷积神经网络和 Transformer 两类模型。",
+    "question": "能否固定输入与精度，分别演示两类模型在同一芯片上的实测时延、访存和能耗？",
+    "parties": [
+      {
+        "id": "biblio-A5076598644",
+        "author": "Yiyang Yuan",
+        "affiliation": "Chinese Academy of Sciences, Institute of Microelectronics, Beijing, China"
+      },
+      {
+        "id": "biblio-A5100697542",
+        "author": "Xiaoran Li",
+        "affiliation": "School of Integrated Circuits and Electronics, Beijing Institute of Technology, Beijing, China"
+      }
+    ]
+  },
+  {
+    "title": "Magnifier: A Chiplet Feature-Aware Test Case Generation Method for Deep Learning Accelerators",
+    "url": "https://doi.org/10.1109/tcad.2025.3528358",
+    "date": "2025-07",
+    "bylineUrl": "https://api.crossref.org/works/10.1109/tcad.2025.3528358",
+    "reviewedOn": "2026-12-17",
+    "topics": [
+      "chiplet",
+      "ai-accelerators"
+    ],
+    "track": "compute",
+    "aiUse": "为多芯粒深度学习加速器生成性能测试用例，研究怎样发现芯粒间通信和任务划分带来的瓶颈。",
+    "question": "能否用同一组测试用例对照仿真和实机，找出性能预测偏差最大的通信模式？",
+    "parties": [
+      {
+        "id": "biblio-A5022299432",
+        "author": "Zongwei Zhu",
+        "affiliation": "Suzhou Institute for Advanced Research, University of Science and Technology of China, Suzhou, China"
+      },
+      {
+        "id": "biblio-A5061084006",
+        "author": "Cheng Ji",
+        "affiliation": "School of Computer Science and Engineering, Nanjing University of Science and Technology, Nanjing, China"
+      },
+      {
+        "id": "biblio-A5100616448",
+        "author": "Changlong Li",
+        "affiliation": "School of Computer Science and Technology, East China Normal University, Shanghai, China"
+      }
+    ]
+  },
+  {
+    "title": "AsyncGrid: An Intralayer and Interlayer Asynchronous Hybrid Parallelism System for Responsive Edge LLM Inference",
+    "url": "https://doi.org/10.1109/tcad.2025.3624135",
+    "date": "2026-06",
+    "bylineUrl": "https://api.crossref.org/works/10.1109/tcad.2025.3624135",
+    "reviewedOn": "2026-12-17",
+    "topics": [
+      "ai-accelerators"
+    ],
+    "track": "compute",
+    "aiUse": "中国科大两个院所共同研究异步并行推理，目标是缩短边缘设备上大模型返回首个词元的时间。",
+    "question": "能否把首个词元的等待时间拆成排队和预填充两部分，并比较不同输入长度下的变化？",
+    "parties": [
+      {
+        "id": "gap-unit-aebb0316e5db2d8fcde481c2",
+        "author": "Yi Xiong",
+        "affiliation": "School of Computer Science and Technology, University of Science and Technology of China, Hefei, China"
+      },
+      {
+        "id": "biblio-A5022299432",
+        "author": "Zongwei Zhu",
+        "affiliation": "Suzhou Institute for Advanced Research, University of Science and Technology of China, Suzhou, China"
+      }
+    ]
+  }
+]

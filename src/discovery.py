@@ -345,59 +345,66 @@ def _write_item(conn: sqlite3.Connection, item: dict) -> None:
 
 
 def upsert_items(items, origin="seed", db_path=None) -> dict:
-    inserted = updated = skipped_removed = 0
     conn = _connect(db_path)
     try:
         with conn:
             conn.execute("BEGIN IMMEDIATE")
-            for raw in items:
-                incoming, aliases, provenance = _prepare(raw, origin)
-                placeholders = ",".join("?" for _ in aliases)
-                if conn.execute(f"SELECT 1 FROM discovery_removed_aliases WHERE identity_key IN ({placeholders}) LIMIT 1",aliases).fetchone():
-                    skipped_removed += 1
-                    continue
-                rows = conn.execute(
-                    f"""SELECT DISTINCT i.* FROM discovery_items i
-                    JOIN discovery_aliases a ON a.item_id=i.id
-                    WHERE a.identity_key IN ({placeholders}) ORDER BY i.created_at,i.id""", aliases,
-                ).fetchall()
-                if rows:
-                    existing = json.loads(rows[0]["payload"])
-                    item = _merge(existing, incoming, provenance)
-                    # A later record can connect a preprint and a DOI record.
-                    # Preserve all metadata/provenance and aliases in one item.
-                    for duplicate in rows[1:]:
-                        other = json.loads(duplicate["payload"])
-                        item = _merge(item, other)
-                        for evidence in other.get("source_records", []):
-                            item = _merge(item, {}, evidence)
-                        _merge_topic_reviews(conn, item["id"], other["id"])
-                        conn.execute("UPDATE discovery_aliases SET item_id=? WHERE item_id=?", (item["id"], other["id"]))
-                        conn.execute("INSERT INTO discovery_aliases(identity_key,item_id) VALUES (?,?)",
-                                     (f"item:{other['id']}", item["id"]))
-                        _merge_personal_records(conn, item["id"], other["id"])
-                        conn.execute("DELETE FROM discovery_items WHERE id=?", (other["id"],))
-                    if _json(item) != _json(existing) or len(rows) > 1:
-                        item["updated_at"] = _now()
-                        _write_item(conn, item)
-                        updated += 1
-                else:
-                    stamp = _now()
-                    item = incoming
-                    item["id"] = hashlib.sha256(aliases[0].encode("utf-8")).hexdigest()[:24]
-                    item["created_at"] = item["updated_at"] = stamp
-                    item["source_records"] = [provenance]
-                    _write_item(conn, item)
-                    inserted += 1
-                for identity in aliases:
-                    conn.execute("INSERT OR IGNORE INTO discovery_aliases(identity_key,item_id) VALUES (?,?)", (identity, item["id"]))
-            total = conn.execute("SELECT COUNT(*) FROM discovery_items").fetchone()[0]
-        result = {"inserted": inserted, "updated": updated, "total": total}
-        if skipped_removed:
-            result['skipped_removed'] = skipped_removed
-        return result
+            return upsert_in_transaction(conn, items, origin)
     finally:
         conn.close()
+
+
+def upsert_in_transaction(conn, items, origin):
+    """Use the same de-duplication and removal rules in a multi-library transaction."""
+    if not conn.in_transaction:
+        raise ValueError("写入资料前需要开启事务")
+    inserted = updated = skipped_removed = 0
+    for raw in items:
+        incoming, aliases, provenance = _prepare(raw, origin)
+        placeholders = ",".join("?" for _ in aliases)
+        if conn.execute(f"SELECT 1 FROM discovery_removed_aliases WHERE identity_key IN ({placeholders}) LIMIT 1",aliases).fetchone():
+            skipped_removed += 1
+            continue
+        rows = conn.execute(
+            f"""SELECT DISTINCT i.* FROM discovery_items i
+            JOIN discovery_aliases a ON a.item_id=i.id
+            WHERE a.identity_key IN ({placeholders}) ORDER BY i.created_at,i.id""", aliases,
+        ).fetchall()
+        if rows:
+            existing = json.loads(rows[0]["payload"])
+            item = _merge(existing, incoming, provenance)
+            # A later record can connect a preprint and a DOI record.
+            # Preserve all metadata/provenance and aliases in one item.
+            for duplicate in rows[1:]:
+                other = json.loads(duplicate["payload"])
+                item = _merge(item, other)
+                for evidence in other.get("source_records", []):
+                    item = _merge(item, {}, evidence)
+                _merge_topic_reviews(conn, item["id"], other["id"])
+                conn.execute("UPDATE discovery_aliases SET item_id=? WHERE item_id=?", (item["id"], other["id"]))
+                conn.execute("INSERT INTO discovery_aliases(identity_key,item_id) VALUES (?,?)",
+                             (f"item:{other['id']}", item["id"]))
+                _merge_personal_records(conn, item["id"], other["id"])
+                conn.execute("DELETE FROM discovery_items WHERE id=?", (other["id"],))
+            if _json(item) != _json(existing) or len(rows) > 1:
+                item["updated_at"] = _now()
+                _write_item(conn, item)
+                updated += 1
+        else:
+            stamp = _now()
+            item = incoming
+            item["id"] = hashlib.sha256(aliases[0].encode("utf-8")).hexdigest()[:24]
+            item["created_at"] = item["updated_at"] = stamp
+            item["source_records"] = [provenance]
+            _write_item(conn, item)
+            inserted += 1
+        for identity in aliases:
+            conn.execute("INSERT OR IGNORE INTO discovery_aliases(identity_key,item_id) VALUES (?,?)", (identity, item["id"]))
+    total = conn.execute("SELECT COUNT(*) FROM discovery_items").fetchone()[0]
+    result = {"inserted": inserted, "updated": updated, "total": total}
+    if skipped_removed:
+        result['skipped_removed'] = skipped_removed
+    return result
 
 
 def _merge_topic_reviews(conn, target, duplicate):
@@ -595,29 +602,6 @@ def list_items(q="", content_type=None, topic=None, date_from=None, date_to=None
         return {"items": _with_personal_records(conn, rows), "total": total, "limit": limit, "offset": offset}
     finally:
         conn.close()
-
-
-def organization_materials(db_path=None):
-    """Return the public fields used by organization tracking for recent arrivals."""
-    from src.ic_research import from_payload, scope_of
-
-    today = datetime.now(LOCAL_TZ).date()
-    start = (today - timedelta(days=89)).isoformat()
-    fields = ('id', 'title', 'url', 'source', 'content_type', 'published_at', 'collected_at',
-              'publication_year', 'publication_month', 'summary', 'abstract_text', 'affiliations', 'authors')
-    db = _connect(db_path)
-    try:
-        items = []
-        for row in db.execute("SELECT content_type, payload FROM discovery_items WHERE collected_date BETWEEN ? AND ?",
-                              (start, today.isoformat())):
-            raw = row['payload']
-            if row['content_type'] == 'paper' and scope_of(from_payload(raw)) == 'excluded':
-                continue
-            item = json.loads(raw)
-            items.append({key: item[key] for key in fields if key in item})
-        return {'as_of': today.isoformat(), 'items': items}
-    finally:
-        db.close()
 
 
 def get_item(item_id, db_path=None) -> dict | None:

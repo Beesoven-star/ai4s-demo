@@ -20,6 +20,7 @@ interface Snapshot {
     matches: Record<string, { id: string; reasons: FollowupMaterial['reasons'] }[]> }
   ic_briefing?: Record<string, ICBriefing>
   ic_rankings?: Record<string, ICBriefing>
+  ic_planning?: Record<string, import('../planning').Board>
   ic_topics?: { topics: TechnologyTopicIndexEntry[]; details: Record<string, TechnologyTopicDetail>; cool_days: number }
   daily_observations?: ICDailyEdition[]
   weekly_observations?: ICDailyEdition[]

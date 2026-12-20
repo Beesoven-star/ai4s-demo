@@ -44,16 +44,15 @@ if (-not (Test-Path -LiteralPath (Join-Path $projectRoot 'web\dist\index.html'))
 $ready = Test-ICReady
 $listener = Get-NetTCPConnection -State Listen -LocalAddress '127.0.0.1' -LocalPort 8001 -ErrorAction SilentlyContinue
 if ($listener) {
-    $recordedId = 0
-    $owned = $false
-    if ((Test-Path -LiteralPath $pidPath) -and
-        [int]::TryParse((Get-Content -LiteralPath $pidPath -Raw).Trim(), [ref]$recordedId) -and
-        $recordedId -eq $listener.OwningProcess) {
-        $existing = Get-CimInstance Win32_Process -Filter "ProcessId = $recordedId"
-        $owned = $existing.CommandLine -and $existing.CommandLine.IndexOf($runnerPath, [StringComparison]::OrdinalIgnoreCase) -ge 0
-    }
+    # A separate development server may have left a stale PID. Only adopt the
+    # exact Python runner from this checkout on the designated loopback port.
+    $recordedId = $listener.OwningProcess
+    $existing = Get-CimInstance Win32_Process -Filter "ProcessId = $recordedId"
+    $runnerPattern = '^(?:"[^"]+"|\S+)\s+(?:-u\s+)?"?' + [regex]::Escape($runnerPath) + '"?\s*$'
+    $owned = $existing.Name -eq 'python.exe' -and $existing.CommandLine -match $runnerPattern
 
     if ($owned) {
+        Set-Content -LiteralPath $pidPath -Value $recordedId -Encoding Ascii
         $started = $existing.CreationDate.ToUniversalTime()
         $backendSources = @(Get-ChildItem -LiteralPath (Join-Path $projectRoot 'src') -File -Recurse -Filter '*.py')
         $backendSources += Get-Item -LiteralPath $runnerPath

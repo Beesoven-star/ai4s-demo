@@ -36,12 +36,13 @@ if (!process.env.PAGES_TEST_STORE) {
     },
   }
   const snapshot = JSON.parse(readFileSync(new URL('../public-pages/data/snapshot.json', import.meta.url), 'utf8'))
+  const judgment = JSON.parse(readFileSync(new URL('../public-pages/data/judgment.json', import.meta.url), 'utf8'))
   assert(snapshot.items.length > 0)
   assert(snapshot.items.every(item => !('library' in item) && !('source_records' in item)))
   assert(snapshot.reports.every(run => !('service_url' in run) && !('error' in run)))
   globalThis.fetch = async url => {
-    assert.equal(url, './data/snapshot.json', 'Pages must never call a backend')
-    return { ok: true, json: async () => structuredClone(snapshot) }
+    assert(['./data/snapshot.json', './data/judgment.json'].includes(url), 'Pages must never call a backend')
+    return { ok: true, json: async () => structuredClone(url === './data/judgment.json' ? judgment : snapshot) }
   }
   // Vite normalizes relative base to '/' in its dev server; match the built
   // Pages bundle's './' explicitly for these module-level checks.
@@ -49,14 +50,78 @@ if (!process.env.PAGES_TEST_STORE) {
   const server = await createServer(config)
   try {
     const api = await server.ssrLoadModule('/src/api/discovery.ts')
+    const { publicJudgment } = await server.ssrLoadModule('/src/api/public-judgment.ts')
+    const { visitStudies, visitForStudy } = await server.ssrLoadModule('/src/ic-judgment.ts')
+    const visitQuery = { task: '', indicator: '', direction: '', subject: '', organization: '', material: '',
+      keyword: '', capability: '', regions: [], types: [], scopes: ['person','team','unit','institution'] }
+    const initial = await publicJudgment('/survey', 'POST', visitQuery)
+    assert.deepEqual(initial.groups, {}, 'Object types alone cannot trigger a general ranking')
+    assert(initial.options.tasks.every(task => task.indicators?.length))
+    const coverage = initial.options.coverage
+    assert.equal(coverage.catalog, judgment.subjects.length)
+    assert.equal(coverage.eligible + coverage.parents + coverage.outside, coverage.catalog)
+    const scoped = await Promise.all(['ai-for-ic', 'ic-for-ai'].map(direction =>
+      publicJudgment('/survey', 'POST', { ...visitQuery, direction })))
+    const studies = visitStudies(scoped.flatMap(data => data.groups.priority))
+    assert.deepEqual(new Set(studies.map(s => s.key)),
+      new Set(visitStudies(judgment.surveys.all.groups.priority).map(s => s.key)))
+    assert(studies.length > 0 && new Set(studies.map(s => s.key)).size === studies.length)
+    for (const study of studies) {
+      assert(study.subjects.every(s => s.contact.status === 'unknown' && !s.contact.contact))
+      if (!study.source.studyId) continue
+      assert(study.source.parties?.every(p => judgment.subjects.some(s => s.id === p.id)))
+      const selected = visitForStudy(study.subjects[0], study.source)
+      assert.equal(selected.sources.length, 1)
+      assert.equal(selected.sources[0].studyId, study.key)
+      assert(selected.issues.some(issue => issue.text === study.source.question))
+      assert(selected.matchedWorks.every(work => work.studyId === study.key))
+    }
+    const focusSource = studies.find(s => s.source.studyId)
+    assert(focusSource)
+    const oneStudy = await publicJudgment('/survey', 'POST', { ...visitQuery, keyword:focusSource.source.title })
+    assert.deepEqual(visitStudies(oneStudy.groups.priority).map(study => study.key), [focusSource.key])
+    assert(!JSON.stringify(judgment).includes('"contact":'))
+    assert(!('collaborations' in judgment))
+    const rtl = await publicJudgment('/comparison/rtl', 'GET')
+    const owner = rtl.owners[0] || rtl.peers.find(row => row.scope !== 'person')
+    assert(owner && rtl.decisions.length === rtl.indicators.length)
+    if (process.env.PAGES_TEST_PHASE === 'save') {
+      assert(!rtl.owners.length, 'No local owner assignments in the public export')
+      await publicJudgment('/comparison/rtl', 'PUT', { owners: [owner.id] })
+    }
+    const configured = await publicJudgment('/comparison/rtl', 'GET')
+    assert.deepEqual(configured.owners.map(row => row.id), [owner.id])
+    const { taskDiscussion } = await server.ssrLoadModule('/src/planning.ts')
+    const example = structuredClone(configured)
+    for (const d of example.decisions) {
+      for (const o of d.owners) {
+        o.reports.push({value:'内部备注测试', evidence:{title:'内部材料', grade:'internal', url:'http://internal.invalid'}})
+      }
+    }
+    const discussion = taskDiscussion(example).join(' ')
+    assert(discussion.includes('建议问') && !discussion.includes('内部') && !discussion.includes('internal.invalid'))
+    assert.deepEqual(taskDiscussion(judgment.comparisons.rtl), [])
+    const focus = configured.decisions.find(d => d.offers.length)
+    assert(focus && focus.offers.every(o => o.id !== owner.id))
+    const visits = await publicJudgment('/survey', 'POST', {
+      task: 'rtl', indicator: focus.id, types: [], scopes: [], regions: [], keyword: '', capability: '',
+      subject: '', organization: '', direction: '', material: '',
+    })
+    const rows = Object.values(visits.groups).flat()
+    assert(rows.length && rows.every(row => row.contact.status === 'unknown' && !row.contact.contact &&
+      focus.offers.some(offer => offer.id === row.id) && row.issues[0]?.indicator === focus.id &&
+      [...row.matchedIndicators, ...row.limitedIndicators].join('') === focus.label))
+    await assert.rejects(publicJudgment('/contacts/' + owner.id, 'PUT', {}), /本地完整版/)
     const analysis = await server.ssrLoadModule('/src/api/analysis.ts')
     const id = snapshot.items.find(item => item.content_type === 'paper' && item.ic_ai.scope === 'main').id
     const note = '静态展示持久化核验：中文备注与 <script>纯文本</script>'
     if (process.env.PAGES_TEST_PHASE === 'save') {
       const { requestStandards } = await server.ssrLoadModule('/src/api/standards.ts')
       const standards = await requestStandards()
-      assert.deepEqual(standards.families.map(family => family.id), ['ucie', 'pcie', 'hbm', 'ddr'])
+      assert.deepEqual(standards.families.map(family => family.id), ['ucie', 'pcie', 'hbm', 'ddr', 'cxl', 'nvlink', 'lpddr', 'gddr'])
       assert(standards.families.every(family => family.released?.url))
+      assert(standards.updates.every(item => item.url.startsWith('https://') && item.title && item.date))
+      assert(standards.feeds.every(feed => !('error' in feed)))
       const briefing = await server.ssrLoadModule('/src/api/briefing.ts')
       for (const days of [7,30]) {
         const edition = await briefing.getICBriefing(days)

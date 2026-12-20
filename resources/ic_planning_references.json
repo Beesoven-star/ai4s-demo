@@ -1,0 +1,23 @@
+{
+  "guide": ["国家自然科学基金委 · 集成芯片前沿技术科学基础 2026 年度指南", "https://www.nsfc.gov.cn/p1/3381/2824/100396.html", "2026 年 3 月已截止，仅作研究方向参照。"],
+  "hbm-study": ["论文题录 · Chained HBM", "https://doi.org/10.1109/lca.2026.3755738", "核对固定 GPU 与 HBM 接口带宽时的扩容实验，先查清模型与批次。"],
+  "metrology-study": ["综述题录 · 三维半导体封装的无损体量测", "https://doi.org/10.1016/j.measurement.2023.114065", "从综述追溯测量方法和样品类型，另找成对的实测数据。"],
+  "dram-study": ["论文题录 · Split Write DRAM", "https://doi.org/10.1145/3767110.3767115", "核查读写干扰的时延基线，另测共享时的公平性。"],
+  "link-study": ["论文题录 · Kerr 频率梳驱动的硅光链路", "https://doi.org/10.1038/s41566-023-01244-7", "核查光源与链路测试边界，勿把单项数值直接代入系统。"],
+  "sampling-study": ["论文题录 · 微控制器上的低功耗关键词识别", "https://doi.org/10.1109/TCSI.2022.3142525", "参考采样和预处理能耗的拆分方法。语音任务的结果不能外推至所有传感场景。"],
+  "drift-study": ["论文题录 · 可编程光子电路的热串扰建模与补偿", "https://doi.org/10.1109/JLT.2024.3430504", "核对器件热串扰和补偿测量方法。还需在同一任务上另测输出误差与精度。"],
+  "metrology": ["NIST · 先进封装混合键合量测项目", "https://www.nist.gov/programs-projects/metrology-materials-surfaces-and-processes-hybrid-advanced-packaging", "可对照键合前的表面表征及质量预测方法，不能代替埋层结构的独立实测。"],
+  "ucie": ["UCIe 联盟 · 规范目录", "https://www.uciexpress.org/specifications", "核对互连接口和可测试性要求，需另行确认采用的版本。"],
+  "dram": ["CMU SAFARI · Ramulator 2.0", "https://github.com/CMU-SAFARI/ramulator2", "用于存储访问仿真，先核对所选模型和时序参数。"],
+  "cim": ["DNN+NeuroSim", "https://github.com/neurosim/DNN_NeuroSim_V1.4", "对照存内计算推理的建模条件与估算边界。"],
+  "chiplet": ["ETH Zürich SPCL · RapidChiplet", "https://github.com/spcl/rapidchiplet", "筛选芯粒互连方案，另需实物校准。"],
+  "thermal": ["UVA · HotSpot", "https://github.com/uvahotspot/HotSpot", "热模型基线，实测前需校准封装与边界条件。"],
+  "optics": ["SiEPIC-Tools", "https://github.com/SiEPIC/SiEPIC-Tools", "参考波导、网表提取和电路仿真流程，实测损耗需另取。"],
+  "inference": ["MLCommons · MLPerf 数据中心推理", "https://mlcommons.org/benchmarks/inference-datacenter/", "对照负载与性能口径，裁剪试验不能作为正式跑分。"],
+  "tiny": ["MLCommons · MLPerf Tiny", "https://github.com/mlcommons/tiny/blob/master/benchmark/README.md", "选择端侧任务及质量约束，固定版本与输入样本。"],
+  "flow": ["OpenROAD Flow Scripts", "https://github.com/The-OpenROAD-Project/OpenROAD-flow-scripts", "固定从 RTL 到版图的流程，保存平台、约束和版本。"],
+  "pdk": ["SkyWater · SKY130 文档", "https://skywater-pdk.readthedocs.io/en/main/", "用于公开工艺示例，不能外推到先进节点。"],
+  "analog": ["ngspice", "https://ngspice.sourceforge.io/", "记录电路网表、模型、仿真器版本及收敛条件。"],
+  "rtl": ["NVIDIA · VerilogEval", "https://github.com/NVlabs/verilog-eval", "可用作 RTL 生成评测起点，另备独立回归用例。"],
+  "dv": ["OpenTitan · 设计验证方法", "https://opentitan.org/book/doc/contributing/dv/methodology/index.html", "对照验证计划和回归组织方式，具体覆盖目标须自行定义。"]
+}

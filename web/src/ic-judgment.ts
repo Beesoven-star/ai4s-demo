@@ -4,12 +4,17 @@ import MarkdownIt from 'markdown-it'
 import type { SubjectScope } from './research-subjects'
 
 export type EvidenceGrade = 'A' | 'B' | 'C' | 'D' | 'internal' | '待核定'
-export interface Evidence { title: string; url: string; grade?: EvidenceGrade; date?: string }
+export interface Evidence {
+  projectRole?: string
+  title: string; url: string; grade?: EvidenceGrade; date?: string; reviewedOn?: string
+  studyId?: string; bylineUrl?: string; aiUse?: string; question?: string; trackName?: string; track?: 'design' | 'compute'
+  parties?: { id: string; name: string; author: string; affiliation: string }[]
+}
 export interface Benchmark {
   title: string; conditions: Record<string, string>; result: string; boundary: string; source: Evidence
 }
 export interface Work {
-  id?: string; title: string; year: number; date: string; stage?: string; reason: string; role?: string
+  id?: string; title: string; year: number; date: string; stage?: string; level?: number; reason: string; role?: string
   topic?: string; grade: EvidenceGrade; route?: string; relation?: string; boundary?: string; url?: string
   progress?: string; evaluation: Record<string, string>; sources?: Evidence[]; sourceLabel?: string
   evidenceOnly?: boolean
@@ -22,11 +27,47 @@ export interface Capability {
   results: Work[]
   partners: { id: string; name: string; form: string; sources: Evidence[]; topic: string }[]
   formalTopics?: Record<string, string>
+  stages?: Record<number, string>
+  tasks?: { id: string; title: string; topic: string; direct: boolean }[]
 }
 export interface Contact {
   status: 'unknown' | 'contacted' | 'uncontacted'; date: string; contact: string; updated?: string
 }
 export interface Cell { value: string; status: string; evidence: Evidence; quote?: string }
+export type TeamFit = 'priority' | 'potential' | 'reference'
+interface PublicWork { title: string; url: string }
+interface PriorProject extends PublicWork {
+  role: string; period?: string; sponsor?: string; grantId?: string; principal?: string; host?: string
+}
+export interface TeamLead {
+  id: string; name: string; url?: string; title?: string; grade?: string
+  indicator?: string; label?: string; term?: string; project?: PriorProject
+}
+export interface TeamSuggestion {
+  id: string; name: string; group: TeamFit; role: string; why: string; check: string
+  links: { indicator: string; label: string; use: string }[]
+  facts: { kind: 'record' | 'excerpt' | 'experiment'; text: string }[]
+  source: Evidence & { origin: boolean }
+  background?: (PublicWork & { name: string; role?: string; kind: 'project' | 'authorProject' | 'record' })[]
+}
+export interface TeamReport {
+  groups: Record<TeamFit, TeamSuggestion[]>
+  model: string; created: string; reviewed: number; screened: number; available: number; teams: number
+  omitted: number; uncovered: string[]; usage: { calls?: number; total_tokens?: number; rechecked?: number }
+  limitations?: Record<string, string>
+  retrieval?: {
+    papers: number; documents: number; people: number; institutions: number; projects: number
+    embedding: boolean; reranked: number; leads: TeamLead[]; paper?: PublicWork
+  }
+  search?: {
+    warning?: string; searchedAt?: string; expires?: string; queries?: string[]; found?: number; checked?: number
+    verified?: number; papersAdded?: number; groupsAdded?: number; groupsUpdated?: number
+    requests?: { openalex?: number; crossref?: number }; channels?: Record<string, number>
+    excluded?: Record<string, number>; quotaUsd?: number
+    works?: { title: string; url: string; via: string; id?: string; name?: string; status?: string
+      added: boolean; updated: boolean; linkedPreprint?: boolean; members: number }[]
+  }
+}
 export interface TaskAnalysis {
   verification?: { date: string; papers: {
     title: string; url: string; pending?: string
@@ -46,10 +87,47 @@ export interface TaskAnalysis {
   matches: { indicator: string; quote: string; relevance: string; fit?: 'result' | 'method'; differentGeneration?: boolean; excerptKind?: string; subjects: string[]; source: Evidence }[]
 }
 export interface Team {
+  assessment?: Record<string, IndicatorDecision['owners'][number]>
   tier?: VisitGroup; tierReason?: string
+  publicLevel?: number; internalLevel?: number; publicStageEvidence?: Evidence[]
+  stageSignature?: string; check?: { level: number; date: string } | null
   id: string; name: string; unit: string; scope: SubjectScope; level: number; stageEvidence: Evidence[];
   works: Work[]; matrix: Record<string, Cell[]>
 }
+export interface IndicatorDecision {
+  id: string; label: string; question: string; action: string
+  owners: { id: string; name: string; state: string; label: string; basis: Cell[]; internal: string
+    conflict: boolean; reports: Cell[] }[]
+  offers: { id: string; name: string; hint: string; action: string; relation: string; limited: boolean
+    status: string; source: Evidence }[]
+}
+const reviewOrder = ['conflict', 'gap', 'missing', 'limited', 'reference', 'pass', 'strength']
+export function decisionState(item: IndicatorDecision) {
+  if (item.owners.some(o => o.conflict)) return { key: 'conflict', label: '依据有分歧' }
+  for (const key of reviewOrder) {
+    const owner = item.owners.find(o => o.state === key)
+    if (owner) return { key, label: owner.label }
+  }
+  return { key: '', label: item.offers.length ? item.offers.length + ' 支可参考' : '待补材料' }
+}
+
+export function decisionFocus(data: Comparison, selected?: string) {
+  const items = data.decisions ?? []
+  const explicit = items.find(item => item.id === selected)
+  if (explicit) return explicit
+  if (!data.owners.length) return items.find(item => item.offers.length) ?? items[0]
+  return reviewOrder.map(key => items.find(item => decisionState(item).key === key)).find(Boolean)
+}
+
+export function decisionOverview(items: IndicatorDecision[]) {
+  const counts = new Map<string, number>()
+  for (const item of items) {
+    const label = decisionState(item).label
+    counts.set(label, (counts.get(label) || 0) + 1)
+  }
+  return [...counts].map(([label, count]) => count + ' 项' + label).join('，')
+}
+
 export interface Comparison {
   task: { id: string; title: string; question: string; topic: string; relatedTopics: string[];
     criteria: { id: string; label: string }[]; metrics: { id: string; label: string }[] }
@@ -59,18 +137,71 @@ export interface Comparison {
   formalTopics: Record<string, string>
   indicators: { id: string; label: string }[]; stages: Record<number, string>; relations: Record<string, string>
   owners: Team[]; peers: Team[]; leads: { id: string; name: string; sources: Evidence[] }[]
+  decisions?: IndicatorDecision[]
+  audit?: { total: number; checked: number; agree: number; outdated: number; percent: number | null }
   reviewedOn: string; coverage: number
 }
-export interface Issue { text: string; origin: string; topic?: string; taskId?: string; url?: string }
+export interface Issue { text: string; origin: string; topic?: string; topicName?: string; progress?: string; taskId?: string; indicator?: string; url?: string; source?: Evidence; hint?: string; grade?: EvidenceGrade }
 export interface Visit {
+  purpose?: string
+  advice?: VisitReason
+  regions?: string[]; organizationIds?: string[]
   id: string; name: string; unit: string; city: string; latest: string; unitType: string
   scope: SubjectScope; publicationUnit: string; matchedIndicators: string[]; limitedIndicators: string[]
-  matchedWorks: { title: string; reason: string; role: string; sources: Evidence[]; materialId?: string;
-    formalTopics?: string[]; benchmarks?: Benchmark[] }[]
-  reason: string; sources: Evidence[]; issues: Issue[]; contact: Contact; people: { id: string; name: string }[]
+  matchedWorks: { title: string; reason: string; role: string; sources: Evidence[]; materialId?: string; studyId?: string;
+    formalTopics?: string[]; benchmarks?: Benchmark[]; stage?: string; grade?: EvidenceGrade }[]
+  reason: string; taskTitle?: string; taskFit?: string; sources: Evidence[]; issues: Issue[]; contact: Contact; people: { id: string; name: string }[]
   publicationPeople?: { id: string; name: string }[]
 }
+export interface VisitReason {
+  partial: boolean
+  focus: string; indicator: string; label: string; kind: 'project' | 'record'
+  takeaway: string; limit: string; excerpt: string; facts: string[]; boundary: string; byline: boolean
+}
+interface VisitUsage {
+  calls?: number; total_tokens?: number; prompt_tokens?: number; completion_tokens?: number; prompt_cache_hit_tokens?: number
+}
+export interface VisitAdvice {
+  rows: (Visit & { advice: VisitReason })[]
+  origin?: { title: string; url: string }
+  available: boolean; analyzed: boolean; cached: boolean; shared?: boolean; error: string; model: string
+  created?: string; usage: VisitUsage; currentUsage: VisitUsage; uncovered?: string[]; checked?: number; submitted?: number; rechecked?: number
+  retrieval: { papers: number; projects: number; people: number; teams: number; subjects: number
+    embedding: boolean; reranked: number; reviewable: number }
+}
 export type VisitGroup = 'priority' | 'potential' | 'other'
+export function visitReferenceOnly(row: Visit) {
+  return !!row.taskTitle && !row.matchedIndicators.length && !row.limitedIndicators.length
+}
+
+export function visitStudies(rows: Visit[]) {
+  const studies = new Map<string, { key: string; source: Evidence; subjects: Visit[] }>()
+  for (const row of rows) {
+    for (const source of row.sources) {
+      const key = source.studyId || source.url.split('#')[0]
+      const study = studies.get(key) ?? { key, source, subjects: [] as Visit[] }
+      if (!study.subjects.some(r => r.id === row.id)) study.subjects.push(row)
+      studies.set(key, study)
+    }
+  }
+  return Array.from(studies.values()).sort((a,b) => (a.source.grade || '').localeCompare(b.source.grade || '')
+    || (b.source.date || '').localeCompare(a.source.date || ''))
+}
+
+export function visitForStudy(row: Visit, source: Evidence): Visit {
+  if (!source.studyId || !source.question) return row
+  const selection = row.sources.find(item => item.studyId === source.studyId)
+  if (!selection) return row
+  const questions = row.issues.filter(issue => issue.taskId || issue.url === source.url)
+  if (!questions.some(issue => issue.text === source.question))
+    questions.push({ text: source.question, url: source.url, grade: source.grade, origin: 'AI 合作论文' })
+  if (questions.length < 2) questions.push({ text: '双方分别承担了哪些工作？哪些条件可以用于联合复测？',
+    url: source.bylineUrl, grade: source.grade, origin: '合作分工' })
+  const others = source.parties?.filter(p => p.id !== row.id).map(p => p.name)
+  return { ...row, sources: [selection], issues: questions.slice(0, 3),
+    reason: '与' + others?.join('、') + (source.studyId.startsWith('arxiv:') ? '联合公开预印本。' : '联合发表论文。') + source.aiUse,
+    matchedWorks: row.matchedWorks.filter(w => w.studyId === source.studyId || w.sources.some(s => s.url === source.url)) }
+}
 export const taskTiers = [
   { id: 'priority', name: '直接对照队伍', hint: '至少一项同口径结果已经核实' },
   { id: 'potential', name: '潜在承担队伍', hint: '已有相关研发成果，需补核测试条件' },
@@ -78,8 +209,10 @@ export const taskTiers = [
 ] as const
 export const visitShortlist = shallowReactive<Record<string, Visit>>({})
 export interface SurveyResult {
-  options: { topics: { id: string; name: string }[]; regions: string[];
-    tasks: { id: string; title: string }[]; organization?: string; material?: string }
+  options: { topics: { id: string; name: string; emerging?: boolean }[]; regions: string[];
+    coverage?: { catalog: number; outside: number; parents: number; eligible: number; strongResults?: number }
+    indicators?: { id: string; label: string }[]
+    tasks: { id: string; title: string; indicators?: { id: string; label: string }[] }[]; taskGoal?: string; organization?: string; material?: string }
   groups: Partial<Record<VisitGroup, Visit[]>>; relax: string[]
   taskAnalysis?: { references: number } | null
   recommendations?: TopicRecommendation[]
@@ -118,20 +251,21 @@ export function markdown(value: string) {
 
 export function evidenceMarkdown(source: Evidence) {
   const label = markdown(source.title)
+  const basis = source.projectRole ? '项目记录 · ' + markdown(source.projectRole) : gradeLabel(source.grade)
   try {
     const url = new URL(source.url)
     if (['http:', 'https:'].includes(url.protocol)) {
       const target = url.href.replace(/</gu, '%3C').replace(/>/gu, '%3E')
-      return '[' + label + '](<' + target + '>)（' + gradeLabel(source.grade) + '）'
+      return '[' + label + '](<' + target + '>)（' + basis + '）'
     }
   } catch { /* Leave incomplete source references as text. */ }
-  return label + '（' + gradeLabel(source.grade) + '）'
+  return label + '（' + basis + '）'
 }
 
 const exportMarkdown = new MarkdownIt({ html: false, breaks: true })
 
 export async function downloadJudgmentPdf(name: string, content: string,
-  layout: 'standard' | 'capability' | 'visit-list' | 'meeting-brief' = 'standard') {
+  layout: 'standard' | 'capability' | 'visit-list' | 'meeting-brief' | 'planning-pack' | 'comparison' = 'standard') {
   if (IS_STATIC) {
     const popup = window.open('', '_blank')
     if (!popup) throw new Error('请允许打开打印窗口，再选择另存为 PDF。')
@@ -142,6 +276,8 @@ export async function downloadJudgmentPdf(name: string, content: string,
       h2,h3{break-after:avoid}table{border-collapse:collapse;width:100%}td,th{border:1px solid #ccc;padding:6px}
       tr{break-inside:avoid}a{color:#15564f}`
     popup.document.head.append(style)
+    if (layout === 'planning-pack') style.textContent += 'h1:not(:first-of-type){break-before:page}'
+    if (layout === 'meeting-brief') style.textContent += 'h2:not(:first-of-type){break-before:page}'
     popup.document.body.innerHTML = exportMarkdown.render(content)
     popup.print()
     return
@@ -162,3 +298,4 @@ export async function downloadJudgmentPdf(name: string, content: string,
   link.click()
   window.setTimeout(() => URL.revokeObjectURL(href), 1000)
 }
+

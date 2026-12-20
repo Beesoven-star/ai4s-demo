@@ -43,6 +43,16 @@ class ReadingQueue:
         # Enqueue in the ingestion transaction. Unrelated payload edits leave cached notes intact.
         with closing(discovery._connect(db_path)) as db:
             ic_reading_prompts.initialize(db)
+            if self.kind == 'paper':
+                # A single response may cover several cards. Keep exactly one
+                # receipt for each attempted batch, including failed validation.
+                db.execute("""CREATE TABLE IF NOT EXISTS ic_paper_reading_usage (
+                    id INTEGER PRIMARY KEY, finished_at INTEGER NOT NULL, model TEXT NOT NULL,
+                    item_ids TEXT NOT NULL, usage TEXT NOT NULL
+                )""")
+                db.execute("""CREATE TABLE IF NOT EXISTS ic_paper_reading_hold (
+                    id INTEGER PRIMARY KEY CHECK(id=1), reason TEXT NOT NULL
+                )""")
             db.executescript(f"""
                 CREATE TABLE IF NOT EXISTS {table} (
                     item_id TEXT PRIMARY KEY REFERENCES discovery_items(id) ON DELETE CASCADE,
@@ -67,6 +77,42 @@ class ReadingQueue:
                     INSERT INTO {table}(item_id,status) SELECT NEW.id,'queued' WHERE {self._eligible('NEW.')};
                 END;
             """)
+
+            if self.kind=='paper':
+                # An account-level failure does not indicate a bad abstract.
+                # Recover previous attempts without disturbing other failures.
+                with db:
+                    error=analysis_connection.INSUFFICIENT_BALANCE
+                    stale=db.execute("UPDATE ic_paper_analysis SET status='queued',attempts=0,available_at=0 "
+                                     "WHERE status='failed' AND error=?", (error,)).rowcount
+                    if stale:
+                        db.execute("INSERT OR REPLACE INTO ic_paper_reading_hold VALUES (1,?)", (error,))
+
+    def held_paper_count(self, db_path):
+        """Distinguish a paused empty queue from an active queue."""
+        if self.kind != 'paper':
+            return None
+        with closing(discovery._connect(db_path)) as db:
+            if not db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='ic_paper_reading_hold'").fetchone():
+                return None
+            if not db.execute('SELECT 1 FROM ic_paper_reading_hold WHERE id=1 AND reason=?',
+                              (analysis_connection.INSUFFICIENT_BALANCE,)).fetchone():
+                return None
+            return db.execute("SELECT count(*) FROM ic_paper_analysis WHERE status='queued'").fetchone()[0]
+
+    def resume_after_connection_test(self,db_path):
+        """Release the hold only after opt-in and a successful connection test."""
+        if self.kind!='paper':
+            return 0
+        with closing(discovery._connect(db_path)) as db, db:
+            if not db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='ic_paper_reading_hold'").fetchone():
+                return 0
+            if not db.execute('DELETE FROM ic_paper_reading_hold WHERE id=1 AND reason=?',
+                              (analysis_connection.INSUFFICIENT_BALANCE,)).rowcount:
+                return 0
+            db.execute("UPDATE ic_paper_analysis SET error=NULL WHERE status='queued' AND error=?",
+                       (analysis_connection.INSUFFICIENT_BALANCE,))
+            return db.execute("SELECT count(*) FROM ic_paper_analysis WHERE status='queued'").fetchone()[0]
 
     def enqueue(self, db_path, ids):
         with closing(discovery._connect(db_path)) as db, db:
@@ -107,6 +153,8 @@ class ReadingQueue:
         try:
             with closing(discovery._connect(path)) as db, db:
                 db.execute('BEGIN IMMEDIATE')
+                if self.kind=='paper' and db.execute('SELECT 1 FROM ic_paper_reading_hold WHERE id=1').fetchone():
+                    return False
                 rows = db.execute(f"""
                     SELECT item.payload FROM {self.table} AS task
                     JOIN discovery_items AS item ON item.id=task.item_id
@@ -124,8 +172,21 @@ class ReadingQueue:
                                [(item['id'],) for item in items])
 
             ready = items if prepare is None else await prepare(items)
-            notes = await self._generate(ready, connection, prompt, instructions, validate, response_key) if ready else {}
+            usage = {}
+            notes = await self._generate(ready, connection, prompt, instructions, validate, response_key, usage) if ready else {}
             with closing(discovery._connect(path)) as db, db:
+                if self.kind == 'paper' and ready:
+                    db.execute("""INSERT INTO ic_paper_reading_usage(finished_at,model,item_ids,usage)
+                                  VALUES (?,?,?,?)""",
+                               (int(time.time()), connection[0]['model'],
+                                json.dumps([item['id'] for item in ready]), json.dumps(usage)))
+                    if any(err==analysis_connection.INSUFFICIENT_BALANCE for _,err in notes.values()):
+                        db.execute("INSERT OR REPLACE INTO ic_paper_reading_hold VALUES (1,?)",
+                                   (analysis_connection.INSUFFICIENT_BALANCE,))
+                        db.executemany("UPDATE ic_paper_analysis SET status='queued',attempts=max(0,attempts-1),"
+                                       "available_at=0,error=? WHERE item_id=? AND status='running'",
+                                       [(analysis_connection.INSUFFICIENT_BALANCE,item['id']) for item in items])
+                        return False
                 for item in items:
                     result, error = notes.get(item['id'], (None, None))
                     self._save(db, item['id'], result, connection[0]['model'] if result or error else None, error)
@@ -133,12 +194,13 @@ class ReadingQueue:
         finally:
             lock.close()
 
-    async def _generate(self, items, connection, prompt, instructions, validate, response_key):
+    async def _generate(self, items, connection, prompt, instructions, validate, response_key, usage):
         policy = {'max_tokens': 3500, 'timeout_seconds': 95}
         if urlsplit(connection[0]['base_url']).hostname == 'api.deepseek.com':
             policy['thinking'] = {'type': 'disabled'}
         try:
             raw = await analysis_connection.complete(prompt(items, instructions), connection=connection, policy_overrides=policy)
+            usage.update(analysis_connection.safe_usage({'usage': getattr(raw, 'usage', None)}))
             content = raw.strip()
             if content.startswith('```') and content.endswith('```'):
                 content = content.partition('\n')[2][:-3].strip()
@@ -149,6 +211,7 @@ class ReadingQueue:
             by_id = {row.get('id'): row for row in rows if isinstance(row, dict) and isinstance(row.get('id'), str)}
             error = '模型遗漏了该条资料'
         except (ValueError, TimeoutError) as exc:
+            usage.update(analysis_connection.safe_usage({'usage': getattr(exc, 'usage', None)}))
             by_id = {}
             error = '模型回应格式无效' if isinstance(exc, json.JSONDecodeError) else str(exc)
         results = {}

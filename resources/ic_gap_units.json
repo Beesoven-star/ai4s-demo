@@ -1,0 +1,417 @@
+[
+  {
+    "name": "南方科技大学微电子学院",
+    "city": "深圳",
+    "aliases": [
+      "School of Microelectronics, Southern University of Science and Technology",
+      "The School of Microelectronics, Southern University of Science and Technology"
+    ],
+    "url": "https://sme.sustech.edu.cn/"
+  },
+  {
+    "name": "北京大学集成电路学院",
+    "city": "北京",
+    "aliases": [
+      "School of Integrated Circuits, Peking University"
+    ],
+    "url": "https://ic.pku.edu.cn/xszx/jcdlsjx/index.htm"
+  },
+  {
+    "name": "天津大学微电子学院",
+    "city": "天津",
+    "aliases": [
+      "School of Microelectronics, Tianjin University"
+    ],
+    "url": "https://sme.tju.edu.cn/"
+  },
+  {
+    "name": "上海科技大学信息科学与技术学院",
+    "city": "上海",
+    "aliases": [
+      "School of Information Science and Technology, ShanghaiTech University"
+    ],
+    "url": "https://sist.shanghaitech.edu.cn/yjszs/"
+  },
+  {
+    "name": "电子科技大学信息与通信工程学院",
+    "city": "成都",
+    "aliases": [
+      "School of Information and Communication Engineering, University of Electronic Science and Technology of China"
+    ],
+    "url": "https://www.sice.uestc.edu.cn/"
+  },
+  {
+    "name": "浙江大学信息与电子工程学院",
+    "city": "杭州",
+    "aliases": [
+      "College of Information Science and Electronic Engineering, Zhejiang University"
+    ],
+    "url": "https://zjui.intl.zju.edu.cn/sites/default/files/2021-11/%E5%AF%BC%E5%B8%88%E5%88%97%E8%A1%A8%E5%8F%8A%E4%BB%A3%E6%8B%9B%E5%AD%A6%E9%99%A2%E4%BF%A1%E6%81%AF%282021%E5%B9%B4%29.pdf#page=3"
+  },
+  {
+    "name": "西南大学计算机与信息科学学院",
+    "city": "重庆",
+    "aliases": [
+      "College of Computer and Information Science, Southwest University"
+    ],
+    "url": "https://yz.swu.edu.cn/xinandaxuegexueyuanlianxidianhua.pdf#page=6"
+  },
+  {
+    "name": "中国科学院大学电子电气与通信工程学院",
+    "city": "北京",
+    "aliases": [
+      "School of Electronic, Electrical and Communication Engineering, University of Chinese Academy of Sciences"
+    ],
+    "url": "https://admission.ucas.ac.cn/info/ZhaoshengZhuangye/9e780c52-baf5-4020-b453-bc4510579559?Name=%E9%80%9A%E4%BF%A1%E5%B7%A5%E7%A8%8B%EF%BC%88%E5%90%AB%E5%AE%BD%E5%B8%A6%E7%BD%91%E7%BB%9C%E3%80%81%E7%A7%BB%E5%8A%A8%E9%80%9A%E4%BF%A1%E7%AD%89%EF%BC%89"
+  },
+  {
+    "name": "清华大学精密仪器系",
+    "city": "北京",
+    "aliases": [
+      "Department of Precision Instrument, Tsinghua University"
+    ],
+    "url": "https://yzbm.tsinghua.edu.cn/publish/s04/s0403/detail/2dd7bf8f-d35b-40fb-9730-5c844b2295b1/2?yxsdm=013&zslx=%272%27"
+  },
+  {
+    "name": "山东大学信息科学与工程学院",
+    "city": "青岛",
+    "aliases": [
+      "School of Information Science and Engineering, Shandong University"
+    ],
+    "url": "https://www.ise.sdu.edu.cn/"
+  },
+  {
+    "name": "华南理工大学电子与信息学院",
+    "city": "广州",
+    "aliases": [
+      "School of Electronic and Information Engineering, South China University of Technology"
+    ],
+    "url": "https://www2.scut.edu.cn/ee/yjsjy/list.htm"
+  },
+  {
+    "name": "浙江大学计算机科学与技术学院",
+    "city": "杭州",
+    "aliases": [
+      "College of Computer Science and Technology, Zhejiang University"
+    ],
+    "url": "https://iczu.zju.edu.cn/_upload/article/files/19/22/027d07f14efc83cd673404d0265d/9cca6eed-7f52-40ad-b671-99eef7c2a268.pdf#page=5"
+  },
+  {
+    "name": "浙江大学集成电路学院",
+    "city": "杭州",
+    "aliases": [
+      "College of Integrated Circuits, Zhejiang University",
+      "Zhejiang University,College of Integrated Circuits"
+    ],
+    "url": "https://ic.zju.edu.cn/"
+  },
+  {
+    "name": "中国科学技术大学计算机科学与技术学院",
+    "city": "合肥",
+    "aliases": [
+      "School of Computer Science and Technology, University of Science and Technology of China"
+    ],
+    "url": "https://yz1.ustc.edu.cn/sszs_2026/index_8.shtml?appPrefix=hfcasyz"
+  },
+  {
+    "name": "北京航空航天大学网络空间安全学院",
+    "city": "北京",
+    "aliases": [
+      "School of Cyber Science and Technology, Beihang University"
+    ],
+    "url": "https://cst.buaa.edu.cn/xygk/xyjj.htm"
+  },
+  {
+    "name": "中国科学院上海微系统与信息技术研究所",
+    "city": "上海",
+    "aliases": [
+      "Shanghai Institute of Microsystem and Information Technology, Chinese Academy of Sciences"
+    ],
+    "url": "https://sim.cas.cn/xxgk2016/yjsgk/202604/P020260420582325657831.pdf#page=4"
+  },
+  {
+    "name": "香港中文大学计算机科学与工程学系",
+    "city": "香港",
+    "aliases": [
+      "Department of Computer Science and Engineering, The Chinese University of Hong Kong"
+    ],
+    "url": "https://www.cse.cuhk.edu.hk/"
+  },
+  {
+    "name": "中国科学院微电子研究所",
+    "city": "北京",
+    "aliases": [
+      "Institute of Microelectronics, Chinese Academy of Sciences",
+      "Institute of Microelectronics of the Chinese Academy of Sciences"
+    ],
+    "url": ""
+  },
+  {
+    "name": "中国科学院计算技术研究所",
+    "city": "北京",
+    "aliases": [
+      "Institute of Computing Technology, Chinese Academy of Sciences"
+    ],
+    "url": ""
+  },
+  {
+    "name": "中国科学院半导体研究所",
+    "city": "北京",
+    "aliases": [
+      "Institute of Semiconductors, Chinese Academy of Sciences"
+    ],
+    "url": ""
+  },
+  {
+    "name": "武汉光电国家研究中心",
+    "city": "武汉",
+    "aliases": [
+      "Wuhan National Laboratory for Optoelectronics"
+    ],
+    "url": ""
+  },
+  {
+    "name": "处理器芯片全国重点实验室",
+    "city": "北京",
+    "aliases": [
+      "State Key Laboratory of Processors, Institute of Computing Technology"
+    ],
+    "url": ""
+  },
+  {
+    "name": "复旦大学集成芯片与系统全国重点实验室",
+    "city": "上海",
+    "aliases": [
+      "State Key Laboratory of Integrated Chips and Systems, Fudan University"
+    ],
+    "url": ""
+  },
+  {
+    "name": "清华大学集成电路学院",
+    "city": "北京",
+    "aliases": [
+      "School of Integrated Circuits, Tsinghua University",
+      "Tsinghua University,School of Integrated Circuits"
+    ],
+    "url": ""
+  },
+  {
+    "name": "清华大学电子工程系",
+    "city": "北京",
+    "aliases": [
+      "Department of Electronic Engineering, Tsinghua University"
+    ],
+    "url": ""
+  },
+  {
+    "name": "中国科学技术大学集成电路学院",
+    "city": "合肥",
+    "aliases": [
+      "School of Microelectronics, University of Science and Technology of China",
+      "School of Integrated Circuits, University of Science and Technology of China"
+    ],
+    "url": ""
+  },
+  {
+    "name": "上海交通大学集成电路学院",
+    "city": "上海",
+    "aliases": [
+      "School of Integrated Circuits, Shanghai Jiao Tong University"
+    ],
+    "url": ""
+  },
+  {
+    "name": "东南大学集成电路学院",
+    "city": "南京",
+    "aliases": [
+      "School of Integrated Circuits, Southeast University"
+    ],
+    "url": ""
+  },
+  {
+    "name": "华中科技大学计算机科学与技术学院",
+    "city": "武汉",
+    "aliases": [
+      "School of Computer Science and Technology, Huazhong University of Science and Technology"
+    ],
+    "url": ""
+  },
+  {
+    "name": "北京航空航天大学集成电路科学与工程学院",
+    "city": "北京",
+    "aliases": [
+      "School of Integrated Circuit Science and Engineering, Beihang University",
+      "Beihang University,School of Integrated Circuit Science and Engineering"
+    ],
+    "url": ""
+  },
+  {
+    "name": "香港科技大学电子及计算机工程学系",
+    "city": "香港",
+    "aliases": [
+      "Department of Electronic and Computer Engineering, The Hong Kong University of Science and Technology"
+    ],
+    "url": ""
+  },
+  {
+    "name": "西安电子科技大学微电子学院",
+    "city": "西安",
+    "aliases": [
+      "School of Microelectronics, Xidian University"
+    ],
+    "url": ""
+  },
+  {
+    "name": "清华大学计算机科学与技术系",
+    "city": "北京",
+    "aliases": [
+      "Department of Computer Science and Technology, Tsinghua University"
+    ],
+    "url": ""
+  },
+  {
+    "name": "中山大学微电子科学与技术学院",
+    "city": "广州",
+    "aliases": [
+      "School of Microelectronics Science and Technology, Sun Yat-sen University"
+    ],
+    "url": ""
+  },
+  {
+    "name": "中国科学院大学集成电路学院",
+    "city": "北京",
+    "aliases": [
+      "School of Microelectronics, University of Chinese Academy of Sciences",
+      "School of Integrated Circuits, University of Chinese Academy of Sciences"
+    ],
+    "url": "https://admission.ucas.ac.cn/info/ZhaoshengDanweiDetail/9e780c52-baf5-4020-b453-bc4510579559/8020212026"
+  },
+  {
+    "name": "清华大学（新竹）电子工程研究所",
+    "city": "新竹",
+    "aliases": [
+      "Institute of Electronic Engineering, National Tsing Hua University"
+    ],
+    "url": "https://apply.nthu.edu.tw/tw/department/68-electronics-engineering"
+  },
+  {
+    "name": "清华大学（新竹）电机工程学系",
+    "city": "新竹",
+    "aliases": [
+      "Department of Electrical Engineering, National Tsing Hua University"
+    ],
+    "url": "https://apply.nthu.edu.tw/tw/department/63-electrical-engineering"
+  },
+  {
+    "name": "中山大学计算机学院",
+    "city": "广州",
+    "aliases": [
+      "School of Computer Science and Engineering, Sun Yat-sen University"
+    ],
+    "url": ""
+  },
+  {
+    "name": "北京航空航天大学计算机学院",
+    "city": "北京",
+    "aliases": [
+      "Beihang University,School of Computer Science and Engineering"
+    ],
+    "url": "https://scse.buaa.edu.cn/"
+  },
+  {
+    "name": "香港大学电机与计算机工程系",
+    "city": "香港",
+    "aliases": [
+      "Department of Electrical and Computer Engineering and State Key Laboratory of Optical Quantum Materials, The University of Hong Kong"
+    ],
+    "url": "https://ece.hku.hk/"
+  },
+  {
+    "name": "重庆大学微电子与通信工程学院",
+    "city": "重庆",
+    "aliases": [
+      "School of Microelectronics and Communication Engineering, Chongqing University"
+    ],
+    "url": "https://yz.cqu.edu.cn/sszyml/2026/12.html"
+  },
+  {
+    "name": "北京航空航天大学电子信息工程学院",
+    "city": "北京",
+    "aliases": [
+      "School of Electronic and Information Engineering, Beihang University"
+    ],
+    "url": "https://ee.buaa.edu.cn/"
+  },
+  {
+    "name": "西安交通大学微电子学院",
+    "city": "西安",
+    "aliases": [
+      "Xi’an Jiaotong University,School of Microelectronics"
+    ],
+    "url": "https://ele.xjtu.edu.cn/info/1012/3081.htm"
+  },
+  {
+    "name": "上海交通大学电子信息与电气工程学院",
+    "city": "上海",
+    "aliases": [
+      "School of Electronic Information and Electrical Engineering, Shanghai Jiao Tong University"
+    ],
+    "url": "https://www.seiee.sjtu.edu.cn/"
+  },
+  {
+    "name": "之江实验室",
+    "city": "杭州",
+    "aliases": [
+      "Zhejiang Lab"
+    ],
+    "url": "https://en.zhejianglab.com/"
+  },
+  {
+    "name": "广东工业大学自动化学院",
+    "city": "广州",
+    "aliases": [
+      "School of Automation, Guangdong University of Technology"
+    ],
+    "url": "https://automation.gdut.edu.cn/"
+  },
+  {
+    "name": "上海科技大学物质科学与技术学院",
+    "city": "上海",
+    "aliases": [
+      "School of Physical Science and Technology, ShanghaiTech University"
+    ],
+    "url": "https://spst.shanghaitech.edu.cn/"
+  },
+  {
+    "name": "湖南大学电气与信息工程学院",
+    "city": "长沙",
+    "aliases": [
+      "College of Electrical and Information Engineering, Hunan University"
+    ],
+    "url": "https://eeit.hnu.edu.cn/"
+  },
+  {
+    "name": "厦门大学萨本栋微米纳米科学技术研究院",
+    "city": "厦门",
+    "aliases": [
+      "Pen-Tung Sah Institute of Micro-Nano Science and Technology, Xiamen University"
+    ],
+    "url": "https://manec.xmu.edu.cn/"
+  },
+  {
+    "name": "国防科技大学计算机学院",
+    "city": "长沙",
+    "aliases": [
+      "Computer Department, National University of Defense Technology"
+    ],
+    "url": "https://www.nudt.edu.cn/bkzs/zkzc/xkkm/index.htm"
+  },
+  {
+    "name": "上海人工智能实验室",
+    "city": "上海",
+    "aliases": [
+      "Shanghai AI Laboratory"
+    ],
+    "url": ""
+  }
+]

@@ -53,4 +53,14 @@ def extract_abstract_notes(item):
         if method:
             points.append({'label': '作者描述的方法', 'text': method})
         return {'basis': 'abstract_excerpt', 'points': points}
+    # A verified profile import can be read even if background Chinese
+    # notes have been paused. Return only the author's own complete text.
+    from src.subject_relevance import PROFILE_NOTE
+    if sentences and (item.get('verification_note') or '').startswith(PROFILE_NOTE):
+        line = next((part for part in sentences if METHOD.search(part)), None)
+        if not line:
+            line = next((part for part in sentences if re.search(
+                r'\b(?:proposed|fabricated|implemented|demonstrated|introduced)\b|提出|设计了|制备了',
+                part, re.I)), sentences[0])
+        return {'basis': 'abstract_excerpt', 'points': [{'label': '作者摘要摘录', 'text': line}]}
     return None

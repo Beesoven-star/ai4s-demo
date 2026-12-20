@@ -61,7 +61,7 @@ export interface AnalysisRun {
   citation_repairs?: {path: string; source_id: string; reason: string}[]
   citation_policy?: string
 }
-export interface ModelConnection {model: string; base_url: string; key_configured: boolean; key_source?: string}
+export interface ModelConnection {model: string; base_url: string; key_configured: boolean; key_source?: string; paused_paper_count?: number}
 export interface AnalysisChoice {id: string; name: string; group: 'technology' | 'research'}
 export interface AnalysisOptions {
   today: string; max_sources: number; tracks: AnalysisChoice[]

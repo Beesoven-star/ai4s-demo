@@ -1,5 +1,7 @@
 """Bounded, read-only literature lookup. Send only vocabulary terms to OpenAlex."""
 import json
+from concurrent.futures import ThreadPoolExecutor
+from src import indicator_retrieval as ir
 import re
 from urllib.parse import urlencode
 from urllib.request import urlopen
@@ -59,12 +61,32 @@ def enrich(task, indicators, documents):
     info = {'query': query, 'found': 0, 'added': 0}
     if not query:
         return {**info, 'warning': '未提取到可公开检索的技术词，本轮仅使用本库。'}
-    try:
-        rows = _lookup(query)
-        info['found'] = len(rows)
-        papers = [paper for row in rows if (paper := _paper(row))]
-    except (OSError, ValueError, TypeError, KeyError, AttributeError):
+    queries = [query]
+    base = keywords(task, []).split()[:3]
+    for row in indicators:
+        label = row['label']
+        concept, _ = ir.metric(label)
+        if concept:
+            phrase = ' '.join([*base, concept])
+            if phrase not in queries:
+                queries.append(phrase)
+    queries = queries[:6]
+    def lookup(term):
+        try:
+            return _lookup(term)
+        except (OSError, ValueError, TypeError, KeyError, AttributeError):
+            return None
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        batches = list(pool.map(lookup, queries))
+    if len(queries)>1:
+        info['queries'] = queries
+    if all(batch is None for batch in batches):
         return {**info, 'warning': 'OpenAlex 暂时不可用，本轮仅使用本库。'}
+    if None in batches:
+        info['warning'] = '部分指标检索超时或失败，已保留其他结果。'
+    rows = {(row.get('doi') or row.get('id')):row for batch in batches for row in (batch or []) if isinstance(row,dict)}
+    info['found'] = len(rows)
+    papers = [paper for row in rows.values() if (paper := _paper(row))]
     platforms = analysis._platforms(task)
     ranked = []
     for paper in papers:
@@ -79,7 +101,8 @@ def enrich(task, indicators, documents):
     for item in documents.values():
         seen.update(ic_topic_scope.source_keys(item['url']))
         names.add(re.sub(r'\W', '', item['title'].casefold()))
-    for _, paper in sorted(ranked, key=lambda pair: pair[0], reverse=True):
+    ordered = [paper for _,paper in sorted(ranked, key=lambda pair: pair[0], reverse=True)]
+    for paper in ir.balance(ordered, indicators, len(ordered)):
         keys = ic_topic_scope.source_keys(paper['url'])
         name = re.sub(r'\W', '', paper['title'].casefold())
         if keys & seen or name in names:

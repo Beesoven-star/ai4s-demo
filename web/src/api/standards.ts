@@ -1,8 +1,13 @@
 import { IS_STATIC } from '../static-mode'
 import { loadSnapshot } from './static-data'
 
-export type Family = 'ucie' | 'pcie' | 'hbm' | 'ddr'
-export type Status = 'released' | 'draft' | 'announced' | 'development'
+export type Family = 'ucie' | 'pcie' | 'hbm' | 'ddr' | 'cxl' | 'nvlink' | 'lpddr' | 'gddr'
+export type Status = 'released' | 'draft' | 'announced' | 'development' | 'generation'
+
+export interface StandardUpdate {
+  id: string; family: Family; date: string; title: string; url: string; source: string
+  kind: string; document?: string
+}
 
 export interface Milestone {
   id: string; family: Family; version: string; status: Status; revision: string
@@ -13,7 +18,10 @@ export interface Milestone {
 export interface Standards {
   families: { id: Family; name: string; released: Milestone | null; preview: Milestone | null }[]
   events: Milestone[]
-  feeds: { id: string; label: string; url: string; success_at?: string | null; error?: string | null }[]
+  updates: StandardUpdate[]
+  last_checked_at: string | null
+  last_added_at: string | null
+  feeds: { id: string; label: string; url: string; checked_at?: string | null; success_at?: string | null; error?: string | null }[]
   snapshot_date: string | null
   exported_at?: string
 }

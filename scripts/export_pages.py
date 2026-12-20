@@ -18,7 +18,7 @@ from src.ic_paper_notes import paper_reading_notes
 from src.ic_editor import publications
 from src.ic_discovery_editorial import apply_editorial
 from src import ic_hotspots, ic_topic_evaluation, ic_topics, research_question_followup, standards_progress
-from src import paper_authorship
+from src import ic_planning, ic_topic_scope, paper_authorship
 
 ITEM_FIELDS = '''id content_type origin sample_role title authors affiliations source journal venue_type venue_name
 conference_year track url doi arxiv_id published_at publication_year publication_month news_genre
@@ -44,6 +44,7 @@ def export_topics(database, cards, today):
     details = {}
     for topic in ic_topics.get_topics(database, today):
         detail = pick(topic, TOPIC_FIELDS)
+        detail['formal'] = topic['id'] in ic_topic_scope.names()
         detail['events'] = [
             pick(event, EVENT_FIELDS) | {'sources': [pick(source, TOPIC_SOURCE_FIELDS) for source in event['sources']],
                                          'stage_changes': [pick(change, STAGE_CHANGE_FIELDS)
@@ -142,6 +143,9 @@ def export_snapshot(database, output, *, published_analysis=None):
         catalog = public_catalog(catalog)
         cards = ic_topic_evaluation.published_cards(database)
         snapshot['ic_topics'] = export_topics(database, cards, today)
+        # A public build never opens the local subject, task or planning review database.
+        snapshot['ic_planning'] = {str(days): ic_planning.analyze(days, database, today=today, public=True)
+                                   for days in (7, 30)}
         snapshot['ic_briefing'] = {
             str(days): {**ic_topic_evaluation.with_ranked_evaluations(briefing(days, editorial), database),
                         'topic_catalog': catalog}

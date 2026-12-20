@@ -1,0 +1,274 @@
+{
+  "10.48550/arxiv.2501.05470": {
+    "page": 6,
+    "location": "表 II",
+    "stage": "RTL 生成实验",
+    "conditions": "以编译和功能验证均通过为成功，比较自规划与 RTLSquad",
+    "result": "平均 Pass@1 表中数值从 47.6 到 58.0（LLaMA），从 60.8 到 72.0（DeepSeek）",
+    "boundary": "不代表任意工程 RTL 的通过率",
+    "setup": [
+      "Pass@1",
+      "LLaMA-SP",
+      "Deepseek-SP",
+      "functional verification"
+    ],
+    "values": [
+      "47.6 60.8",
+      "58.0 72.0"
+    ],
+    "publisher": "",
+    "reviewedTextSHA256": "73d486702099e39f665342c9ba17e7407b5985a616b8c6e0f0dcd50e81074c65"
+  },
+  "10.1145/3650037": {
+    "page": 0,
+    "location": "出版方摘要",
+    "stage": "FPGA 板级实验",
+    "conditions": "ScalaBFS2 在 Alveo U280 上使用 32 个 HBM 通道执行 BFS",
+    "result": "图遍历性能 56.92 GTEPS",
+    "boundary": "不能折算成近存推理带宽或整机能效",
+    "setup": [
+      "Alveo U280",
+      "32 HBM",
+      "ScalaBFS2"
+    ],
+    "values": [
+      "56.92",
+      "GTEPS"
+    ],
+    "publisher": "",
+    "reviewedTextSHA256": "082994f7dda41b6d82f1fa191d43dc0d6390b5fd54edb5bd18064dfe71356374"
+  },
+  "10.1145/3620665.3640359": {
+    "page": 13,
+    "location": "图 21(a)",
+    "stage": "编译调度评估",
+    "conditions": "ResNet18 至 ResNet101 的 CG 粒度流水线优化",
+    "result": "论文报告加速比从 2.3× 增至 4.7×",
+    "boundary": "只对应文内调度配置，非板级吞吐量",
+    "setup": [
+      "ResNet18",
+      "ResNet101",
+      "CG-Pipeline"
+    ],
+    "values": [
+      "2.3× to 4.7×"
+    ],
+    "publisher": "",
+    "reviewedTextSHA256": "57ae0f1c76267919e8ceaf2a82ebdc9f1df7d3f4c4dbb376c20069314236d080"
+  },
+  "10.1109/tcsi.2024.3384748": {
+    "page": 0,
+    "location": "出版方摘要",
+    "stage": "图卷积加速器评估",
+    "conditions": "DCIM-GCN 分别对比 PASGCN、PIM-GCN",
+    "result": "平均加速比 1.89×、2.42×，能效提升倍数 4.58×、9.46×",
+    "boundary": "未确认整机功耗和板测条件",
+    "setup": [
+      "PASGCN",
+      "PIM-GCN"
+    ],
+    "values": [
+      "1.89",
+      "2.42",
+      "4.58",
+      "9.46"
+    ],
+    "publisher": "https://ieeexplore.ieee.org/abstract/document/10500021",
+    "reviewedTextSHA256": "20ba0510939b4eff12c91b6a5a2b2dadad556b658d057ed1eaca898236bbbcf6"
+  },
+  "10.1145/3770743.3806387": {
+    "page": 5,
+    "location": "图 10(a)",
+    "stage": "存算阵列设计评估",
+    "conditions": "每个 CIM 宏为 4 TOPS，改变阵列规模并比较多种数据流",
+    "result": "各数据流非宏部分的功耗占比均低于 20%",
+    "boundary": "为设计评估，不代表整机能效",
+    "setup": [
+      "4 TOPS",
+      "non-macro",
+      "Figure 10"
+    ],
+    "values": [
+      "power overhead",
+      "below 20%"
+    ],
+    "publisher": "",
+    "reviewedTextSHA256": "a2b778597db52b96888004ee862a1285071f995d436c8dc8f27082adf9bd07d1"
+  },
+  "10.48550/arxiv.2601.10037": {
+    "page": 8,
+    "location": "图 4j",
+    "stage": "混合存储架构评估",
+    "conditions": "RM-DLoRA 对比高性能 GPU，依次为学习、机器遗忘和持续学习",
+    "result": "论文报告推理能耗降低倍数为 38.89×、38.89×、15.21×",
+    "boundary": "架构评估，未确认整机实测",
+    "setup": [
+      "high-performance GPU",
+      "learning",
+      "RM-DLoRA"
+    ],
+    "values": [
+      "38.89×, 38.89× and 15.21×",
+      "inference energy"
+    ],
+    "publisher": "",
+    "reviewedTextSHA256": "81327f56aad01681b66177643f448e7c80ac617db131edea0abef5d6eea8307b"
+  },
+  "10.1109/nvmsa58981.2023.00021": {
+    "page": 0,
+    "location": "出版方摘要",
+    "stage": "部分和量化评估",
+    "conditions": "ResNet18 在 ImageNet 上采用 2 位 ADC",
+    "result": "硬件效率提升 199.7%",
+    "boundary": "未给出同口径系统 TOPS/W",
+    "setup": [
+      "ResNet18",
+      "ImageNet",
+      "2 bits"
+    ],
+    "values": [
+      "199.7%",
+      "hardware efficiency"
+    ],
+    "publisher": "https://ieeexplore.ieee.org/document/10254391/",
+    "reviewedTextSHA256": "c852d256c4e4a58f5b164a8a5a5b01f6666576b3070c294f584d946990ef3574"
+  },
+  "10.1109/asp-dac66049.2026.11420477": {
+    "page": 6,
+    "location": "图 5(a)",
+    "stage": "数据流优化评估",
+    "conditions": "多个 DNN 模型对比基于 ZigZag 的启发式方案",
+    "result": "能延积改善倍数为 1.6× 至 3.2×",
+    "boundary": "模型与硬件配置相关，不能等同能效倍数",
+    "setup": [
+      "ZigZag",
+      "DNN",
+      "Fig. 5"
+    ],
+    "values": [
+      "1.6× to 3.2×",
+      "EDP"
+    ],
+    "publisher": "",
+    "reviewedTextSHA256": "1b5b141a38d1d6cafd8d0dc5996b10057ab57504b477fe6a447e4171add853c1"
+  },
+  "10.1109/tcad.2023.3332832": {
+    "page": 0,
+    "location": "出版方摘要",
+    "stage": "Chiplet 映射评估",
+    "conditions": "含 ResNet-50 和 ResNet-101，对比 NN-Baton 和 SIMBA",
+    "result": "能延积降低 26.00% 至 73.81%，延迟降低 26.93% 至 79.78%",
+    "boundary": "未核实链路时延或板级传输性能",
+    "setup": [
+      "NN-Baton",
+      "SIMBA",
+      "ResNet-50",
+      "ResNet-101"
+    ],
+    "values": [
+      "26.00%",
+      "73.81%",
+      "26.93%",
+      "79.78%"
+    ],
+    "publisher": "https://ieeexplore.ieee.org/abstract/document/10318183",
+    "reviewedTextSHA256": "282c476a65e572e8cd7f1544d51cd11a086a79d313326d7c32637ce172fc55a4"
+  },
+  "10.48550/arxiv.2604.12566": {
+    "page": 3,
+    "location": "图 3(a–d)",
+    "stage": "光子器件实测",
+    "conditions": "制备的三维氮化硅中介层，采用截断法测量无源器件",
+    "result": "波导损耗 0.038 dB/cm，每次层间交叉损耗 0.001 dB",
+    "boundary": "无源器件损耗，非端到端链路损耗",
+    "setup": [
+      "cutback",
+      "fabricated",
+      "3D SiN"
+    ],
+    "values": [
+      "0.038 dB/cm",
+      "0.001 dB"
+    ],
+    "publisher": "",
+    "reviewedTextSHA256": "0c8082be45786517b148c9ce97938f8a38e39abf6cdd81854042748fbfe08895"
+  },
+  "10.1109/jssc.2023.3343669": {
+    "page": 0,
+    "location": "出版方摘要",
+    "stage": "SRAM 存算宏样片",
+    "conditions": "28 nm、1 Mb、8 位 MAC，每周期 64 次累加，22 位输出",
+    "result": "能效 39.31 TOPS/W，计算延迟 6.6 ns",
+    "boundary": "宏级数据，非整机指标",
+    "setup": [
+      "28 nm",
+      "1 Mb",
+      "64 accumulations",
+      "22b"
+    ],
+    "values": [
+      "39.31 TOPS/W",
+      "6.6 ns"
+    ],
+    "publisher": "https://ieeexplore.ieee.org/document/10376238/",
+    "reviewedTextSHA256": "9ecc3e6a8a30a564a7c279a74858423c8fd07018b626cee93a000aa23bee265e"
+  },
+  "10.1109/lssc.2023.3260090": {
+    "page": 0,
+    "location": "出版方摘要",
+    "stage": "存算原型样片",
+    "conditions": "180 nm CMOS 工艺，分别考察推理与训练",
+    "result": "推理能效 6.61 TOPS/W，训练能效 1.65 TOPS/W",
+    "boundary": "原型口径，非系统能效",
+    "setup": [
+      "180nm",
+      "inference",
+      "training"
+    ],
+    "values": [
+      "6.61",
+      "1.65",
+      "TOPS/W"
+    ],
+    "publisher": "https://ieeexplore.ieee.org/abstract/document/10077735/",
+    "reviewedTextSHA256": "b234fe52a018df1beddd6fa9e6fc9b887b0919121a1b88b0e2d11cfb55baf16b"
+  },
+  "10.1109/tcsii.2023.3331375": {
+    "page": 0,
+    "location": "出版方摘要",
+    "stage": "SRAM 存算宏评估",
+    "conditions": "28 nm 工艺，8 位输入和权重，16 次累加",
+    "result": "计算时间 3.6 ns，能效 14.97 TOPS/W",
+    "boundary": "仅限宏级 MAC 运算",
+    "setup": [
+      "28nm",
+      "8b-input",
+      "8b-weight",
+      "16 accumulations"
+    ],
+    "values": [
+      "3.6 ns",
+      "14.97 TOPS/W"
+    ],
+    "publisher": "https://ieeexplore.ieee.org/document/10314139/",
+    "reviewedTextSHA256": "d1de656aee8b5e5f868141484476ef3f122d9cda00815ee7e007b2a30ac729c0"
+  },
+  "10.1109/iseda62518.2024.10617552": {
+    "page": 0,
+    "location": "出版方摘要",
+    "stage": "逻辑综合基准评估",
+    "conditions": "EPFL 算术基准，对比贪心算法",
+    "result": "平均面积改善 9.93%，深度改善 13.62%",
+    "boundary": "综合结果，不等同流片后的时延",
+    "setup": [
+      "EPFL",
+      "greedy"
+    ],
+    "values": [
+      "9.93%",
+      "13.62 %"
+    ],
+    "publisher": "https://ieeexplore.ieee.org/abstract/document/10617552",
+    "reviewedTextSHA256": "c8c8b8f6f062a6728404aad76ae3f98649593e03e66919cb266e30536a336859"
+  }
+}

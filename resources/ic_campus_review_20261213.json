@@ -1,0 +1,323 @@
+[
+  {
+    "name": "中国科学技术大学集成电路学院程林课题组",
+    "city": "合肥",
+    "affiliation": "中国科学技术大学集成电路学院",
+    "date": "2023-02-24",
+    "topics": [
+      "power-thermal",
+      "analog"
+    ],
+    "title": "降压升压直流转换器芯片",
+    "stage": "ISSCC 芯片实测",
+    "role": "芯片面积 1.7 mm²，峰值效率 98.6%，最大输出电流 2.5 A。两个极值不代表同一工作点。",
+    "url": "https://sme.ustc.edu.cn/2023/0224/c30866a720917/page.htm",
+    "source": "中国科大在电源管理芯片设计领域取得新进展"
+  },
+  {
+    "name": "中国科学技术大学集成电路学院",
+    "city": "合肥",
+    "affiliation": "中国科学技术大学",
+    "date": "2026-02-27",
+    "topics": [
+      "power-thermal"
+    ],
+    "title": "单变压器多输出隔离电源芯片",
+    "venue": "ISSCC",
+    "venueReviewedOn": "2026-12-17",
+    "stage": "ISSCC 芯片测试",
+    "role": "学院公布的电源芯片在 12 V 或 24 V 输入条件下支持 2.5 W 输出，峰值效率 68%。未将多项工作的作者按顺序配对。",
+    "url": "https://news.ustc.edu.cn/info/1055/94062.htm",
+    "source": "中国科大六项芯片设计成果亮相ISSCC 2026-中国科大新闻网"
+  },
+  {
+    "name": "南京大学电子科学与工程学院施毅、邱浩团队",
+    "city": "南京",
+    "affiliation": "南京大学电子科学与工程学院",
+    "date": "2025-03-02",
+    "topics": [
+      "analog",
+      "power-thermal"
+    ],
+    "title": "6.78 MHz 双输出单级稳压整流芯片",
+    "venue": "ISSCC",
+    "venueReviewedOn": "2026-12-17",
+    "stage": "ISSCC 流片实测",
+    "role": "采用 0.18 μm CMOS 工艺，稳态测试报告峰值效率 92.2%、峰值负载功率 131 mW。仅适用于该整流器。",
+    "url": "https://www.nju.edu.cn/info/3341/403481.htm",
+    "source": "祝贺！南大团队模拟芯片亮相集成电路顶会ISSCC并获奖-南京大学"
+  },
+  {
+    "name": "北京大学能源与资源工程系宋柏团队",
+    "city": "北京",
+    "affiliation": "北京大学力学与工程科学学院能源与资源工程系",
+    "date": "2026-10-08",
+    "topics": [
+      "power-thermal"
+    ],
+    "title": "嵌入式歧管微通道芯片冷却",
+    "stage": "介电流体散热实验",
+    "role": "在 120 ml/min 流量下测得临界热流密度 1570 W/cm²，芯片最高温升约 130 K。临界值不能直接当作长期散热能力。",
+    "url": "https://mech.pku.edu.cn/xwzx/xwkx/221682fd5dd345ae8053a3dcdf7c6f1f.htm",
+    "source": "北京大学宋柏团队基于介电流体实现1570 W/cm²超高热流密度芯片嵌入式微流冷却_北京大学力学与工程科学学院"
+  },
+  {
+    "name": "浙江大学赵博低功耗无线感知芯片团队",
+    "city": "杭州",
+    "affiliation": "浙江大学集成电路学院",
+    "date": "2026-01-19",
+    "topics": [
+      "sensing-embedded",
+      "analog"
+    ],
+    "title": "无线无源电化学传感器接口芯片",
+    "venue": "ISSCC",
+    "venueReviewedOn": "2026-12-17",
+    "stage": "ISSCC 芯片研究",
+    "role": "用于无电池汗液监测，论文报告接口动态范围 143 dB。该数值不代表整机检测精度。",
+    "url": "https://ic.zju.edu.cn/2025/1222/c54030a3122183/page.htm",
+    "source": "喜报 | 我院ISSCC＋2！"
+  },
+  {
+    "name": "浙江大学屈万园电源管理系统设计团队",
+    "city": "杭州",
+    "affiliation": "浙江大学集成电路学院",
+    "date": "2026-01-19",
+    "topics": [
+      "power-thermal"
+    ],
+    "title": "处理器供电用谐振型 Sigma DC-DC 芯片",
+    "venue": "ISSCC",
+    "venueReviewedOn": "2026-12-17",
+    "stage": "ISSCC 芯片研究",
+    "role": "论文报告 4 V 输入、峰值效率 93.4%。未据此推断全负载区间效率。",
+    "url": "https://ic.zju.edu.cn/2025/1222/c54030a3122183/page.htm",
+    "source": "喜报 | 我院ISSCC＋2！"
+  },
+  {
+    "name": "电子科技大学模拟与混合信号电路研究组",
+    "city": "成都",
+    "affiliation": "电子科技大学集成电路科学与工程学院",
+    "date": "2025-03-10",
+    "topics": [
+      "analog",
+      "sensing-embedded"
+    ],
+    "title": "全动态噪声整形 SAR ADC",
+    "venue": "ISSCC",
+    "venueReviewedOn": "2026-12-17",
+    "stage": "ISSCC 芯片实测",
+    "role": "1 kHz 带宽设计，校方报告实测 SNDR 120.6 dB、SFDR 132 dB。限于低带宽传感采集场景。",
+    "url": "https://etfid.uestc.edu.cn/info/1015/1112.htm",
+    "source": "实验室在ISSCC 2025会议发表重要研究成果-电子薄膜与集成器件全国重点实验室"
+  },
+  {
+    "name": "上海交通大学生物电路与系统实验室",
+    "city": "上海",
+    "affiliation": "上海交通大学",
+    "date": "2024-02-28",
+    "topics": [
+      "sensing-embedded",
+      "analog"
+    ],
+    "title": "频域近红外读出集成电路",
+    "venue": "ISSCC",
+    "venueReviewedOn": "2026-12-17",
+    "stage": "ISSCC 读出芯片",
+    "role": "论文报告飞行时间分辨率 2.7 ps、功耗 12.5 mW。指标限于读出芯片。",
+    "url": "https://bicasl.sjtu.edu.cn/info/1005/2342.htm",
+    "source": "BiCASL实验室在国际固态电路会议（ISSCC）上发表研究论文-上海交通大学生物电路与系统实验室"
+  },
+  {
+    "name": "北京大学类脑智能芯片研究中心唐希源团队",
+    "city": "北京",
+    "affiliation": "北京大学人工智能研究院类脑智能芯片研究中心",
+    "date": "2023-04-06",
+    "topics": [
+      "analog",
+      "sensing-embedded"
+    ],
+    "title": "面向边缘传感的增量型缩放 ADC",
+    "stage": "ISSCC 芯片验证",
+    "role": "采用 28 nm CMOS 工艺，论文报告输入带宽 150 kHz、15 位有效精度。未覆盖系统级采集误差。",
+    "url": "https://www.ai.pku.edu.cn/info/1053/2493.htm",
+    "source": "人工智能研究院唐希源研究员团队在面向边缘传感器的数据转换器方向的研究取得重大进展-北京大学人工智能研究院"
+  },
+  {
+    "name": "西安电子科技大学张延博、朱樟明团队",
+    "city": "西安",
+    "affiliation": "西安电子科技大学模拟集成电路重点实验室",
+    "date": "2026-09-29",
+    "topics": [
+      "analog"
+    ],
+    "title": "多速率指数增量型流水线 SAR ADC",
+    "venue": "JSSC",
+    "venueReviewedOn": "2026-12-17",
+    "stage": "JSSC 芯片实测",
+    "role": "采样率 640 MHz，信号带宽 320 MHz，SNDR 68.5 dB，核心面积 0.035 mm²。指标限于论文测试条件。",
+    "url": "https://aics.xidian.edu.cn/info/1007/1382.htm",
+    "source": "张延博等在2026年JSSC发表高精度高带宽ADC芯片成果-模拟集成电路与系统教育部重点实验室"
+  },
+  {
+    "name": "郑州大学电气与信息工程学院芯片与安全团队",
+    "city": "郑州",
+    "affiliation": "郑州大学电气与信息工程学院",
+    "date": "2024-10-14",
+    "topics": [
+      "hardware-security"
+    ],
+    "title": "高可靠性物理不可克隆函数电路",
+    "stage": "期刊论文实验",
+    "role": "郑州大学为第一完成单位，论文报告了电路可靠性、唯一性等实验。仅确认该合作论文范围。",
+    "url": "https://www5.zzu.edu.cn/eie/info/1148/4644.htm",
+    "source": "我院芯片与安全团队在集成电路领域国际权威期刊《IEEE Transactions on Circuits and Systems I: Regular Pape"
+  },
+  {
+    "name": "清华大学钱鹤、吴华强阻变存储研究团队",
+    "city": "北京",
+    "affiliation": "清华大学微纳电子系（发表时）",
+    "date": "2019-03-22",
+    "topics": [
+      "hardware-security",
+      "memory-devices"
+    ],
+    "title": "阻变存储器可重构物理不可克隆函数芯片",
+    "stage": "ISSCC 芯片测试",
+    "role": "公开资料记录阻变器件芯片与随机性测试。仅作为 2019 年历史成果，当前团队状态待确认。",
+    "url": "https://www.tsinghua.edu.cn/info/1181/35719.htm",
+    "source": "清华微纳电子系钱鹤、吴华强团队在物理不可克隆函数芯片领域取得重要进展-清华大学"
+  },
+  {
+    "name": "上海科技大学信息学院曲俞睿课题组",
+    "city": "上海",
+    "affiliation": "上海科技大学信息科学与技术学院",
+    "date": "2026-08-28",
+    "topics": [
+      "hardware-security"
+    ],
+    "title": "光子晶体物理不可克隆函数器件",
+    "stage": "光学器件实验",
+    "role": "学校披露了光子晶体器件的物理随机性与密钥容量实验，仅确认器件研究范围。",
+    "url": "https://shanghaitech.edu.cn/2026/0828/c1006a1126672/page.htm",
+    "source": "信息学院曲俞睿课题组在物理不可克隆函数与光学硬件加密领域取得进展"
+  },
+  {
+    "name": "清华大学电子工程系方璐课题组",
+    "city": "北京",
+    "affiliation": "清华大学电子工程系",
+    "date": "2025-11-30",
+    "topics": [
+      "auto-a78e72508ea90a59",
+      "ai-accelerators"
+    ],
+    "title": "光子深度学习芯片的误差传播建模",
+    "stage": "光计算芯片实验",
+    "role": "建立片上光子网络误差传播模型，并展示深层网络。仅作为光计算误差累积研究依据，不推定硬件安全指标。",
+    "url": "https://www.ee.tsinghua.edu.cn/info/1076/4956.htm",
+    "source": "新闻｜清华大学电子工程系方璐课题组在光子深度学习领域取得进展-清华大学电子工程系"
+  },
+  {
+    "name": "清华大学信息学院戴琼海团队",
+    "city": "北京",
+    "affiliation": "清华大学信息学院",
+    "date": "2024-05-15",
+    "topics": [
+      "auto-a78e72508ea90a59",
+      "ai-accelerators"
+    ],
+    "title": "光电衍射计算处理器的系统误差校正",
+    "stage": "光电计算系统实验",
+    "role": "团队用自适应在线训练校正系统误差累积。限于衍射处理器实验，迁移至硅光片上器件仍需验证。",
+    "url": "https://media.au.tsinghua.edu.cn/cn/info/1016/1355.htm",
+    "source": "Nature Photonics | 光电智能衍射计算处理器-清华大学成像与智能技术实验室"
+  },
+  {
+    "name": "同济大学叶雨阳、贺青、邱雷研究团队",
+    "city": "上海",
+    "affiliation": "同济大学电子与信息工程学院",
+    "date": "2026-04-15",
+    "topics": [
+      "rtl",
+      "eda-physical"
+    ],
+    "title": "RTL-CLAW 智能体驱动的集成电路设计工具",
+    "stage": "开源工具发布",
+    "role": "同济大学与香港中文大学研究团队联合开发，支持验证工具调度。尚无本任务通过率、可审计门控或多智能体对照实测。",
+    "url": "https://news.tongji.edu.cn/info/1003/94137.htm",
+    "source": "电子与信息工程学院发布AI自动化集成电路设计协同工具RTL-CLAW-同济大学新闻网"
+  },
+  {
+    "name": "青岛科技大学巩敦卫团队",
+    "city": "青岛",
+    "affiliation": "青岛科技大学微电子学院（报道署名）",
+    "date": "2026-09-10",
+    "topics": [
+      "analog",
+      "eda-physical"
+    ],
+    "title": "物理引导的模拟电路尺寸优化",
+    "stage": "SPICE 仿真评估",
+    "role": "在相同仿真预算下对比多种算法，覆盖 22、55、180 nm。属于代理模型优化，未证实使用小语言模型强化微调。",
+    "url": "https://wdz.qust.edu.cn/info/1075/1211.htm",
+    "source": "巩敦卫教授团队在模拟集成电路智能设计领域取得进展-微电子学院"
+  },
+  {
+    "name": "中山大学微电子科学与技术学院智能计算芯片团队",
+    "city": "",
+    "affiliation": "中山大学微电子科学与技术学院",
+    "date": "2025",
+    "topics": [
+      "chiplet"
+    ],
+    "title": "UCIe 芯粒互连建模与流控、重传验证",
+    "stage": "事务级仿真验证",
+    "role": "王明羽指导的参赛团队完成协议建模、流控与重传机制仿真。未披露单包 CRC 注入、复位恢复时间及板级测试结果。",
+    "url": "https://mst.sysu.edu.cn/article/1281",
+    "source": "微电学术 | 智能计算芯片团队王明羽副教授指导学生在第二届集成芯片和芯粒技术开源社区大赛获得一等奖 | 中山大学微电子科学与技术学院"
+  },
+  {
+    "name": "上海交通大学集成电路学院",
+    "city": "上海",
+    "affiliation": "上海交通大学",
+    "date": "2026-11-09",
+    "topics": [
+      "analog"
+    ],
+    "title": "高速互连用环形振荡器锁相环",
+    "venue": "JSSC",
+    "venueReviewedOn": "2026-12-17",
+    "stage": "JSSC 接口电路研究",
+    "role": "学院王辉团队报告了 3 GHz 工作频率下的锁相环研究，限于时钟电路，不能代替整条互连链路验证。",
+    "url": "https://news.sjtu.edu.cn/jdzh/20261114/227617.html",
+    "source": "集成电路学院王辉副教授团队在集成电路领域国际顶级期刊JSSC发表高速互连芯片系列研究进展_交大智慧_上海交通大学新闻学术网"
+  },
+  {
+    "name": "北京电子科技学院通信工程系",
+    "city": "北京",
+    "affiliation": "北京电子科技学院",
+    "date": "2017",
+    "topics": [
+      "sensing-embedded"
+    ],
+    "title": "基于 Zynq 平台的 PCIe 高速数据接口与 DMA 传输",
+    "stage": "PCIe 板卡实测",
+    "role": "期刊论文采用 PCIe 2.0 ×1、单逻辑通道，报告 3.36 Gbps。未报告目标任务的 1 MiB、队深 32 和 P99 口径，不证明 12 GB/s 达标。属于历史成果。",
+    "url": "https://www.juestc.uestc.edu.cn/article/doi/10.3969/j.issn.1001-0548.2017.03.008?viewType=HTML",
+    "source": "基于Zynq平台PCIE高速数据接口的设计与实现"
+  },
+  {
+    "name": "厦门大学信息学院智能计算与存储系统团队",
+    "city": "厦门",
+    "affiliation": "厦门大学信息学院",
+    "date": "2024",
+    "topics": [
+      "memory-devices"
+    ],
+    "title": "EasyIO 高时延内存异步存储框架",
+    "stage": "EuroSys 系统实验",
+    "role": "与同步访存文件系统相比，在相同 CPU 资源下报告 1.03 至 2.3 倍吞吐。仅限该存储框架的实验。",
+    "url": "https://informatics.xmu.edu.cn/info/1082/5940.htm",
+    "source": "信息学院智能计算与存储系统团队提出面向高时延内存的异步存储框架论文被EuroSys2024录用-厦门大学信息学院"
+  }
+]

@@ -8,6 +8,7 @@ import { workspace } from '../workspace'
 
 const form=reactive({base_url:'https://api.deepseek.com',model:'deepseek-flash',api_key:''})
 const connection=ref<ModelConnection|null>(null)
+const resumeReadings=ref(false)
 const loading=ref(true),saving=ref(false),testing=ref(false),error=ref(''),notice=ref('')
 const savedSignature=ref('')
 function signature(){return JSON.stringify({base_url:form.base_url,model:form.model})}
@@ -28,7 +29,15 @@ async function save(){
 }
 async function test(){
   testing.value=true;error.value='';notice.value=''
-  try{const result=await analysisRequest<{message:string}>('/connection/test',{});notice.value=result.message}
+  try{
+    const resume = connection.value?.paused_paper_count != null && resumeReadings.value
+    const result = await analysisRequest<{message:string}>('/connection/test' + (resume ? '?resume_readings=true' : ''), {})
+    notice.value = result.message
+    if (resume && connection.value) {
+      delete connection.value.paused_paper_count
+      resumeReadings.value = false
+    }
+  }
   catch(e){error.value=e instanceof Error ? e.message : '连接测试失败'}
   finally{testing.value=false}
 }
@@ -51,7 +60,14 @@ async function test(){
       <input id="analysis-api-key" v-model="form.api_key" type="password" autocomplete="new-password" spellcheck="false" class="mt-2 w-full border border-stone-300 bg-transparent px-3 py-2.5 text-sm dark:border-stone-700" :placeholder="connection?.key_configured ? '留空保留已配置密钥' : '在此填写密钥，不要发到聊天里'" />
       <p class="mt-2 text-xs leading-6 text-stone-400">密钥仅保存在本机连接配置中，不回显、不写入报告，已排除在 Git 提交之外。</p>
       <div class="mt-6 flex flex-wrap items-center gap-3"><button type="submit" :disabled="saving || testing" class="bg-accent px-5 py-2.5 text-sm text-white disabled:opacity-50">{{ saving ? '保存中…' : '保存连接设置' }}</button><button type="button" :disabled="saving || testing || !connection?.key_configured || !!form.api_key || signature()!==savedSignature" class="border border-stone-300 px-4 py-2.5 text-sm disabled:opacity-50 dark:border-stone-700" @click="test">{{ testing ? '正在测试…' : '测试连接' }}</button><router-link to="/analysis" class="text-sm text-accent">前往相关性分析 →</router-link></div>
-      <p class="mt-3 text-xs text-stone-400">测试连接会发送一次简短请求；生成分析会发送选中资料的题名与摘要/简介，按服务商规则计费。</p>
+      <div v-if="connection?.paused_paper_count != null" class="mt-3 rounded-md bg-amber-50 px-3 py-2 text-sm leading-6 text-amber-950 dark:bg-amber-950 dark:text-amber-100">
+        <p>上次因余额不足暂停了解读，{{ connection.paused_paper_count }} 篇等待处理。已入库的论文仍可检索。</p>
+        <label class="mt-1 flex items-start gap-2">
+          <input v-model="resumeReadings" class="mt-1.5" type="checkbox" :disabled="testing || saving" />
+          测试连接成功后恢复后台解读，按实际用量计费
+        </label>
+      </div>
+      <p class="mt-3 text-xs text-stone-500 dark:text-stone-400">测试连接会发送一次简短请求。生成分析会发送选中资料的题名与摘要或简介，按服务商规则计费。</p>
       <p v-if="notice" role="status" class="mt-4 text-sm text-green-700 dark:text-green-400">{{ notice }}</p>
     </form>
     <p v-if="error" role="alert" class="mt-4 text-sm text-red-600">{{ error }}</p>

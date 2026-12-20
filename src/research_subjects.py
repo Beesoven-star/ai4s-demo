@@ -48,10 +48,51 @@ CONFLICT_SCHEMA = """CREATE TABLE IF NOT EXISTS subject_lead_conflicts (
     note TEXT NOT NULL,
     url TEXT NOT NULL
 )"""
+REVIEW_SCHEMA = """
+CREATE TABLE IF NOT EXISTS subject_lead_reviews (
+    lead_id TEXT PRIMARY KEY REFERENCES subject_leads(id) ON DELETE CASCADE,
+    checked_on TEXT NOT NULL,
+    subject_id TEXT REFERENCES subjects(id),
+    issue TEXT NOT NULL,
+    note TEXT NOT NULL,
+    details TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS lead_review_card ON subject_lead_reviews(subject_id);
+CREATE TRIGGER IF NOT EXISTS invalidate_lead_name AFTER UPDATE OF name,kind ON subject_leads
+WHEN NEW.name <> OLD.name OR NEW.kind <> OLD.kind
+BEGIN DELETE FROM subject_lead_reviews WHERE lead_id=NEW.id; END;
+CREATE TRIGGER IF NOT EXISTS invalidate_new_byline AFTER INSERT ON subject_lead_evidence
+BEGIN DELETE FROM subject_lead_reviews WHERE lead_id=NEW.lead_id; END;
+CREATE TRIGGER IF NOT EXISTS invalidate_changed_byline AFTER UPDATE ON subject_lead_evidence
+WHEN OLD.payload <> NEW.payload OR OLD.published <> NEW.published OR OLD.work_id <> NEW.work_id
+     OR OLD.lead_id <> NEW.lead_id
+BEGIN DELETE FROM subject_lead_reviews WHERE lead_id IN (NEW.lead_id, OLD.lead_id); END;
+CREATE TRIGGER IF NOT EXISTS invalidate_removed_byline AFTER DELETE ON subject_lead_evidence
+BEGIN DELETE FROM subject_lead_reviews WHERE lead_id=OLD.lead_id; END;
+"""
 
 
 class SubjectLeadConflict(ValueError):
     """The lead must be reconciled before confirmation."""
+
+
+IDENTITY_CONFLICTS = ('署名冲突', '作者编号冲突', '疑似重复', '同名卡片')
+
+
+def _review_locked(review, details):
+    return bool(details.get('locked') or review['issue'] in IDENTITY_CONFLICTS)
+
+
+def linked_lead_reviews(path=None):
+    """Enrich the directory without rewriting an existing card or its evidence."""
+    with connect(path) as db:
+        rows = db.execute('''
+            SELECT r.subject_id, r.issue, r.checked_on, l.name, l.kind
+            FROM subject_lead_reviews r JOIN subject_leads l ON l.id=r.lead_id
+            WHERE r.subject_id IS NOT NULL
+        ''')
+        return {r['subject_id']: {'name': r['name'], 'kind': r['kind'], 'issue': r['issue'],
+                                  'checkedOn': r['checked_on']} for r in rows}
 
 
 def database_path():
@@ -90,6 +131,8 @@ def connect(path=None):
             with db:
                 db.execute(CONFLICT_SCHEMA)
                 db.execute('PRAGMA user_version = 2')
+        if db.execute('PRAGMA user_version').fetchone()[0] < 3:
+            db.executescript('BEGIN IMMEDIATE;\n' + REVIEW_SCHEMA + '\nPRAGMA user_version = 3; COMMIT;')
         yield db
 
 
@@ -253,49 +296,96 @@ def import_leads(records, path=None):
 
 
 def search_leads(query, path=None):
-    return browse_leads(query, '', 1, path=path, page_size=12)['items']
+    return browse_leads(query, '', 1, path=path, page_size=12, status='open' if query.strip() else 'pending')['items']
 
 
-def browse_leads(query, kind, page, path=None, *, page_size=20):
+def browse_leads(query, kind, page, path=None, *, page_size=20, status='pending', issue=''):
+    """Keep verified bylines searchable without turning them into pending tasks."""
     value = normalize_name(query)
     name_variant = paper_authorship.name_key(query) if unicodedata.normalize('NFKC', query).count(',') == 1 else ''
+    counts = {'pending': 0, 'verified': 0, 'linked': 0, 'all': 0}
+    issues = {}
     if query.strip() and len(value) < 2:
-        return {'items': [], 'total': 0, 'page': 1, 'pageSize': page_size}
+        return {'items': [], 'total': 0, 'page': 1, 'pageSize': page_size, 'counts': counts, 'issues': issues}
     with connect(path) as db:
         db.execute('BEGIN')
-        matches = '''
-            FROM subject_leads l LEFT JOIN subjects s ON s.lead_id = l.id
-            LEFT JOIN subject_lead_conflicts c ON c.lead_id = l.id
-            WHERE (s.id IS NULL OR json_extract(s.payload, '$.recordBasis') = 'bibliographic')
-            AND (? = '' OR l.kind = ?)
-            AND (? = '' OR EXISTS (SELECT 1 FROM subject_lead_names n
-                                   WHERE n.lead_id = l.id AND (instr(n.normalized, ?) > 0
-                                       OR (l.kind = 'person' AND n.normalized = ?))))
+        matched = '''
+            WITH matched AS (
+              SELECT l.id, l.name, l.kind, COALESCE(r.subject_id,s.id) AS card_id,
+                CASE WHEN c.lead_id IS NOT NULL OR r.lead_id IS NULL OR r.issue <> '' THEN 'pending'
+                     WHEN COALESCE(r.subject_id,s.id) IS NULL THEN 'verified' ELSE 'linked' END AS state,
+                CASE WHEN c.lead_id IS NOT NULL THEN '署名冲突'
+                     WHEN r.lead_id IS NULL THEN '未核对' ELSE r.issue END AS reason
+              FROM subject_leads l LEFT JOIN subjects s ON s.lead_id=l.id
+              LEFT JOIN subject_lead_conflicts c ON c.lead_id=l.id
+              LEFT JOIN subject_lead_reviews r ON r.lead_id=l.id
+              WHERE (s.id IS NULL OR json_extract(s.payload,'$.recordBasis')='bibliographic')
+              AND (? = '' OR l.kind = ?)
+              AND (? = '' OR l.id = ? OR EXISTS (SELECT 1 FROM subject_lead_names n
+                         WHERE n.lead_id = l.id AND (instr(n.normalized, ?) > 0
+                           OR (l.kind = 'person' AND n.normalized = ?))))
+            )
         '''
-        args = (kind, kind, value, value, name_variant)
-        total = db.execute('SELECT COUNT(*) ' + matches, args).fetchone()[0]
+        args = (kind, kind, value, value.upper(), value, name_variant)
+        for state, reason, count in db.execute(matched + '''
+                SELECT state, reason, COUNT(*) FROM matched GROUP BY state, reason ORDER BY COUNT(*) DESC, reason
+            ''', args):
+            counts[state] += count
+            counts['all'] += count
+            if state == 'pending':
+                issues[reason] = count
+        if issue:
+            status, total = 'pending', issues.get(issue, 0)
+        elif status == 'open':
+            total = counts['all'] - counts['linked']
+        else:
+            total = counts[status]
         page = min(page, max(1, (total + page_size - 1) // page_size))
-        rows = db.execute('''
-            SELECT l.id, l.kind, l.name, c.note AS conflict_note, c.url AS conflict_url,
-              (? <> '' AND EXISTS(SELECT 1 FROM subject_lead_names n
-                   WHERE n.lead_id = l.id AND (n.normalized = ? OR
-                         (l.kind = 'person' AND n.normalized = ?)))) AS exact,
+        rows = db.execute(matched + '''
+            SELECT m.*, (? <> '' AND EXISTS(SELECT 1 FROM subject_lead_names n
+                   WHERE n.lead_id = m.id AND (n.normalized = ? OR
+                         (m.kind = 'person' AND n.normalized = ?)))) AS exact,
               (SELECT e.published FROM subject_lead_evidence e
-                WHERE e.lead_id = l.id ORDER BY e.published DESC LIMIT 1) AS latest
-            ''' + matches + '''
-            ORDER BY exact DESC, CASE WHEN ? = '' THEN latest END DESC, l.name, l.id
+                WHERE e.lead_id = m.id ORDER BY e.published DESC LIMIT 1) AS latest
+            FROM matched m
+            WHERE (? = 'all' OR m.state = ? OR (? = 'open' AND m.state <> 'linked'))
+              AND (? = '' OR m.reason = ?)
+            ORDER BY exact DESC, CASE WHEN ? = '' THEN latest END DESC, m.name, m.id
             LIMIT ? OFFSET ?
-        ''', (value, value, name_variant, *args, value, page_size, (page - 1) * page_size)).fetchall()
-        items = [{
-            'id': row['id'], 'name': row['name'], 'kind': row['kind'],
-            **({'conflict': {'note': row['conflict_note'], 'url': row['conflict_url']}} if row['conflict_note'] else {}),
-            'suggestedAlias': query.strip() if row['exact'] and value != normalize_name(row['name']) else '',
-            'evidence': [json.loads(work['payload']) for work in db.execute('''
-                SELECT payload FROM subject_lead_evidence WHERE lead_id = ?
-                ORDER BY published DESC, work_id LIMIT 6
-            ''', (row['id'],))],
-        } for row in rows]
-    return {'items': items, 'total': total, 'page': page, 'pageSize': page_size}
+        ''', (*args, value, value, name_variant, status, status, status, issue, issue, value,
+              page_size, (page - 1) * page_size)).fetchall()
+        items = []
+        for row in rows:
+            identity = row['id']
+            conflict = db.execute('SELECT note,url FROM subject_lead_conflicts WHERE lead_id=?', (identity,)).fetchone()
+            review = db.execute('SELECT * FROM subject_lead_reviews WHERE lead_id=?', (identity,)).fetchone()
+            item = {
+                'id': identity, 'name': row['name'], 'kind': row['kind'], 'status': row['state'],
+                'subjectId': row['card_id'], 'issue': row['reason'],
+                'suggestedAlias': query.strip() if row['exact'] and value != normalize_name(row['name']) else '',
+            }
+            if conflict:
+                item['conflict'] = dict(conflict)
+            checks = {}
+            if review:
+                details = json.loads(review['details'])
+                checks = {entry['id']: entry for entry in details['works']}
+                item['review'] = {'checkedOn': review['checked_on'], 'note': review['note'],
+                                  'checked': len(checks), 'matched': sum(not v['issue'] for v in checks.values()),
+                                  'ror': details.get('ror', ''), 'candidates': details.get('candidates', []),
+                                  'related': details.get('related', []), 'locked': _review_locked(review, details)}
+            # Keep the full evidence in storage. Show the disputed works first,
+            # then the latest matches, with the same bounded payload as before.
+            works = [json.loads(payload) for payload, in db.execute('''
+                SELECT payload FROM subject_lead_evidence WHERE lead_id=? ORDER BY published DESC,work_id
+            ''', (identity,))]
+            if row['state'] == 'pending' and checks:
+                works.sort(key=lambda work: (not checks.get(work['id'], {}).get('issue'),
+                                             not checks.get(work['id'], {}).get('risk')))
+            item['evidence'] = works[:6]
+            item['checks'] = {w['id']: checks[w['id']] for w in works[:6] if w['id'] in checks}
+            items.append(item)
+    return {'items': items, 'total': total, 'page': page, 'pageSize': page_size, 'counts': counts, 'issues': issues}
 
 
 def confirm(lead_id, reviewed_work, name, alias, path=None):
@@ -305,6 +395,18 @@ def confirm(lead_id, reviewed_work, name, alias, path=None):
         conflict = db.execute('SELECT note FROM subject_lead_conflicts WHERE lead_id = ?', (lead_id,)).fetchone()
         if conflict:
             raise SubjectLeadConflict(conflict['note'])
+        review = db.execute('SELECT * FROM subject_lead_reviews WHERE lead_id=?', (lead_id,)).fetchone()
+        if review:
+            if review['subject_id'] and not db.execute(
+                'SELECT 1 FROM subjects WHERE id=? AND lead_id=?', (review['subject_id'], lead_id)
+            ).fetchone():
+                raise SubjectLeadConflict('已关联现有卡片，请打开已有卡片。')
+            details = json.loads(review['details'])
+            if _review_locked(review, details):
+                raise SubjectLeadConflict(review['note'])
+            check = next((entry for entry in details['works'] if entry['id'] == work_id), None)
+            if check and (check['issue'] or check.get('risk')):
+                raise SubjectLeadConflict((check['issue'] or check['risk']) + '，请先核对原始署名。')
         row = db.execute('SELECT payload FROM subjects WHERE lead_id = ?', (lead_id,)).fetchone()
         existing = json.loads(row['payload']) if row else None
         if existing and existing.get('recordBasis') != 'bibliographic':
@@ -346,4 +448,5 @@ def confirm(lead_id, reviewed_work, name, alias, path=None):
             db.execute('UPDATE subjects SET payload=? WHERE lead_id=?', (encode(subject), lead_id))
         else:
             db.execute('INSERT INTO subjects VALUES (?, ?, ?)', (subject['id'], lead_id, encode(subject)))
+        db.execute('DELETE FROM subject_lead_reviews WHERE lead_id=?', (lead_id,))
         return subject

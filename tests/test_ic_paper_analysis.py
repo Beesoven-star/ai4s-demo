@@ -41,6 +41,65 @@ class PaperAnalysisTests(unittest.TestCase):
         fresh = self.add('fresh', self.abstract)
         self.assertEqual(self.task(fresh), ('queued', 0))
 
+    def test_insufficient_balance_holds_all_papers_until_a_successful_test(self):
+        analysis.initialize(self.database)
+        keys = [self.add(f'paper-{i}', self.abstract) for i in range(5)]
+        with patch('src.ic_reading_jobs.analysis_connection.credentials',
+                   return_value=({'model': 'test', 'base_url': 'https://api.deepseek.com'}, 'token')), \
+             patch('src.ic_reading_jobs.analysis_connection.complete',
+                   side_effect=ValueError('模型服务账户余额不足')) as complete:
+            self.assertFalse(asyncio.run(analysis.process_next(self.database)))
+            self.assertEqual(complete.await_count, 1)
+            analysis.initialize(self.database)
+            keys.append(self.add('later', self.abstract))
+            self.assertFalse(asyncio.run(analysis.process_next(self.database)))
+            self.assertEqual(complete.await_count, 1)
+            self.assertTrue(all(self.task(k)==('queued',0) for k in keys))
+            self.assertEqual(analysis.QUEUE.resume_after_connection_test(self.database), 6)
+            self.assertEqual(analysis.QUEUE.resume_after_connection_test(self.database), 0)
+            self.assertFalse(asyncio.run(analysis.process_next(self.database)))
+            self.assertEqual(complete.await_count, 2)
+
+    def test_only_account_failures_return_to_queue(self):
+        analysis.initialize(self.database)
+        a,b = self.add('first',self.abstract), self.add('second',self.abstract)
+        with closing(discovery._connect(self.database)) as db, db:
+            db.executemany("UPDATE ic_paper_analysis SET status='failed',attempts=2,error=? WHERE item_id=?",
+                           [('模型服务账户余额不足',a), ('invalid evidence',b)])
+        analysis.initialize(self.database)
+        self.assertEqual(self.task(a),('queued',0))
+        self.assertEqual(self.task(b),('failed',2))
+        self.assertEqual(analysis.QUEUE.resume_after_connection_test(self.database),1)
+
+    def test_connection_check_does_not_resume_billable_reading_without_opt_in(self):
+        from types import SimpleNamespace
+        from fastapi import HTTPException
+        from src.web import analysis as api
+        import os
+
+        service = SimpleNamespace(db_path=self.database)
+        request = SimpleNamespace(app=SimpleNamespace(state=SimpleNamespace(research_analysis=service)))
+        self.assertIsNone(analysis.QUEUE.held_paper_count(self.database))
+        analysis.initialize(self.database)
+        self.add('waiting', self.abstract)
+        with closing(discovery._connect(self.database)) as db, db:
+            db.execute("INSERT INTO ic_paper_reading_hold VALUES (1,'模型服务账户余额不足')")
+        with patch.dict(os.environ, {'DNEWS_RESEARCH_DOMAIN': 'ic'}), \
+             patch.object(api.analysis_connection, 'status', return_value={}), \
+             patch.object(api.analysis_connection, 'complete', return_value='OK') as complete:
+            self.assertEqual(asyncio.run(api.connection(request)), {'paused_paper_count': 1})
+            asyncio.run(api.test_connection(request))
+            self.assertEqual(analysis.QUEUE.held_paper_count(self.database), 1)
+            complete.side_effect = ValueError('模型服务账户余额不足')
+            with self.assertRaises(HTTPException):
+                asyncio.run(api.test_connection(request, resume_readings=True))
+            self.assertEqual(analysis.QUEUE.held_paper_count(self.database), 1)
+            complete.side_effect = None
+            result = asyncio.run(api.test_connection(request, resume_readings=True))
+            self.assertIn('已恢复 1 篇', result['message'])
+            self.assertIsNone(analysis.QUEUE.held_paper_count(self.database))
+            self.assertEqual(asyncio.run(api.connection(request)), {})
+
     def test_uses_configured_api_and_persists_four_grounded_notes(self):
         analysis.initialize(self.database)
         key = self.add('new', self.abstract)

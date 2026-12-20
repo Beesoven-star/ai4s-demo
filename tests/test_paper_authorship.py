@@ -89,3 +89,4 @@ def test_explicit_co_first_roles_are_preserved_with_indexed_first_author():
     assert [row.get('co_first') for row in rows] == [True, True]
     assert rows[0]['first']
     assert not any(row.get('first_conflict') for row in rows)
+

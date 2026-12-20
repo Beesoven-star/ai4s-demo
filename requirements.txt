@@ -12,3 +12,4 @@ pytest-mock>=3.10.0
 python-dotenv>=1.0.0
 reportlab>=4.4,<5
 requests>=2.34.2
+pypdfium2>=4.30
