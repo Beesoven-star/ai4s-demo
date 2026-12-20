@@ -32,11 +32,11 @@ export const router = createRouter({
     },
     { path: '/explore/ic', name: 'ic-exploration', component: ICResearchView },
     { path: '/explore/ic/topics/:topicId', name: 'ic-technology-topic', component: TechnologyTopicView, props: true },
+    { path: '/planning', name: 'planning', component: () => import('../views/PlanningView.vue') },
     { path: '/task-matching/:taskId', name: 'task-matching', component: () => import('../views/TaskMatchingView.vue') },
     { path: '/subjects', name: 'subject-directory', component: () => import('../views/SubjectDirectoryView.vue') },
     { path: '/visit-screening', name: 'visit-screening', component: () => import('../views/VisitScreeningView.vue') },
     { path: '/discover', name: 'discover', component: DiscoveryView },
-    { path: '/organization-watch', redirect: { name: 'subject-directory' } },
     { path: '/standards', name: 'standards', component: () => import('../views/StandardsView.vue') },
     { path: '/library', name: 'library', component: PersonalLibraryView },
     { path: '/analysis', name: 'research-analysis', component: ResearchAnalysisView },
@@ -75,7 +75,15 @@ export const router = createRouter({
     { path: '/settings', name: 'settings', component: SettingsView },
     { path: '/:pathMatch(.*)*', redirect: '/discover' },
   ],
-  scrollBehavior(to) {
+  scrollBehavior(to, from, savedPosition) {
+    if (to.name === 'planning' && from.name === 'planning' && !to.query.topic &&
+        (!to.query.view || to.query.view === 'directions')) {
+      if (savedPosition) return savedPosition
+      if (typeof from.query.topic === 'string') {
+        const row = document.getElementById('direction-' + from.query.topic)
+        if (row) return { el: row, top: Math.max(88, (window.innerHeight - row.offsetHeight) / 2) }
+      }
+    }
     return to.hash === '#tracked-topics' ? { el: to.hash, top: 16 } : { top: 0 }
   },
 })
@@ -83,6 +91,7 @@ export const router = createRouter({
 router.afterEach((to) => {
   const titles: Record<string, string> = {
     home: '热点与技术观察',
+    planning: '任务部署与攻关',
     library: '我的收藏',
     'research-analysis': '相关性分析',
     'research-questions': '在研问题',
@@ -105,10 +114,16 @@ router.afterEach((to) => {
 
 // 栏目与路径前缀不匹配时重定向到正确前缀(weekly 栏目 ↔ /sections-weekly)
 router.beforeEach(async (to) => {
+  if (to.name === 'home' && to.query.view === 'tracking') return { name: 'ic-exploration', replace: true }
   if (IS_STATIC && ['workdocs', 'settings'].includes(String(to.name))) return { name: 'research-analysis', replace: true }
   await loadWorkspace()
-  if (['task-matching', 'subject-directory', 'visit-screening', 'in-progress-tasks'].includes(String(to.name))
+  if (['planning', 'task-matching', 'subject-directory', 'visit-screening', 'in-progress-tasks'].includes(String(to.name))
     && workspace.domain !== 'ic') return { name: 'home', replace: true }
+  // Old bookmarks must neither open a global ranking nor add someone to a shortlist.
+  if (to.name === 'visit-screening' && ('all' in to.query || 'add' in to.query)) {
+    const { all, add, ...query } = to.query
+    return { name: to.name, query, replace: true }
+  }
   if (to.name === 'research-questions' && workspace.domain !== 'ic') return { name: 'research-analysis', replace: true }
   if (to.name === 'home' && to.query.sample === HBM_TOPIC_ID && workspace.domain === 'ic') {
     return { name: 'ic-technology-topic', params: { topicId: HBM_TOPIC_ID }, replace: true }

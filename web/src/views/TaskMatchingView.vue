@@ -6,6 +6,7 @@ import { safeExternalUrl } from '../api/discovery'
 import PeerComparison from '../components/PeerComparison.vue'
 import { findSubject, openSubject, refreshSubjects, subjectCatalog, subjectKindLabels, type SubjectKind } from '../research-subjects'
 import { judgment, type TopicRecommendation } from '../ic-judgment'
+import type { Origin } from '../planning'
 
 interface Comparison {
   id: string
@@ -38,6 +39,7 @@ interface Candidate {
 
 interface MatchResult {
   task: {
+    planning?: Origin
     title: string
     question: string
     topic: string
@@ -58,12 +60,20 @@ const formalTopics = ref<Record<string, string>>({})
 const draft = reactive({ title: '', goal: '', topic: '', owners: [] as string[], criteria: '' })
 const draftError = ref('')
 const draftBusy = ref(false)
+const drafting = ref(false)
 const deleting = ref(false)
 const deleteError = ref('')
 const recommendations = ref<TopicRecommendation[]>([])
-const owners = computed(() => subjectCatalog.value.filter(row => !['person', 'parent'].includes(row.collaborationScope)))
+const owners = computed(() => subjectCatalog.value.filter(row => !['person', 'parent'].includes(row.collaborationScope ?? '')))
 const localTask = computed(() => String(route.params.taskId).startsWith('local-'))
 const activeTask = computed(() => taskOptions.value.find(task => task.id === route.params.taskId))
+
+function switchTask(event: Event) {
+  const taskId = (event.target as HTMLSelectElement).value
+  if (taskId) router.push({ name: 'task-matching', params: { taskId } })
+}
+
+watch(() => route.query.compareTopic, key => { drafting.value = !!key }, { immediate: true })
 
 async function loadTaskOptions() {
   const data = await judgment<{ tasks: { id: string; title: string }[]; topics: Record<string, string> }>('/tasks')
@@ -73,6 +83,9 @@ async function loadTaskOptions() {
 onMounted(async () => {
   try { await loadTaskOptions() }
   catch (cause) { draftError.value = (cause as Error).message }
+})
+watch([formalTopics, () => route.query.compareTopic], ([topics, id]) => {
+  if (typeof id === 'string' && topics[id] && !draft.title && !draft.goal) draft.topic = id
 })
 
 async function submitDraft(create: boolean) {
@@ -91,6 +104,7 @@ async function submitDraft(create: boolean) {
     await loadTaskOptions()
     Object.assign(draft, { title: '', goal: '', topic: '', owners: [], criteria: '' })
     recommendations.value = []
+    drafting.value = false
     await router.push({ name: 'task-matching', params: { taskId: entry.id } })
   } catch (cause) { draftError.value = (cause as Error).message }
   finally { draftBusy.value = false }
@@ -133,6 +147,7 @@ const criteria = computed(() => new Map(result.value?.task.criteria.map(row => [
 function applyTaskText(title: string, goal: string) {
   if (!result.value) return
   if (title.trim()) result.value.task.title = title
+  if (title.trim() && activeTask.value) activeTask.value.title = title
   if (goal.trim()) result.value.task.question = goal
 }
 
@@ -197,26 +212,21 @@ async function showCard(candidate: Candidate) {
 </script>
 
 <template>
-  <div class="space-y-6">
+  <div class="min-w-0 space-y-5 [overflow-wrap:anywhere]">
     <header class="border-b border-stone-200 pb-4 dark:border-stone-700">
-      <h2 class="font-serif text-3xl font-bold">任务匹配</h2>
-      <nav class="mt-3 flex flex-wrap gap-2 text-sm" aria-label="任务列表">
-        <RouterLink v-for="task in taskOptions"
-          :key="task.id" :to="{ name: 'task-matching', params: { taskId: task.id } }"
-          :aria-current="route.params.taskId === task.id ? 'page' : undefined"
-          class="rounded-md border border-stone-300 px-3 py-1.5 font-medium dark:border-stone-700"
-          :class="route.params.taskId === task.id ? 'bg-orange-50 text-accent dark:bg-orange-950/40' : 'hover:underline'">
-          {{ task.title }}
-        </RouterLink>
-      </nav>
-      <div v-if="localTask && activeTask" class="mt-3 flex flex-wrap items-center gap-2 text-sm">
-        <button type="button" class="text-red-700 hover:underline dark:text-red-400" :disabled="deleting" @click="deleteCurrentTask">
-          {{ deleting ? '正在删除…' : '删除当前任务' }}
-        </button>
-        <p v-if="deleteError" role="alert">{{ deleteError }}</p>
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <h2 class="font-serif text-3xl font-bold">任务匹配</h2>
+        <div class="flex min-w-0 max-w-full items-center gap-4 text-sm">
+          <select class="judgment-field mt-0 min-w-0 max-w-[22rem] truncate" aria-label="切换任务" :value="route.params.taskId" @change="switchTask">
+            <option v-for="task in taskOptions" :key="task.id" :value="task.id">{{ task.title }}</option>
+          </select>
+          <button v-if="!IS_STATIC" type="button" class="shrink-0 font-medium text-accent hover:underline" :aria-expanded="drafting"
+            @click="drafting = !drafting; refreshSubjects().catch(() => undefined)">{{ drafting ? '收起' : '新建任务' }}</button>
+        </div>
       </div>
-      <details v-if="!IS_STATIC" class="mt-3 rounded border border-stone-200 p-3 text-sm dark:border-stone-700">
-        <summary class="cursor-pointer font-medium" @click="refreshSubjects().catch(() => undefined)">新建任务</summary>
+      <div v-if="!IS_STATIC && drafting" class="mt-4 rounded-lg border border-stone-200 bg-white p-4 text-sm dark:border-stone-700 dark:bg-stone-900">
+        <RouterLink to="/planning" class="inline-block text-accent hover:underline">从热点研判拟定任务 →</RouterLink>
+        <p v-if="route.query.compareTopic" class="mt-2">该方向暂无对应任务。填写目标和 3–5 项指标后即可对照，系统不会自动指定承担队伍。</p>
         <form class="mt-3 grid gap-3" @submit.prevent="submitDraft(true)">
           <label>任务名称<input v-model="draft.title" required maxlength="160" class="judgment-field block w-full"></label>
           <label>任务目标<textarea v-model="draft.goal" required rows="3" maxlength="1200" class="judgment-field block w-full" /></label>
@@ -237,21 +247,56 @@ async function showCard(candidate: Candidate) {
           </select></label>
           <label>核对指标（3–5 项，每行一项）<textarea v-model="draft.criteria" required rows="4" maxlength="805" class="judgment-field block w-full" /></label>
           <p v-if="draftError" role="alert">{{ draftError }}</p>
-          <button type="submit" class="judgment-button justify-self-start" :disabled="draftBusy">建任务并确认专题</button>
+          <p class="text-sm leading-6 text-stone-600 dark:text-stone-400">创建后用公开技术词查论文，核实后补入库。任务名称、目标、指标和公开成果会发给已配置的模型匹配队伍，消耗 API 额度。</p>
+          <button type="submit" class="judgment-button justify-self-start" :disabled="draftBusy">创建并匹配队伍</button>
         </form>
-      </details>
+      </div>
     </header>
 
     <p v-if="error" role="alert" class="text-sm">{{ error }} <button type="button" class="text-accent underline" @click="retry += 1">重试</button></p>
     <p v-else-if="loading" role="status" class="text-sm">正在匹配任务与成果…</p>
     <template v-if="result">
-      <section class="rounded-lg border border-stone-200 bg-white p-4 dark:border-stone-700 dark:bg-stone-900 sm:p-5">
-        <h3 class="font-serif text-xl font-bold">{{ result.task.title }}</h3>
-        <p class="mt-2 text-sm leading-6">{{ result.task.question }}</p>
-        <ul class="mt-3 list-disc space-y-1 pl-5 text-sm">
-          <li v-for="criterion in result.task.criteria" :key="criterion.id">{{ criterion.label }}</li>
-          <li v-for="metric in result.task.metrics" :key="metric.label">{{ metric.label }}</li>
-        </ul>
+      <section :key="String(route.params.taskId)" class="space-y-2">
+        <h3 class="font-serif text-xl font-bold leading-relaxed">{{ result.task.title }}</h3>
+        <p class="text-sm leading-6 text-stone-600 dark:text-stone-300">{{ result.task.question.split('\n')[0] }}</p>
+        <details class="text-sm leading-6">
+          <summary class="cursor-pointer font-medium">{{ result.task.planning ? '任务目标、指标与建项依据' : '任务目标与指标' }}</summary>
+          <p v-if="result.task.question.includes('\n')" class="mt-3 whitespace-pre-line">{{ result.task.question.split('\n').slice(1).join('\n') }}</p>
+          <ul class="my-3 list-disc space-y-1 pl-5 text-sm">
+            <li v-for="criterion in result.task.criteria" :key="criterion.id">{{ criterion.label }}</li>
+            <li v-for="metric in result.task.metrics" :key="metric.label">{{ metric.label }}</li>
+          </ul>
+        <details v-if="result.task.planning" class="my-3 rounded border border-stone-200 p-3 text-sm leading-6 dark:border-stone-700">
+          <summary class="cursor-pointer font-medium text-accent">建项依据 · {{ result.task.planning.focus }} · {{ result.task.planning.date }}</summary>
+          <template v-if="result.task.planning.lead?.startsWith('insight-')">
+            <p class="mt-2">{{ result.task.planning.status }} · {{ result.task.planning.model }} 辅助研判</p>
+            <p>{{ result.task.planning.basis }}</p>
+            <p>验证假设　{{ result.task.planning.hypothesis }}</p>
+            <p>对照方案　{{ result.task.planning.baseline }}</p>
+            <ol class="my-2 list-decimal pl-5"><li v-for="step in result.task.planning.steps" :key="step">{{ step }}</li></ol>
+          </template>
+          <p v-else class="mt-2">{{ result.task.planning.status }} · {{ result.task.planning.from }} 至 {{ result.task.planning.date }} 有 {{ result.task.planning.events }} 组事件<span v-if="result.task.planning.media">，覆盖 {{ result.task.planning.media }} 家媒体</span>。前期 {{ result.task.planning.previous }} 组。</p>
+            <p v-if="result.task.planning.trend">同期全库由 {{ result.task.planning.priorTotal }} 组变为 {{ result.task.planning.total }} 组。全库口径 · {{ result.task.planning.trend }}，共同媒体口径 · {{ result.task.planning.commonTrend }}。</p>
+            <p v-if="result.task.planning.boundary">依据的局限　{{ result.task.planning.boundary }}</p>
+          <p>{{ result.task.planning.rationale }}</p>
+          <p v-for="gap in result.task.planning.gaps" :key="gap">{{ gap }}</p>
+          <p>{{ result.task.planning.stop }}</p>
+          <ul class="mt-2 list-disc pl-5">
+            <li v-for="source in [...result.task.planning.news,...result.task.planning.papers,...result.task.planning.resources]" :key="source.url">
+              <a :href="safeExternalUrl(source.url)" target="_blank" rel="noreferrer" class="text-accent hover:underline">{{ source.title }}</a>
+            </li>
+          </ul>
+          <RouterLink class="mt-2 inline-block text-accent hover:underline" :to="{ name:'planning', query:{
+            topic: result.task.planning.lead?.startsWith('insight-') ? undefined : result.task.planning.topic,
+            days:result.task.planning.days } }">回看最新研判 →</RouterLink>
+        </details>
+        <div v-if="localTask && activeTask" class="mt-3 flex flex-wrap items-center gap-2 text-sm">
+          <button type="button" class="text-red-700 hover:underline dark:text-red-400" :disabled="deleting" @click="deleteCurrentTask">
+            {{ deleting ? '正在删除…' : '删除当前任务' }}
+          </button>
+          <p v-if="deleteError" role="alert">{{ deleteError }}</p>
+        </div>
+        </details>
       </section>
 
       <section v-if="!IS_STATIC && !localTask" aria-label="召回范围" class="space-y-2 text-sm">
@@ -268,15 +313,13 @@ async function showCard(candidate: Candidate) {
             {{ result.topics[topicId] }}
           </RouterLink>
         </p>
-        <p aria-live="polite" class="text-stone-600 dark:text-stone-300">
-          共 {{ result.candidateCount }} 个候选。范围为本次核对过的试点成果和已建档主体。
-        </p>
         <p v-if="cardError" role="alert" class="text-red-700 dark:text-red-400">{{ cardError }}</p>
       </section>
 
-      <PeerComparison :task-id="String(route.params.taskId)" :related="related" @scope-saved="applyTaskText" />
+      <PeerComparison :key="String(route.params.taskId)" :task-id="String(route.params.taskId)" :related="related" @scope-saved="applyTaskText" />
 
-      <section v-for="group in IS_STATIC || localTask ? [] : groups" :key="group.id" :aria-label="group.name">
+      <details v-if="!IS_STATIC && !localTask" class="space-y-4"><summary class="cursor-pointer text-sm font-medium">查看原试点的候选人与成果（{{ result.candidateCount }} 个）</summary>
+      <section v-for="group in groups" :key="group.id" :aria-label="group.name">
         <h3 class="mb-3 font-serif text-xl font-bold">{{ group.name }}</h3>
         <p v-if="!result.groups[group.id].length" class="text-sm text-stone-600 dark:text-stone-300">当前范围内未找到候选。</p>
         <div v-else class="space-y-3">
@@ -284,9 +327,9 @@ async function showCard(candidate: Candidate) {
             class="rounded-lg border border-stone-200 bg-white p-4 dark:border-stone-700 dark:bg-stone-900 sm:p-5">
             <header class="flex flex-wrap items-center justify-between gap-2">
               <h4 class="font-semibold">
-                {{ candidate.name }} <span class="ml-1 text-xs font-normal text-stone-600 dark:text-stone-300">{{ subjectKindLabels[candidate.kind] }}</span>
+                <button type="button" class="text-accent hover:underline" @click="showCard(candidate)">{{ candidate.name }}</button> <span class="ml-1 text-xs font-normal text-stone-600 dark:text-stone-300">{{ subjectKindLabels[candidate.kind] }}</span>
               </h4>
-              <button type="button" :disabled="openingCard" class="text-sm text-accent hover:underline disabled:opacity-60" @click="showCard(candidate)">查看 A03 能力卡</button>
+              <button type="button" :disabled="openingCard" class="text-sm text-accent hover:underline disabled:opacity-60" @click="showCard(candidate)">查看能力卡</button>
             </header>
             <ul class="mt-2 divide-y divide-stone-200 dark:divide-stone-700" aria-label="匹配成果与原始证据">
               <li v-for="work in candidate.evidence" :key="work.id" class="space-y-2 py-3 text-sm">
@@ -312,6 +355,7 @@ async function showCard(candidate: Candidate) {
           </article>
         </div>
       </section>
+      </details>
     </template>
   </div>
 </template>

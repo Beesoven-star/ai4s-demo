@@ -1,14 +1,16 @@
-import type { Capability, Comparison, SurveyResult, VisitGroup } from '../ic-judgment'
+import { visitForStudy, type Capability, type Comparison, type SurveyResult, type Visit, type VisitGroup } from '../ic-judgment'
 import type { ResearchSubject } from '../research-subjects'
+import type { TechnologyEvent } from './ic-editor'
 
 interface Snapshot {
   subjects: ResearchSubject[]
   cards: Record<string, Capability>
   comparisons: Record<string, Comparison>
   surveys: Record<string, SurveyResult>
+  progress?: Record<string, TechnologyEvent[]>
 }
 let pending: Promise<Snapshot> | undefined
-export function publicData() {
+export function publicData(): Promise<Snapshot> {
   return pending ??= fetch(import.meta.env.BASE_URL + 'data/judgment.json').then(response => {
     if (!response.ok) throw new Error('公开研判资料加载失败，请刷新重试。')
     return response.json()
@@ -19,40 +21,92 @@ function storageKey(id: string) {
   return 'ai4s:' + location.pathname + ':owners:' + id
 }
 function comparison(data: Snapshot, id: string) {
-  if (!Object.hasOwn(data.comparisons, id)) throw new Error('公开版仅提供 RTL 和 HBM 示例。')
+  if (!Object.prototype.hasOwnProperty.call(data.comparisons, id)) throw new Error('公开版仅提供 RTL 和 HBM 示例。')
   const base = data.comparisons[id]
   const saved = JSON.parse(localStorage.getItem(storageKey(id)) || '[]')
-  const owners = base.peers.filter(row => Array.isArray(saved) && saved.includes(row.id))
+  const owners = base.peers.filter(row => row.scope !== 'person' && Array.isArray(saved) && saved.includes(row.id))
   const peers = base.peers.filter(row => !owners.includes(row))
-  return { ...base, owners, peers, config: { owners: owners.map(row => row.id),
+  const decisions = base.decisions?.map(item => {
+    const views = owners.flatMap(owner => owner.assessment?.[item.id] ?? []).map(o => ({...o, reports: [], internal:''}))
+    const offers = item.offers.filter(offer => peers.some(t => t.id === offer.id))
+    let action = offers.length ? '先核对候选队伍的成果' : '补充材料后再确定承担队伍'
+    if (views.some(o => o.conflict)) action = '先核对相互矛盾的记录'
+    else if (views.some(o => o.state === 'gap')) action = '先补齐这项缺口'
+    else if (views.some(o => o.state === 'missing')) action = '请承担队伍补充材料'
+    else if (views.some(o => o.state === 'limited')) action = '请双方统一测试条件'
+    else if (views.length) action = views.every(o => ['pass', 'strength'].includes(o.state))
+      ? '留存达标依据，复核适用范围' : '核实成果能否用于本任务'
+    return {...item, owners: views, offers, action}
+  })
+  return { ...base, owners, peers, decisions, config: { owners: owners.map(row => row.id),
     topic: base.task.topic, indicators: base.indicators.map(row => row.id) } }
 }
 
 interface Filters {
+  indicator: string
   task: string; types: string[]; scopes: string[]; regions: string[]; keyword: string
   capability: string; direction: string; subject: string; organization: string; material: string
 }
+function includesTerm(text: string, value: string) {
+  const term = value.trim().toLowerCase()
+  if (term === '大模型推理') return /大模型推理|大模型解码|大语言模型推理|llm[ -](inference|decoding|serving)|large language model inference/i.test(text)
+  return text.toLowerCase().includes(term)
+}
+
+// The same institution can have several studies. Extra filters must be
+// satisfied by one study, even when their intersection is computed offline.
+function refineStudy(row: Visit, f: Filters, scoped?: SurveyResult): Visit[] {
+  if (!row.sources.some(s => s.studyId) || !(f.keyword || f.capability || f.material || (f.task && f.direction))) return [row]
+  const scopedSources = scoped?.groups.priority?.find(r => r.id === row.id)?.sources || []
+  const sources = row.sources.filter(source => {
+    if (scoped && !scopedSources.some(s => s.url === source.url)) return false
+    return row.matchedWorks.some(work => {
+      if (work.studyId !== source.studyId || (f.material && work.materialId !== f.material)) return false
+      const text = [source.title, source.aiUse, work.title, work.reason, work.role, work.stage].join(' ')
+      if (!includesTerm(text, f.keyword)) return false
+      if (/^(流片验证|样片实测|硅后实测|板级实测|板级测试)$/.test(f.capability))
+        return ['A','B'].includes(work.grade || '') && !/预计|计划|待核|尚未|未见/.test(work.stage || '')
+          && (work.stage || '').includes(f.capability)
+      return includesTerm(text, f.capability)
+    })
+  })
+  if (!sources.length) return []
+  const lead = sources[0] === row.sources[0] ? row : visitForStudy(row, sources[0])
+  return [{ ...lead, sources, matchedWorks: row.matchedWorks.filter(w => sources.some(s => s.studyId === w.studyId)) }]
+}
+
 function survey(data: Snapshot, f: Filters): SurveyResult {
-  const groupSet = data.surveys[f.task === 'rtl' || f.task === 'hbm' ? f.task : 'all']
+  const task = f.task === 'rtl' || f.task === 'hbm' ? comparison(data, f.task) : undefined
+  const focus = task?.decisions?.find(item => item.id === f.indicator)
+  const scoped = f.direction ? data.surveys['topic/' + f.direction] : undefined
+  const scopeIds = scoped && new Set(Object.values(scoped.groups).flat().map(t => t.id))
+  const focused = focus && data.surveys['indicator/' + f.task + '/' + focus.id]
+  const groupSet = focused || (task ? data.surveys[f.task] : scoped || data.surveys.all)
+  const base = groupSet.options || data.surveys.all.options
+  const options = { ...base, taskGoal: task?.task.question, tasks: base.tasks.map(t => ({ ...t, indicators: t.indicators ?? data.comparisons[t.id]?.indicators })) }
   const groups: SurveyResult['groups'] = {}
-  if (Object.values(f).some(value => value.length)) {
+  if (f.task && !task) return { ...groupSet, options, groups, relax: ['task'] }
+  if (f.indicator && !focused) return { ...groupSet, options: { ...options, indicators: task?.indicators }, groups, relax: ['indicator'] }
+  if (f.task || f.direction || f.keyword || f.capability || f.material || f.subject || f.organization) {
     for (const key of Object.keys(groupSet.groups) as VisitGroup[]) {
       groups[key] = groupSet.groups[key]!.filter(row => {
-        const text = [row.name, row.unit, row.reason, ...row.matchedIndicators,
+        const subject = data.subjects.find(s => s.id === row.id)
+        const text = [...row.matchedIndicators, ...row.limitedIndicators,
           ...row.matchedWorks.flatMap(w => [w.title, w.reason, w.role])].join(' ').toLowerCase()
         return (!f.subject || f.subject === row.id)
-          && (!f.organization || data.subjects.find(s => s.id === row.id)?.parentId === f.organization)
+          && (!f.indicator || focus?.offers.some(offer => offer.id === row.id))
+          && (!f.organization || row.organizationIds?.includes(f.organization) || subject?.parentId === f.organization)
           && (!f.material || row.matchedWorks.some(w => w.materialId === f.material))
           && (!f.types.length || f.types.includes(row.unitType))
-          && (!f.regions.length || f.regions.includes(row.city))
+          && (!f.regions.length || f.regions.some(r => row.regions?.includes(r) || r === row.city))
           && (!f.scopes.length || f.scopes.includes(row.scope))
-          && (!f.direction || row.matchedWorks.some(w => w.formalTopics?.includes(f.direction)))
-          && [f.keyword, f.capability].every(s => text.includes(s.trim().toLowerCase()))
-      }).map(row => ({ ...row, contact: { status: 'unknown', date: '', contact: '' } }))
+          && (!f.direction || (scopeIds ? scopeIds.has(row.id) : row.matchedWorks.some(w => w.formalTopics?.includes(f.direction))))
+          && (key === 'priority' && row.sources.some(s => s.studyId) || [f.keyword, f.capability].every(s => includesTerm(text, s)))
+      }).flatMap(row => key === 'priority' ? refineStudy(row, f, scoped) : [row])
+        .map(row => ({ ...row, contact: { status: 'unknown' as const, date: '', contact: '' } }))
     }
   }
-  const regions = Array.from(new Set(Object.values(groupSet.groups).flat().map(row => row.city).filter(Boolean))).sort()
-  return { ...groupSet, options: { ...groupSet.options, regions }, groups }
+  return { ...groupSet, options: { ...options, indicators:task?.indicators }, groups }
 }
 
 export async function publicJudgment(path: string, method: string, body: unknown) {

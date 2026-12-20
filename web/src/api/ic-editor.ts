@@ -102,7 +102,9 @@ export async function getTechnologyTopic(id: string, signal?: AbortSignal): Prom
   if (IS_STATIC) {
     const details = (await loadSnapshot(signal)).ic_topics?.details
     if (!details || !Object.prototype.hasOwnProperty.call(details, id)) throw new Error('此专题未收录于本期展示')
-    return details[id]!
+    const { publicData } = await import('./public-judgment')
+    const appended = (await publicData()).progress?.[id] || []
+    return { ...details[id]!, events: [...details[id]!.events, ...appended] }
   }
   return request<TechnologyTopicDetail>(`/topics/${encodeURIComponent(id)}`, { signal })
 }

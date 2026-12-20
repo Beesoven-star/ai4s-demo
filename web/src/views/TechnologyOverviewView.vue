@@ -5,7 +5,6 @@ import { getICBriefing } from '../api/briefing'
 import type { ICBriefing, Technology } from '../briefing-types'
 import BriefingSources from '../components/BriefingSources.vue'
 import TechnologyBriefing from '../components/TechnologyBriefing.vue'
-import TechnologyTopicIndex from '../components/TechnologyTopicIndex.vue'
 import DailyObservationView from './DailyObservationView.vue'
 import PublishedObservation from '../components/PublishedObservation.vue'
 import ObservationArchive from '../components/ObservationArchive.vue'
@@ -13,14 +12,13 @@ import { getPublishedWeekly } from '../api/ic-editor'
 import { HBM_TOPIC_ID } from '../hbm-topic'
 import { workspace } from '../workspace'
 
-type OverviewMode = 'weekly' | 'daily' | 'tracking' | 'rankings'
+type OverviewMode = 'weekly' | 'daily' | 'rankings'
 
 const route = useRoute()
 const router = useRouter()
 const views: { id: OverviewMode; label: string; title: string }[] = [
   { id: 'weekly', label: '本周简报', title: '本周技术观察' },
   { id: 'daily', label: '今日观察', title: '今日观察' },
-  { id: 'tracking', label: '技术跟踪', title: '技术跟踪' },
   { id: 'rankings', label: '查看排行', title: '热点与技术排行' },
 ]
 const view = computed(() => views.find(option => option.id === route.query.view) || views[0]!)
@@ -41,25 +39,8 @@ const highlights = computed(() => (edition.value?.weekly_highlights || []).flatM
   const event = events.value.get(highlight.event_id)
   return event?.window_source_ids.length ? [{ ...highlight, event }] : []
 }))
-const importance = computed(() => (edition.value?.importance_order || []).map(id => technologies.value.get(id)!))
-const catalogTopics = computed(() => edition.value?.topic_catalog?.topics || [])
-const catalogById = computed(() => new Map(catalogTopics.value.map(topic => [topic.id, topic])))
 const storyTopics = computed(() => [...new Set(highlights.value.flatMap(highlight => highlight.event.technology_ids))]
   .map(id => technologies.value.get(id)!))
-const tracking = computed(() => importance.value.filter(technology => (catalogById.value.get(technology.id)?.status || 'active') === 'active').map(technology => {
-  const event = highlights.value.find(highlight => highlight.event.technology_ids.includes(technology.id))?.event
-    || edition.value?.event_attention_order.map(id => events.value.get(id))
-      .find(candidate => candidate?.technology_ids.includes(technology.id))
-    || technology.attention.event_ids.map(id => events.value.get(id)).find(Boolean)
-  return { technology: { ...technology, name: catalogById.value.get(technology.id)?.name || technology.name }, event }
-}))
-const trackingGroups = computed(() => [
-  { id: 'ic_for_ai', label: '为 AI 做芯片' },
-  { id: 'ai_for_ic', label: '用 AI 设计芯片' },
-].map(group => ({
-  ...group,
-  entries: tracking.value.filter(entry => entry.technology.track === group.id),
-})).filter(group => group.entries.length))
 
 function topicLink(technology: Technology) {
   if (technology.id === HBM_TOPIC_ID) return { name: 'ic-technology-topic', params: { topicId: technology.id } }
@@ -88,10 +69,11 @@ async function load() {
   }
 }
 
-watch(() => view.value.id, mode => {
-  if (mode === 'rankings' || mode === 'daily') controller?.abort()
+watch([() => view.value.id, () => weeklyPublication.value?.selected_version], ([mode, version]) => {
+  if (mode !== 'weekly' || (workspace.domain === 'ic' && version !== 'original')) controller?.abort()
   else if (!edition.value) void load()
 }, { immediate: true })
+
 async function loadWeekly() {
   weeklyController?.abort()
   if (view.value.id !== 'weekly' || workspace.domain !== 'ic') return
@@ -126,6 +108,7 @@ onBeforeUnmount(() => {
           <p v-else-if="edition && view.id==='weekly' && weeklyPublication?.selected_version==='original'" class="mt-2 text-sm text-stone-600 dark:text-stone-400">集成电路 · {{ edition.window.date_from }} 至 {{ edition.window.date_to }}</p>
         </div>
         <div class="flex flex-wrap gap-4 pt-1 text-sm font-medium text-accent">
+          <RouterLink v-if="workspace.domain==='ic'" to="/planning" class="hover:underline">任务部署与攻关 →</RouterLink>
           <RouterLink :to="{ name: 'discover', query: { content_type: 'news' } }" class="hover:underline">每日发现 →</RouterLink>
         </div>
       </div>
@@ -134,7 +117,6 @@ onBeforeUnmount(() => {
       </div>
     </header>
 
-    <TechnologyTopicIndex v-if="view.id==='tracking'" compact />
     <DailyObservationView v-if="view.id==='daily'" />
     <TechnologyBriefing v-else-if="view.id==='rankings'" />
     <div v-else-if="view.id==='weekly' && workspace.domain==='ic'" :aria-busy="weeklyLoading">
@@ -196,7 +178,7 @@ onBeforeUnmount(() => {
                 <p class="mt-1 text-sm leading-6 text-stone-600 dark:text-stone-400">{{ technology.tagline }}</p>
               </article>
             </div>
-            <RouterLink :to="{ name: 'home', query: { view: 'tracking' } }" class="mt-3 inline-block text-sm font-medium text-accent hover:underline">查看全部跟踪方向 →</RouterLink>
+            <RouterLink :to="{ name: 'ic-exploration' }" class="mt-3 inline-block text-sm font-medium text-accent hover:underline">技术专题与评价 →</RouterLink>
           </aside>
         </div>
       </div>
@@ -206,26 +188,5 @@ onBeforeUnmount(() => {
       <p>{{ error }}</p>
       <button type="button" class="mt-2 underline" @click="load">重新读取</button>
     </div>
-
-    <template v-else-if="edition">
-      <div class="space-y-6" aria-label="技术跟踪方向">
-        <section v-for="group in trackingGroups" :key="group.id" :aria-labelledby="`tracking-${group.id}`">
-          <h3 :id="`tracking-${group.id}`" class="mb-2 font-serif text-xl font-bold">{{ group.label }}</h3>
-          <div class="divide-y divide-stone-200 rounded-lg border border-stone-200 bg-white dark:divide-stone-800 dark:border-stone-800 dark:bg-stone-900">
-            <article v-for="{ technology, event } in group.entries" :key="technology.id" class="min-w-0 px-4 py-4 sm:px-6">
-              <h4 class="font-serif text-lg font-bold"><RouterLink :to="topicLink(technology)" class="hover:text-accent hover:underline">{{ technology.name }}</RouterLink></h4>
-              <p class="mt-1 text-sm leading-6 text-stone-700 dark:text-stone-300">{{ technology.tagline }}</p>
-              <p class="mt-2 text-sm leading-6 text-stone-600 dark:text-stone-400"><strong class="font-medium text-stone-800 dark:text-stone-200">后续关注</strong>　{{ technology.watch_next.text }}</p>
-              <details v-if="event" class="mt-2 text-sm">
-                <summary class="w-fit cursor-pointer leading-6 text-accent hover:underline">近期进展 · {{ event.title }}</summary>
-                <p class="mt-2 leading-6 text-stone-600 dark:text-stone-400">目前做到哪一步 · {{ technology.maturity }}</p>
-                <BriefingSources class="mt-2" :ids="event.source_ids" :sources="edition.sources" :event-id="event.id" />
-              </details>
-              <p v-else class="mt-2 text-xs text-stone-600 dark:text-stone-400">目前做到哪一步 · {{ technology.maturity }}</p>
-            </article>
-          </div>
-        </section>
-      </div>
-    </template>
   </div>
 </template>

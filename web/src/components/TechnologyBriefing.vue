@@ -113,10 +113,7 @@ onBeforeUnmount(() => {
   <div>
     <header v-if="props.topicMode" class="mb-6 flex flex-wrap items-end justify-between gap-3 border-b border-stone-300 pb-5 dark:border-stone-700">
       <h2 class="font-serif text-3xl font-bold tracking-tight sm:text-4xl">技术专题与评价</h2>
-      <div class="flex flex-wrap gap-x-4 gap-y-2 text-sm font-medium text-accent">
-        <RouterLink :to="{ query: route.query, hash: '#tracked-topics' }" class="hover:underline">查看跟踪专题 ↓</RouterLink>
-        <RouterLink to="/" class="hover:underline">返回技术观察</RouterLink>
-      </div>
+      <RouterLink :to="{ query: route.query, hash: '#tracked-topics' }" class="text-sm font-medium text-accent hover:underline">查看跟踪专题 ↓</RouterLink>
     </header>
     <p v-if="loading && !data" role="status" class="border border-dashed border-stone-300 p-10 text-center text-sm text-stone-500 dark:border-stone-700">正在读取技术观察与排名依据…</p>
     <div v-else-if="error" role="alert" class="border border-red-200 p-6 text-sm text-red-700 dark:text-red-300"><p>{{ error }}</p><button class="mt-3 underline" @click="load">重新读取</button></div>
