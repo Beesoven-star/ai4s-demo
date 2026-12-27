@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import FormalTopicReview from '../components/FormalTopicReview.vue'
+import PaperReadings from '../components/PaperReadings.vue'
+import { IS_STATIC } from '../static-mode'
 import { openSubject } from '../research-subjects'
 import ICRelationPanel from '../components/ICRelationPanel.vue'
 import PublicationPeriodBadge from '../components/PublicationPeriodBadge.vue'
@@ -197,6 +199,7 @@ onBeforeUnmount(() => { ++requestNumber; controller?.abort() })
         <h3 v-if="sourceText?.text" class="font-serif text-xl font-bold">{{ sourceText.title }}</h3>
         <p class="whitespace-pre-wrap break-words text-sm leading-7 text-stone-700 dark:text-stone-300" :class="{ 'mt-3': sourceText?.text }">{{ sourceText?.text || (isPaper ? '当前仅有题录。' : '当前仅有标题和来源信息。') }}</p>
       </section>
+      <PaperReadings v-if="isPaper && item.formal_topics && !IS_STATIC" :key="item.id" :paper-id="item.id" />
       <details v-if="relatedSources.length" class="mt-4 border-b border-stone-200 pb-3 dark:border-stone-800">
         <summary class="cursor-pointer text-sm font-medium">同一事件的其他来源（{{ relatedSources.length }}）</summary>
         <ul class="mt-2 space-y-2 text-sm">

@@ -1,0 +1,35 @@
+{
+  "Helsinki-NLP/opus-mt-zh-en": {
+    "revision": "cf109095479db38d6df799875e34039d4938aaa6",
+    "files": {
+      "config.json": {
+        "size": 1394,
+        "git_blob": "710dcdf966ec0aa5b3d991a35264c7cb174ccf14"
+      },
+      "generation_config.json": {
+        "size": 293,
+        "git_blob": "a43af728d2ddefe1ed73656ce004be6391c02e0a"
+      },
+      "pytorch_model.bin": {
+        "size": 312087009,
+        "sha256": "9d8ceb91d103ef89400c9d9d62328b4858743cf8924878aee3b8afc594242ce0"
+      },
+      "source.spm": {
+        "size": 804677,
+        "git_blob": "0ab361451ecc57b6223303c7b52e216ff40dc7e6"
+      },
+      "target.spm": {
+        "size": 806530,
+        "git_blob": "878ae3c6ca6afea7971e3be0b18debdd0d41e3ea"
+      },
+      "tokenizer_config.json": {
+        "size": 44,
+        "git_blob": "60000ab989b1eec84f7b0299368f9dd498cdab61"
+      },
+      "vocab.json": {
+        "size": 1617902,
+        "git_blob": "3be15dddf54535a2257b485f32c8f9226352d5c4"
+      }
+    }
+  }
+}

@@ -4,6 +4,7 @@ import { useRoute } from 'vue-router'
 import PeerComparison from '../components/PeerComparison.vue'
 import { judgment } from '../ic-judgment'
 import { openSubject } from '../research-subjects'
+import { IS_STATIC } from '../static-mode'
 
 interface AssignedTask {
   id: string
@@ -63,6 +64,7 @@ onMounted(loadTasks)
             <h3 class="mt-1 font-serif text-xl font-bold">{{ current.title }}</h3>
           </div>
           <RouterLink :to="{name:'task-matching',params:{taskId:current.id}}" class="text-sm text-accent hover:underline">打开原任务</RouterLink>
+          <RouterLink v-if="!IS_STATIC" :to="{name:'task-matching',params:{taskId:current.id},query:{evidence:'1'}}" class="text-sm text-accent hover:underline">查原句与实验记录</RouterLink>
         </div>
         <p class="whitespace-pre-line text-sm leading-6">{{ current.goal }}</p>
         <div class="grid gap-2 sm:grid-cols-2">
@@ -82,7 +84,7 @@ onMounted(loadTasks)
       </section>
 
       <PeerComparison :key="current.id" :task-id="current.id" :related="true"
-        @scope-saved="loadTasks" @work-saved="loadTasks" />
+        @scope-saved="loadTasks" />
     </template>
 
     <ul v-else-if="tasks.length" class="space-y-3">

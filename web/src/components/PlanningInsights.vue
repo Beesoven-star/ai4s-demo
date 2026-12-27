@@ -3,7 +3,7 @@ import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { usePlanningNav } from '../planning-nav'
 import {
-  generateInsights, insightStatus, lanes, loadInsights, savedInsights, type Insights, type UpdateStatus,
+  generateInsights, insightStatus, lanes, loadInsights, recurringIssues, savedInsights, stage, type Feasibility, type Insights, type UpdateStatus,
 } from '../planning-insights'
 import PlanningInsightDetail from './PlanningInsightDetail.vue'
 import PlanningInsightTask from './PlanningInsightTask.vue'
@@ -23,6 +23,16 @@ const list = computed(() => ({ name: 'planning', query: { days: String(days.valu
 const locate = (id: string, task = false) => ({ name: 'planning',
   query: { days: String(days.value), view: task ? 'insight-task' : 'insight', problem: id } })
 const busy = computed(() => pending.value || board.value?.running || update.value?.running || update.value?.pending)
+function reviewed(value: Feasibility) {
+  if (board.value && selected.value) board.value.feasibility[selected.value.id] = value
+}
+function missing(review?: Feasibility) {
+  if (!review || board.value?.stale) return ''
+  const gaps = review.checks.filter(c => review.stage === 'blocked' ? c.state === 'blocked'
+    : c.state === 'unknown' && (review.stage !== 'revise' || c.warning))
+  if (gaps.length > 2) return gaps.slice(0, 2).map(c => c.label).join('、') + '等 ' + gaps.length + ' 项'
+  return gaps.length ? gaps.map(c => c.label).join('、') : '已逐项核对'
+}
 const groups = computed(() => lanes.map(lane => {
   const rows = (report.value?.rows ?? []).filter(row => row.lane === lane.id &&
     !board.value?.linked[row.id] && !board.value?.holds.includes(row.topic))
@@ -32,6 +42,16 @@ const groups = computed(() => lanes.map(lane => {
   const summary = (tasks.size === 1 && [...tasks][0]) || (past && past.length <= 36 && past) || lane.summary
   return { ...lane, rows, summary }
 }))
+const issueKey = ref('')
+const issues = computed(() => recurringIssues(board.value, groups.value.flatMap(g => g.rows)))
+const activeIssue = computed(() => issues.value.find(item => item.key === issueKey.value))
+const visibleGroups = computed(() => {
+  const issue = activeIssue.value
+  if (!issue) return groups.value
+  return groups.value.map(g => ({ ...g, rows: g.rows.filter(row => issue.ids.has(row.id)) }))
+    .filter(g => g.rows.length)
+})
+watch(issues, () => { if (!activeIssue.value) issueKey.value = '' })
 
 watch([days, reload], async ([period], _, cleanup) => {
   const request = new AbortController()
@@ -39,6 +59,7 @@ watch([days, reload], async ([period], _, cleanup) => {
   let timer = 0
   cleanup(() => { request.abort(); clearTimeout(timer) })
   board.value = undefined
+  issueKey.value = ''
   update.value = undefined
   failure.value = ''
 
@@ -139,8 +160,20 @@ async function generate() {
             <RouterLink v-else class="plan-link" :to="{name:'settings'}">配置模型接口 →</RouterLink>
           </template>
         </p>
+        <section v-if="issues.length" aria-label="本期共性问题" class="mt-4 rounded-md bg-stone-50 px-4 py-3 text-sm leading-6 dark:bg-stone-800">
+          <div class="flex flex-wrap items-center gap-2">
+            <h3 class="mr-1 font-semibold">本期共性问题</h3>
+            <button v-for="item in issues" :key="item.key" type="button" :aria-pressed="issueKey === item.key"
+              class="rounded border px-2.5 py-1"
+              :class="issueKey === item.key ? 'border-teal-800 bg-teal-800 text-white dark:border-teal-400' :
+                'border-stone-300 bg-white hover:border-teal-700 dark:border-stone-600 dark:bg-stone-900'"
+              @click="issueKey = issueKey === item.key ? '' : item.key">{{ item.label }} · {{ item.ids.size }} 条</button>
+            <button v-if="activeIssue" type="button" class="plan-link ml-1" @click="issueKey = ''">查看全部</button>
+          </div>
+          <p class="plan-muted mt-1.5" aria-live="polite">{{ activeIssue?.hint || '点选问题可筛选建议。同一条建议可能涉及多项，待核实的条件单独统计。' }}</p>
+        </section>
         <div v-if="report" class="mt-5 divide-y divide-stone-200 border-y border-stone-200 dark:divide-stone-700 dark:border-stone-700">
-          <section v-for="group in groups" :key="group.id" class="md:grid md:grid-cols-[11rem_minmax(0,1fr)] md:gap-x-8"
+          <section v-for="group in visibleGroups" :key="group.id" class="md:grid md:grid-cols-[11rem_minmax(0,1fr)] md:gap-x-8"
             :aria-labelledby="'lane-' + group.id">
             <header class="pt-5 md:pb-5">
               <h3 :id="'lane-' + group.id" class="font-serif text-lg font-bold text-teal-800 dark:text-teal-300">{{ group.name }}</h3>
@@ -152,6 +185,11 @@ async function generate() {
                   <div class="min-w-0 flex-1">
                     <h4 class="font-serif text-[1.06rem] font-bold leading-relaxed [text-wrap:balance] group-hover:text-accent sm:text-lg">{{ row.question }}</h4>
                     <p class="plan-muted mt-1 leading-6 [text-wrap:pretty]">验证目标　{{ row.criteria[0] }}</p>
+                    <p class="mt-1 flex flex-wrap items-baseline gap-x-3 text-sm leading-6">
+                      <span class="font-medium" :class="board.feasibility?.[row.id]?.stage === 'blocked' ? 'text-red-700 dark:text-red-300' : 'text-teal-800 dark:text-teal-300'">{{ stage(row, board) }}</span>
+                      <span class="plan-muted">{{ board.feasibility?.[row.id]?.checks.find(c => c.key === issueKey)?.warning ||
+                        missing(board.feasibility?.[row.id]) }}</span>
+                    </p>
                   </div>
                   <span aria-hidden="true" class="shrink-0 text-lg text-stone-400 group-hover:text-accent">→</span>
                 </RouterLink>
@@ -162,8 +200,9 @@ async function generate() {
         </div>
       </template>
       <p v-else-if="!selected || !report" class="plan-muted">这条建议已不在最近一次研判中，请返回查看当前问题。</p>
+      <p v-else-if="view === 'insight-task' && !board.feasibility?.[selected.id]?.draft" class="plan-muted">未取得实验条件和任务草案，请返回详情刷新后核对。</p>
       <PlanningInsightTask v-else-if="view === 'insight-task'" :key="selected.id" :board="board" :row="selected" />
-      <PlanningInsightDetail v-else :key="selected.id" :board="board" :row="selected" :task-link="locate(selected.id,true)" />
+      <PlanningInsightDetail v-else :key="selected.id" :board="board" :row="selected" :task-link="locate(selected.id,true)" @reviewed="reviewed" />
     </template>
   </div>
 </template>

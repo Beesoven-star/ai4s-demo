@@ -169,10 +169,13 @@ def checked_review(review, indicators):
         if any(re.search(metric, label) and not re.search(evidence, match['quote'], re.I)
                for metric, evidence in checks):
             continue
-        _, pattern = ir.metric(labels.get(match['indicator'], ''))
+        original = next((r['label'] for r in indicators if r['id'] == match['indicator']), '')
+        if not original or not ir.compatible_metric(original, match['quote']):
+            continue
+        _, pattern = ir.metric(original)
         if pattern and not re.search(pattern, match['quote'], re.I):
             continue
-        notes = ir.gaps(next((r['label'] for r in indicators if r['id']==match['indicator']),''), match['quote'])
+        notes = ir.gaps(original, match['quote'])
         if notes:
             match = {**match,'conditionGaps':notes}
         accepted.append(match)

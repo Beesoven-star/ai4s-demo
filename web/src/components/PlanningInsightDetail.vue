@@ -2,9 +2,15 @@
 import { computed, ref } from 'vue'
 import type { RouteLocationRaw } from 'vue-router'
 import { safeExternalUrl } from '../api/discovery'
-import { exportInsight, relationship, stage, type Insight, type Insights } from '../planning-insights'
+import { citedPassage, exportInsight, relationship, stage, type Feasibility, type Insight, type Insights } from '../planning-insights'
+import PlanningFeasibility from './PlanningFeasibility.vue'
+import { IS_STATIC } from '../static-mode'
+import ProposalExperiment from './ProposalExperiment.vue'
 
 const props = defineProps<{ board: Insights; row: Insight; taskLink: RouteLocationRaw }>()
+defineEmits<{ reviewed: [value: Feasibility] }>()
+const review = computed(() => props.board.feasibility?.[props.row.id])
+const editing = ref(false)
 const downloading = ref(false)
 const exportError = ref('')
 const linked = computed(() => props.board.linked[props.row.id])
@@ -32,6 +38,10 @@ async function download() {
       <p v-else-if="board.stale" class="mt-3 text-amber-800 dark:text-amber-300">材料或任务已有更新。以下为 {{ period.current.to }} 的研判，请返回列表更新后再建任务。</p>
     </header>
 
+    <PlanningFeasibility v-if="review" :key="review.signature" :board="board" :row="row" :review="review"
+      :editable="!!board.version && !board.stale && !linked && !held"
+      @reviewed="$emit('reviewed', $event)" @pending="editing = $event" />
+
     <section>
       <h3>为什么值得做</h3>
       <p>{{ row.why }}</p>
@@ -43,7 +53,7 @@ async function download() {
             <p class="plan-muted">{{ source.kind === 'news' ? '新闻' : '论文' }} · {{ source.source }} {{ source.date }}</p>
             <a :href="safeExternalUrl(source.url)" target="_blank" rel="noreferrer" class="plan-link">{{ source.title }} ↗</a>
             <p>{{ source.supports }}</p>
-            <blockquote class="plan-muted mt-1 leading-6">“{{ source.context || source.quote }}”</blockquote>
+            <blockquote class="plan-muted mt-1 leading-6">“{{ citedPassage(source) }}”</blockquote>
           </div>
           <p v-for="paper in row.resources" :key="paper.id" class="plan-muted">
             方案涉及的补充论文　
@@ -92,6 +102,9 @@ async function download() {
       <h3>具体怎么验证</h3>
       <p><strong>验证假设</strong>　{{ row.hypothesis }}</p>
       <p class="mt-2"><strong>对照方案</strong>　{{ row.baseline }}</p>
+      <ProposalExperiment v-if="!IS_STATIC && board.report?.version"
+        :key="board.days + board.report.version + row.id" :days="board.days" :version="board.report.version"
+        :proposal-id="row.id" :title="row.question" :stale="board.stale || !board.version" />
       <ol class="my-4 list-decimal space-y-2 pl-5 marker:font-semibold">
         <li v-for="step in row.steps" :key="step" class="pl-1">{{ step }}</li>
       </ol>
@@ -107,8 +120,9 @@ async function download() {
     <footer class="mt-6 flex flex-wrap items-center gap-x-6 gap-y-3">
       <RouterLink v-if="linked" :to="{name:'task-matching',params:{taskId:linked.id}}" class="judgment-button">查看已建任务</RouterLink>
       <p v-else-if="held" class="plan-muted">所属专题已暂缓，需先复核记录。</p>
-      <RouterLink v-else-if="!board.stale" :to="taskLink" class="judgment-button">拟定任务</RouterLink>
-      <button class="plan-link sm:ml-auto" :disabled="downloading" @click="download">{{ downloading ? '正在导出…' : '导出本页 PDF' }}</button>
+      <p v-else-if="editing" class="plan-muted">保存核对结果后可拟定任务或导出。</p>
+      <RouterLink v-else-if="!board.stale && review" :to="taskLink" class="judgment-button">{{ review.stage === 'ready' ? '拟定验证任务' : '拟定补证任务' }}</RouterLink>
+      <button class="plan-link sm:ml-auto disabled:opacity-50" :disabled="downloading || editing || !board.version" @click="download">{{ downloading ? '正在导出…' : '导出本页 PDF' }}</button>
     </footer>
     <p v-if="exportError" role="alert">{{ exportError }}</p>
   </article>

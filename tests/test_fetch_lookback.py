@@ -22,6 +22,14 @@ from src.config import get_timezone, load_config
 from src.storage import get_fetch_file, load_existing_links, save_fetch_file
 
 
+def _schedule_config():
+    # A fresh checkout has only the public example. Never require a local
+    # configuration file or credentials to exercise these scheduling rules.
+    if Path("config.json").is_file():
+        return load_config()
+    return load_config(str(Path(__file__).resolve().parents[1] / "config.json.example"))
+
+
 def _make_entry(link: str) -> dict:
     return {
         "title": f"entry for {link}",
@@ -42,7 +50,7 @@ def test_cutoff_calculation():
     print("📊 Test 1: cutoff 时间计算")
     print("=" * 60)
 
-    config = load_config()
+    config = _schedule_config()
     interval = config["schedule"]["fetch_interval_minutes"]
     lookback = config["schedule"].get("fetch_lookback_minutes", 120)
 
@@ -130,7 +138,7 @@ def test_config_dedup_days():
     print("📊 Test 3: fetch_dedup_days 配置")
     print("=" * 60)
 
-    config = load_config()
+    config = _schedule_config()
     dedup_days = config["filter"].get("fetch_dedup_days", 3)
     print(f"\n  fetch_dedup_days: {dedup_days}")
     assert isinstance(dedup_days, int) and dedup_days >= 1, (

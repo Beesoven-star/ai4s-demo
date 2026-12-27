@@ -1,18 +1,38 @@
 """Structured, evidence-led matching over the local IC pilot corpus."""
 
 import argparse
+from decimal import Decimal
+from functools import lru_cache
 import json
+import math
 
-from src import research_subjects
+from src import judgment_quantities as numbers, research_subjects
 
 
 PILOT = research_subjects.ROOT / 'resources/task_matching_pilot.json'
+REVIEW_CATALOG = research_subjects.ROOT / 'resources/ic_review_catalog.json'
 UNIT_SCALE = {'GB/s': ('bandwidth', 0.001), 'TB/s': ('bandwidth', 1), 'TOPS/W': ('efficiency', 1)}
 CONDITION_LABELS = {'method': '测量方式', 'scope': '系统边界', 'workload': '工作负载', 'precision': '数值精度'}
 
 
+@lru_cache(maxsize=1)
+def _catalog(modified):
+    return json.loads(REVIEW_CATALOG.read_text(encoding='utf-8'))
+
+
+def review_catalog():
+    """Reviewed examples are data and cannot affect another task sharing the same indicator ID."""
+    return _catalog(REVIEW_CATALOG.stat().st_mtime_ns)
+
+
 def load_pilot():
-    return json.loads(PILOT.read_text(encoding='utf-8'))
+    data = json.loads(PILOT.read_text(encoding='utf-8'))
+    examples = review_catalog()['tasks']
+    for task in data['tasks']:
+        selected = examples.get(task['id'], {}).get('defaultIndicators')
+        if selected:
+            task['defaultIndicators'] = list(selected)
+    return data
 
 
 def install_subjects(data, path=None):
@@ -51,6 +71,7 @@ def collaboration_work(row, data):
 
 def install_collaboration_subjects(data, path=None):
     catalog = {row['id']: row for row in research_subjects.catalog(path)}
+    reviewed = review_catalog()
     evidence = {row['id']: row for row in data['evidence']}
     profiles = []
     for entry in data.get('collaborationSubjects', []):
@@ -60,24 +81,24 @@ def install_collaboration_subjects(data, path=None):
             topic = work['topic']
             source = {'title': '论文原文及作者署名', 'url': work['url'].split('#')[0]}
         else:
-            key, ref = source_id.split('-', 1)
-            organization = catalog.get('review-rtl-hbm-' + key, {})
+            entry_info = reviewed['catalogWorks'].get(source_id)
+            if not entry_info:
+                continue
+            ref = entry_info['source']
+            organization = catalog.get(entry_info['subjectId'], {})
             source = organization.get('sources', {}).get(ref)
             work = next((row for row in organization.get('results', []) if ref in row['sources']), None)
-            topic = {'sjtu': 'hbm', 'ustc': 'rtl'}.get(key)
+            topic = entry_info['topic']
             if not source or not work:
-                # These two public papers may also be absent in a fresh IC database.
-                saved = {
-                    'sjtu': ('HMA-Serve：异构加速器推理调度', 'https://arxiv.org/html/2606.29986v1'),
-                    'ustc': ('QiMeng-TheoremV：RTL 形式验证', 'https://arxiv.org/html/2611.36857v1'),
-                }[key]
-                source = {'title': '论文原文及作者署名', 'url': saved[1]}
-                work = {'title': saved[0], 'year': 2026, 'stage': '研究与实验'}
+                work = entry_info.get('publicSource')
+                if not work:
+                    continue
+                source = {'title': '论文原文及作者署名', 'url': work['url']}
         links = {'task-work-' + source_id: source}
         if entry.get('profile'):
             links['task-profile'] = entry['profile']
         profiles.append({key: value for key, value in entry.items() if key not in ('work', 'role', 'profile', 'enrich')} | {
-            'topics': list(dict.fromkeys([topic, *(['hbm'] if source_id == 'hpim' else [])])),
+            'topics': list(dict.fromkeys([topic, *reviewed['works'].get(source_id, {}).get('relatedTopics', [])])),
             'sources': links, 'identitySources': list(links),
             'reviewedOn': data['collaborationReviewedOn'],
             'results': [{key: work[key] for key in ('title', 'year', 'stage')} |
@@ -87,21 +108,47 @@ def install_collaboration_subjects(data, path=None):
 
 
 def compare_measurement(metric, measurement):
-    reported = f"{measurement['label']} {measurement['value']:g} {measurement['unit']}"
-    source_unit = UNIT_SCALE.get(measurement['unit'])
-    target_unit = UNIT_SCALE.get(metric['unit'])
-    mismatches = []
-    if not source_unit or not target_unit or source_unit[0] != target_unit[0]:
-        mismatches.append('量纲不同')
-    for key, expected in metric['conditions'].items():
-        actual = measurement['conditions'].get(key)
-        if actual != expected:
-            mismatches.append(f'{CONDITION_LABELS[key]}为{actual or "未披露"}，任务要求{expected}')
-    if mismatches:
-        return {'status': '不可直接比较', 'detail': reported + '。' + '；'.join(mismatches) + '。'}
-    value = measurement['value'] * source_unit[1] / target_unit[1]
-    return {'status': '同口径达标' if value > metric['threshold'] else '同口径未达标',
-            'detail': f"{reported}，换算为 {value:g} {metric['unit']}。"}
+    """Only a structured observation with a known comparison direction may pass or fail."""
+    observed, threshold = measurement.get('value'), metric.get('threshold')
+    source, target = (numbers.canonical_unit(m.get('unit') or '') for m in (measurement, metric))
+    reported = f"{measurement.get('label', '')} {observed} {source}".strip()
+    problems = []
+    if measurement.get('metricId') and measurement['metricId'] != metric.get('id'):
+        problems.append('读数对应的指标不同')
+    if any(type(v) not in (int, float) or not math.isfinite(v) for v in (observed, threshold)):
+        problems.append('缺少有效读数或阈值')
+    factor = Decimal(1)
+    if not source or not target:
+        problems.append('单位未披露')
+    elif source != target:
+        a, b = UNIT_SCALE.get(source), UNIT_SCALE.get(target)
+        if not a or not b or a[0] != b[0]:
+            problems.append('单位不同且无已核实的换算关系')
+        else:
+            factor = Decimal(str(a[1])) / Decimal(str(b[1]))
+    symbol = numbers.canonical_operator(metric.get('operator'))
+    declared = numbers.bounds(metric.get('label', ''))
+    operators = numbers.COMPARATORS
+    if symbol is None and len(declared) == 1:
+        symbol = declared[0].operator
+    if symbol not in operators or len(declared) > 1 or (declared and symbol != declared[0].operator):
+        problems.append('请确认阈值和比较方向')
+    if declared and not problems:
+        bound = declared[0]
+        if bound.value != Decimal(str(threshold)) or (bound.unit and bound.unit != target):
+            problems.append('指标文字与登记的阈值或单位不一致')
+    for key, expected in metric.get('conditions', {}).items():
+        actual = measurement.get('conditions', {}).get(key)
+        if actual is None or actual == '' or actual != expected:
+            shown = '未披露' if actual is None or actual == '' else actual
+            problems.append(f'{CONDITION_LABELS.get(key, key)}为{shown}，任务要求{expected}')
+    if problems:
+        return {'status': '不可直接比较', 'detail': reported + '。' + '。'.join(problems) + '。'}
+    value = Decimal(str(observed)) * factor
+    passed = operators[symbol](value, Decimal(str(threshold)))
+    unit_note = f'，换算为 {value.normalize():f} {target}' if source != target else ''
+    return {'status': '同口径达标' if passed else '同口径未达标',
+            'detail': f"{reported}{unit_note}。要求 {symbol} {threshold:g} {target}。"}
 
 
 def compare_metrics(metrics, measurements):

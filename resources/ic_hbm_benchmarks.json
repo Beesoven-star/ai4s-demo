@@ -46,10 +46,21 @@
         },
         "result": "图 13 的能效为 token/J。对已优化的 V100S、A100，所列序列组合上几何平均分别为 6.0 倍和 4.2 倍。表 5 列出 U280 带宽利用率 65.9%。",
         "boundary": "带宽利用率按平台汇报，未绑定任务的 1024 输入／128 输出配置。计算在 FPGA 逻辑执行，板卡 token/J 与 INT8 整机 TOPS/W 采用不同口径。",
-        "hbmTaskReferences": {
-          "silicon": "在配备 8 GB HBM 的 Alveo U280 上公开实测了 OPT-6.7B（batch 1）。计算在 FPGA 逻辑上执行，未验证任务要求的 HBM 近存计算样片。",
-          "bandwidth": "表 5 报告 U280 带宽利用率为 65.9%。这是平台利用率，未给出任务指定序列配置下的端到端有效带宽（TB/s）。",
-          "efficiency": "图 13 的板级能效采用 token/J，权重为混合 3／4／5 位，无法据此判断任务要求的 INT8 系统能效（TOPS/W）。"
+        "taskReferences": {
+          "hbm": {
+            "silicon": {
+              "status": "相关板级实测",
+              "value": "在配备 8 GB HBM 的 Alveo U280 上公开实测了 OPT-6.7B（batch 1）。计算在 FPGA 逻辑上执行，未验证任务要求的 HBM 近存计算样片。"
+            },
+            "bandwidth": {
+              "status": "不可直接比较",
+              "value": "表 5 报告 U280 带宽利用率为 65.9%。这是平台利用率，未给出任务指定序列配置下的端到端有效带宽（TB/s）。"
+            },
+            "efficiency": {
+              "status": "不可直接比较",
+              "value": "图 13 的板级能效采用 token/J，权重为混合 3／4／5 位，无法据此判断任务要求的 INT8 系统能效（TOPS/W）。"
+            }
+          }
         },
         "source": {"title": "FlightLLM §6、表 5 与图 13", "url": "https://arxiv.org/html/2401.03868#S6"}
       }

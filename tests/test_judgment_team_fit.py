@@ -22,6 +22,62 @@ def work(title, url, **options):
             'reason': '检查敏感区间。', **options}
 
 
+def test_reviewed_works_join_common_retrieval_for_an_independent_task(tmp_path, monkeypatch):
+    monkeypatch.setenv('DNEWS_RESEARCH_SUBJECTS_DB', str(tmp_path / 'subjects.sqlite'))
+    monkeypatch.setenv('DNEWS_DISCOVERY_DB', str(tmp_path / 'discovery.sqlite'))
+    data = task_matching.load_pilot()
+    task_matching.install_subjects(data)
+    research_subjects.install_bibliography()
+    task_matching.install_collaboration_subjects(data)
+    catalog = {item['id']: item for item in research_subjects.catalog()}
+    cards = store.cards()
+    task = {'id': 'local-independent'}
+    request = {'indicators': {'new': '对比两个版本的测量结果'}}
+    teams = fit._records(task, request, catalog, cards, {})
+    people = fit._records(task, request, catalog, cards, {}, scopes=('person',))
+    for original in data['evidence']:
+        row = task_matching.collaboration_work(original, data)
+        key = row['subjectId'], store.source_key(row['url'])
+        matches = [r for r in teams + people if (r['id'], store.source_key(r['url'])) == key]
+        assert len(matches) == 1, row['id']
+        record, = matches
+        assert not record['registered']
+        assert not any(fact.get('reviewedFor') for fact in record['facts'])
+        if catalog[key[0]]['collaborationScope'] == 'person':
+            assert record in people and record['attributed']
+        else:
+            assert record in teams
+
+
+@pytest.mark.parametrize('credit', [
+    '论文合著者', '论文的通讯作者之一', '通信作者，论文署名某大学。', '论文共同作者，个人分工待核实。',
+    '首位署名作者。通讯作者身份待核实。', '非易失性存储论文合著者。',
+])
+def test_reviewed_person_paper_is_retrievable_without_assuming_team_credit(credit):
+    identity = 'author'
+    catalog = {identity: {'id': identity, 'name': '甲', 'aliases': [], 'country': 'CN',
+                          'collaborationScope': 'person'}}
+    item = work('实验装置校准', 'https://example.org/calibration', subjectId=identity,
+                role=credit, reviewedOn='2026-01-02')
+    task = {'id': 'local-new'}
+    request = {'indicators': {'drift': '装置校准漂移量'}}
+
+    def records(row, scopes=('person',)):
+        return fit._records(task, request, catalog, {identity: {'results': [row]}}, {}, scopes=scopes)
+
+    source, = records(item)
+    assert source['attributed'] and source['id'] == identity
+    native = work('校准实验', 'https://example.org/native', role=credit)
+    assert records(native)[0]['attributed']
+    assert not records(item, ('team', 'unit', 'institution'))
+    assert not records({**item, 'grade': 'C'})
+    for change in ({'role': '仅列出论文署名单位'}, {'role': '通讯作者身份待核实'},
+                   {'role': '并非合著者'}, {'role': '第一作者单位为某大学'}, {'role': '可能是共同作者'},
+                   {'role': '合著者，署名待核实'}, {'role': '尚不能确定是否为通讯作者'},
+                   {'verifiedByline': False}, {'subjectId': 'other'}, {'reviewedOn': ''}):
+        assert not records({**item, **change})[0]['attributed']
+
+
 @pytest.fixture
 def case(tmp_path, monkeypatch):
     monkeypatch.setenv('DNEWS_TEAM_ONLINE', '0')
@@ -64,8 +120,20 @@ def case(tmp_path, monkeypatch):
 
 
 @pytest.mark.asyncio
+async def test_sample_release_does_not_prove_the_reconstruction_comparison(case):
+    body, calls, _, _ = case
+    key = api.add_task(body)['id']
+    first = await api.recommend_teams(key)
+    assert not first['groups']['priority']
+    assert first['uncovered'] == body.criteria
+    assert [entry['id'] for entry in first['groups']['potential']] == ['a', 'c']
+    assert first == await api.recommend_teams(key) and len(calls) == 5
+
+
+@pytest.mark.asyncio
 async def test_creation_joins_view_and_reuses_checked_report(case):
     body, calls, rows, model = case
+    rows['a']['results'][0]['role'] = '团队发布了可复现的扰动样本，并逐位比对了扰动窗口重建前后的输出。'
     background = BackgroundTasks()
     task = api.add_task(body, background)
     key = task['id']

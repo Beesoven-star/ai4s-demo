@@ -313,13 +313,24 @@ def _indexed_materials(path, signature, catalog_version):
                 from src.subject_relevance import PROFILE_NOTE
                 if (item.get('verification_note') or '').startswith(PROFILE_NOTE):
                     assignments = _screened_assignment(item['title'],body)
+            public_excerpt = item.get('origin') == 'collected' and item.get('sample_role') == 'live' and \
+                bool(item.get('abstract_text') or item.get('summary_kind') == 'source')
             records[item_id] = {
                 'id': item_id, 'title': item['title'], 'kind': item['content_type'], 'source': item['source'],
                 'date': item.get('published_at'), 'url': item['url'], 'assignments': assignments,
                 'evidence_text': body[:1500],
                 # Manual notes and demo records are not public model inputs.
-                'source_excerpt': item.get('origin') == 'collected' and item.get('sample_role') == 'live' and
-                                  bool(item.get('abstract_text') or item.get('summary_kind') == 'source'),
+                'source_excerpt': public_excerpt,
+                # Some public papers lack an abstract. Their indexed publication
+                # IDs and authors may still identify a locally held full text.
+                **({'public_bibliography': True, 'public_authors': item.get('authors') or [],
+                    'public_arxiv_version': item.get('arxiv_version') or ''}
+                   if item['content_type'] == 'paper' and item.get('origin') == 'collected'
+                   and item.get('sample_role') == 'live' else {}),
+                # Keep the bounded preview for existing consumers. Evidence selection
+                # needs the end of a public abstract before applying its own budget.
+                **({'source_abstract': body} if public_excerpt and item['content_type'] == 'paper'
+                    and len(body) > 1500 else {}),
                 'keys': source_keys(item['url'], item.get('doi'), item.get('arxiv_id')),
                 'authorships': (reviewed_authorship(item) or item).get('authorships', [])
                 if item['content_type'] == 'paper' else [],
@@ -327,6 +338,13 @@ def _indexed_materials(path, signature, catalog_version):
                 'review': {'reason': review[1]} if review else None,
             }
     return records
+
+
+def public_abstract(paper):
+    """The collected source only. Never fall back to editorial or demo text."""
+    if paper and paper.get('source_excerpt') and paper.get('kind') == 'paper':
+        return paper.get('source_abstract') or paper.get('evidence_text') or ''
+    return ''
 
 
 def indexed_materials(path=None):

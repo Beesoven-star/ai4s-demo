@@ -15,7 +15,8 @@ QUERY = {'keyword': TITLE}
 
 def person(key, scope='person', **extra):
     return {'id': key, 'name': '本地姓名' + key, 'collaborationScope': scope, 'country': '中国',
-            'city': '上海', 'unitType': 'university', 'aliases': [], **extra}
+            'city': '上海', 'unitType': 'university', 'aliases': [], 'topics': ['rtl'],
+            'kind': 'institution' if scope == 'parent' else scope, **extra}
 
 
 def work(key, **change):
@@ -54,7 +55,7 @@ def corpus(tmp_path, monkeypatch):
     monkeypatch.setattr(research_subjects, 'catalog', lambda *a: subjects)
     monkeypatch.setattr(store, 'evidence_index', lambda path=None: (graph, cards))
     monkeypatch.setattr(store.ic_topics, 'get_topics', lambda: [])
-    monkeypatch.setattr(store, 'contact_records', lambda: {'one': {'status': 'contacted', 'contact': '内部经办人'}})
+    monkeypatch.setattr(store, 'contact_records', lambda *args: {'one': {'status': 'contacted', 'contact': '内部经办人'}})
     monkeypatch.setattr(team_local_rank, 'similarity', lambda qs, docs: [[.83]*len(docs) for _ in qs])
     monkeypatch.setattr(team_local_rank, 'rerank_pairs', lambda pairs: [.8]*len(pairs))
     model = {'base_url': 'https://example.test', 'model': 'test'}
@@ -240,7 +241,11 @@ async def test_browsing_never_charges_and_cache_coalesces(corpus, monkeypatch):
     _, cards, model = corpus
     calls = fake_model(monkeypatch, lambda i, listed: response(listed))
     with pytest.raises(HTTPException):
-        await api.visit_advice(api.SurveyAdvice(regions=['上海'], analyze=True))
+        await api.visit_advice(api.SurveyAdvice(analyze=True))
+    only_area = await api.visit_advice(api.SurveyAdvice(regions=['上海'], analyze=True))
+    assert not only_area['analyzed'] and not only_area['currentUsage'] and not calls
+    assert any(only_area['screening']['groups'].values())
+    assert all('上海' in row['regions'] for group in only_area['screening']['groups'].values() for row in group)
     body = api.SurveyAdvice(**QUERY)
     assert not (await api.visit_advice(body))['analyzed']
     assert not calls

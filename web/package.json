@@ -9,6 +9,9 @@
     "export:pages": "node scripts/export-pages.mjs",
     "build:pages": "node scripts/check-pages.mjs && vite build --mode pages",
     "verify:pages": "node scripts/verify-pages.mjs",
+    "verify:judgment": "node scripts/verify-judgment.mjs",
+    "verify:visits": "node scripts/verify-visits.mjs",
+    "verify:experiments": "node scripts/verify-experiments.mjs",
     "preview": "vite preview"
   },
   "dependencies": {

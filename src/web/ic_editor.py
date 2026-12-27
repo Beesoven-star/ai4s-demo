@@ -189,7 +189,7 @@ def review_material_topics(item_id: str, body: FormalTopicReview):
 
 
 @router.get('/topics/{identity}')
-def topic(identity: str):
+def topic(identity: str, progress: Annotated[str, Query(max_length=160)] = ''):
     record = ic_topics.topic_detail(identity)
     if record is None:
         raise HTTPException(404, '专题不存在')
@@ -200,7 +200,7 @@ def topic(identity: str):
     if not record['formal']:
         record['parent_topics'] = ic_topic_scope.classify(record['name'], record.get('overview', ''))
     from src.ic_judgment import topic_progress
-    return topic_progress(record)
+    return topic_progress(record, focus=progress)
 
 
 @router.get('/weekly')

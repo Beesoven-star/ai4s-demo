@@ -3,13 +3,16 @@ from datetime import date as CalendarDate
 from typing import Annotated, Literal
 from urllib.parse import quote, urlsplit
 
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Response
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Response
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 from starlette.concurrency import run_in_threadpool
 
-from src import ic_judgment as store, ic_planning, ic_planning_analysis, ic_planning_updates, ic_topic_scope
+from src import ic_feasibility, ic_judgment as store, ic_planning, ic_planning_analysis, ic_planning_updates, ic_topic_scope
 from src import judgment_task_analysis, judgment_search, judgment_team_fit, judgment_verification, judgment_visit_advice
+from src import experiment_review, ic_result_evidence, judgment_evidence
 from src.web.research_subjects import require_ic
+from src import visit_records
+from src.web.visit_records import router as visits_router
 
 
 def private_response(response: Response):
@@ -17,6 +20,7 @@ def private_response(response: Response):
 
 
 router = APIRouter(prefix='/api/ic-judgment', dependencies=[Depends(require_ic), Depends(private_response)])
+router.include_router(visits_router)
 
 
 async def _prepare_recommendations(task_id):
@@ -107,10 +111,58 @@ class InsightRequest(Form):
 
 
 class InsightTask(InsightRequest):
+    signature: str = Field(default='', pattern=r'^[0-9a-f]{64}$')
+    revision: int = Field(default=0, ge=0)
     topic: str = Field(min_length=1, max_length=100)
     title: str = Field(min_length=1, max_length=160)
     goal: str = Field(min_length=1, max_length=1200)
     criteria: list[Annotated[str, Field(min_length=1, max_length=160)]] = Field(min_length=3, max_length=5)
+
+
+class FeasibilityItem(Form):
+    state: Literal['unknown', 'confirmed', 'blocked']
+    note: str = Field(default='', max_length=400)
+
+    @model_validator(mode='after')
+    def check_basis(self):
+        if self.state != 'unknown' and len(self.note) < 4:
+            raise ValueError('请注明核对依据或受限原因。')
+        return self
+
+
+class TaskFeasibilityReview(Form):
+    signature: str = Field(pattern=r'^[0-9a-f]{64}$')
+    revision: int = Field(ge=0)
+    items: dict[Literal['inputs', 'platform', 'control', 'decision', 'repeat', 'division'],
+                FeasibilityItem] = Field(min_length=5, max_length=6)
+
+
+class FeasibilityReview(TaskFeasibilityReview, InsightRequest):
+    pass
+
+
+@router.get('/comparison/{task_id}/feasibility')
+def task_feasibility(task_id: str):
+    try:
+        return ic_feasibility.task_review(task_id)
+    except ValueError as error:
+        raise HTTPException(404, str(error)) from error
+
+
+@router.put('/comparison/{task_id}/feasibility')
+def review_task_feasibility(task_id: str, body: TaskFeasibilityReview):
+    try:
+        return ic_feasibility.task_review(task_id, body.model_dump(), ic_planning_analysis._now())
+    except ValueError as error:
+        raise HTTPException(409, str(error)) from error
+
+
+@router.put('/planning/insights/{key}/feasibility')
+def review_feasibility(key: str, body: FeasibilityReview):
+    try:
+        return ic_planning_analysis.review_feasibility(key, body.model_dump())
+    except ValueError as error:
+        raise HTTPException(409, str(error)) from error
 
 
 @router.get('/planning/insights')
@@ -132,6 +184,26 @@ def insights_status(days: int = 30):
     if days not in (7, 30):
         raise HTTPException(422, '请选择 7 或 30 天。')
     return ic_planning_updates.status(days)
+
+
+@router.get('/papers/{material_id}/experiment')
+def publication_experiment(material_id: str):
+    paper = experiment_review.public_paper(material_id, ic_topic_scope.indexed_materials())
+    return {'paper': paper}
+
+
+@router.get('/planning/insights/{key}/experiment')
+def proposal_experiment(key: str, days: int, version: str):
+    """Validate only the requested saved proposal. No generation or updates."""
+    if days not in (7, 30):
+        raise HTTPException(422, '请选择 7 或 30 天。')
+    report = ic_planning_analysis._load(days)
+    if not version or not report or version != report.get('version'):
+        raise HTTPException(409, '这份研判已更新，请重新打开建议。')
+    row = next((r for r in report['rows'] if r['id'] == key), None)
+    if not row:
+        raise HTTPException(404, '未找到这条建议。')
+    return experiment_review.proposal(row, ic_topic_scope.indexed_materials())
 
 
 @router.post('/planning/insights')
@@ -212,14 +284,20 @@ class Work(Form):
     values: dict[str, Value] = Field(default_factory=dict, max_length=12)
     partnerId: str = Field(default='', max_length=100)
     cooperation: Literal['', 'paper', 'project', 'platform', 'deployment'] = ''
+    cooperationIsAI: bool = False
     science: Literal['', 'publication', 'national-project', 'award'] = ''
 
     @model_validator(mode='after')
     def check_classification(self):
-        if (self.cooperation or self.science) and store.ic_visits.INTENT.search(self.title):
+        if (self.cooperation or self.science) and (store.ic_visits.INTENT.search(self.title)
+                or store.ic_collaborations.EXCLUDED.search(self.title)):
             raise ValueError('签约、发布或意向材料仅可登记为线索，请另附已经开展合作或取得成果的依据。')
         if bool(self.cooperation) != bool(self.partnerId):
             raise ValueError('请同时登记合作形式和合作对象')
+        if self.cooperationIsAI and not self.cooperation:
+            raise ValueError('请先登记合作形式和合作对象')
+        if self.relation == 'partner' and not self.partnerId:
+            raise ValueError('标记已合作时请登记具体的合作对象和合作形式')
         if (self.cooperation or self.science) and self.grade not in ('A', 'B'):
             raise ValueError('登记实质 AI 合作或高水平科研成果需要 A/B 级公开依据')
         return self
@@ -264,7 +342,7 @@ class SurveyOptions(Form):
 
 
 class Survey(SurveyOptions):
-    task: str = Field(default='', pattern=r'^(?:rtl|hbm|local-[0-9a-f]{12})?$')
+    task: str = Field(default='', max_length=100)
     indicator: str = Field(default='', max_length=100)
     direction: str = Field(default='', max_length=100)
     keyword: str = Field(default='', max_length=160)
@@ -324,11 +402,77 @@ def comparison(task_id: str, include_related: bool = True):
     return store.compare(task(task_id), include_related)
 
 
+@router.get('/work-evidence')
+def work_evidence(q: str = Query('', max_length=120), mode: str = Query('', max_length=24),
+                  area: str = Query('domestic', max_length=12), offset: int = Query(0, ge=0),
+                  limit: int = Query(12, ge=1, le=50)):
+    from src import paper_store, work_evidence as materials
+    return materials.search(paper_store.current(), q, mode, area, offset, limit)
+
+
+@router.get('/work-evidence/{record_id}')
+def work_evidence_detail(record_id: str):
+    from src import paper_store, work_evidence as materials
+    row = paper_store.current().collection.get(record_id)
+    if not row:
+        raise HTTPException(404, '当前成果记录已更新，请重新检索。')
+    return materials.detail(row)
+
+
+@router.get('/paper-evidence')
+def paper_evidence(q: str = Query('', max_length=120), mode: str = Query('', max_length=32),
+                   item: str = Query('', max_length=80), offset: int = Query(0, ge=0),
+                   limit: int = Query(20, ge=1, le=50)):
+    from src import paper_matching, paper_store
+    return paper_matching.search(paper_store.current(), q, mode, offset, limit, item=item)
+
+
+@router.get('/paper-evidence/{document_id}')
+def paper_detail(document_id: str):
+    from src import paper_matching, paper_store
+    from src import work_evidence as materials
+    library = paper_store.current()
+    article = library.docs.get(document_id)
+    if not article:
+        raise HTTPException(404, '当前论文证据库未收录该版本。')
+    return {**paper_matching.detail(article), **materials.article_extras(library, article)}
+
+
+@router.get('/comparison/{task_id}/evidence')
+def task_evidence(task_id: str):
+    current = task(task_id)
+    report = judgment_evidence.inspect(current)
+    # Do not count transferable methods as direct role evidence. The survey
+    # uses the expanded scope, including the exact same restricted offers.
+    comparison = store.compare(current, True)
+    decisions = {item['id']: item['offers'] for item in comparison['decisions']}
+    assigned = {owner['id'] for owner in comparison.get('owners', [])}
+    for row in report['rows']:
+        offers = decisions.get(row['id'], ())
+        row['visitCount'] = len(offers)
+        row['limitedVisits'] = sum(offer['limited'] for offer in offers)
+        records = [s for s in row.get('sources', []) if s.get('kind') in ('record', 'annotation') and s.get('subjectId')]
+        direct = {(s['subjectId'], s.get('workUrl') or s.get('url')) for s in records
+                  if not s.get('publicationOnly') and (s.get('workUrl') or s.get('url'))}
+        row['publicationOnly'] = bool(records and not direct)
+        row['assignedPublication'] = any(s['subjectId'] in assigned for s in records)
+        row['assignedDirect'] = any(sid in assigned for sid, _ in direct)
+        row['peerDirect'] = any(not o['limited'] and o.get('id') not in assigned and
+                                (o.get('id'), o.get('workUrl') or o.get('source', {}).get('url')) in direct
+                                for o in offers)
+    # Describe only the works already selected. Their collection state never
+    # promotes a candidate or changes the evidence decision above.
+    from src import paper_store, work_references
+    report['candidateWorks'] = work_references.collect_references(paper_store.current(), comparison['decisions'])
+    return report
+
+
 @router.post('/comparison/{task_id}/recommendations')
 async def recommend_teams(task_id: str):
     await run_in_threadpool(task, task_id)
     try:
-        return await judgment_team_fit.recommend(task_id)
+        report = await judgment_team_fit.recommend(task_id)
+        return await run_in_threadpool(judgment_team_fit.public_credits, report)
     except judgment_team_fit.Changed as error:
         raise HTTPException(409, str(error)) from error
     except ValueError as error:
@@ -439,24 +583,37 @@ def survey_options(body: SurveyOptions):
 
 
 @router.post('/survey')
-def survey(body: Survey):
+def survey(body: Survey, include_suggestions: bool = False):
     if body.task:
         task(body.task)
     if body.indicator and not body.task:
         raise HTTPException(422, '请先指定任务，再选取指标。')
-    # Geography and institution types narrow a search, never initiate a ranking.
-    if not (body.task or body.direction or body.keyword or body.capability or
-            body.material or body.subject or body.organization):
-        return store.survey({})
-    return store.survey(body.model_dump())
+    # Evidence screening is always local. Revalidating a stored division of
+    # work may need the full retrieval index and is a separate, opt-in step.
+    try:
+        return store.survey(body.model_dump(), include_suggestions=include_suggestions, include_visit_plan=True)
+    except visit_records.Stale as error:
+        raise HTTPException(409, str(error)) from error
 
 
 @router.post('/survey/advice')
 async def visit_advice(body: SurveyAdvice):
-    if not (body.task or body.direction or body.keyword or body.capability or body.material):
-        raise HTTPException(422, '请先填写调研问题或选择任务。')
+    criteria = body.model_dump(exclude={'analyze', 'question'})
+    if not any(criteria[k] for k in store.ic_visits.FOCUS):
+        if not any(criteria[k] for k in store.ic_visits.LIMITS) or body.indicator:
+            raise HTTPException(422, '请至少选择一项筛选条件，任务指标需先指定任务。')
+        # Existing clients can submit a region or organization directly. Do
+        # not manufacture a research question or authorize a model call.
+        screening = await run_in_threadpool(store.survey, criteria)
+        return {'screening': screening, 'rows': [], 'analyzed': False, 'available': False,
+                'cached': False, 'model': '', 'error': '', 'usage': {}, 'currentUsage': {},
+                'retrieval': {'reviewable': 0, 'subjects': sum(map(len, screening['groups'].values())),
+                              'projects': 0, 'papers': 0, 'people': 0, 'teams': 0, 'embedding': False, 'reranked': 0}}
     try:
-        return await judgment_visit_advice.recommend(body.model_dump(exclude={'analyze'}), generate=body.analyze)
+        result = await judgment_visit_advice.recommend(body.model_dump(exclude={'analyze'}), generate=body.analyze)
+        if result.get('rows') or result.get('examples'):
+            return await run_in_threadpool(lambda: experiment_review.visit_links(result, ic_topic_scope.indexed_materials()))
+        return result
     except ValueError as error:
         raise HTTPException(422, str(error)) from error
 
@@ -472,6 +629,12 @@ def review_collaboration(body: StudyReview):
         return store.review_collaboration(body.model_dump())
     except ValueError as error:
         raise HTTPException(409, str(error)) from error
+
+
+@router.get('/subject-updates')
+def subject_updates(ids: Annotated[list[str], Query(min_length=1, max_length=32)]):
+    cards = store.evidence_index()[1]
+    return {key: store.subject_progress(cards[key]) for key in dict.fromkeys(ids) if key in cards}
 
 
 @router.get('/cards/{subject_id}')
@@ -490,7 +653,7 @@ def card(subject_id: str):
     rows = [{**row, 'sources': sorted(row['sources'].values(), key=lambda source: (
         source['grade'], source['title']))} for row in partners.values()]
     rows.sort(key=lambda row: (row['sources'][0]['grade'], -len(row['sources']), row['name']))
-    works = sorted(result['results'], key=lambda r: (r['grade'] in ('A', 'B'), r['date'], r['grade'] == 'A'), reverse=True)
+    works = ic_result_evidence.representative(result['results'])
     relevant_topics = {key for work in works for key in work.get('formalTopics', ())}
     direct = {work.get('taskId') for work in works if work['grade'] in ('A', 'B')}
     tasks = []
@@ -503,7 +666,8 @@ def card(subject_id: str):
             tasks.append({'id': entry['id'], 'title': config.get('title') or entry['title'], 'topic': actual,
                           'direct': is_direct})
     tasks.sort(key=lambda t: not t['direct'])
-    return {**result, 'results': works, 'partners': rows, 'formalTopics': store.ic_topic_scope.names(),
+    return {**result, 'results': works, 'partners': rows, 'progress': store.subject_progress(result),
+            'formalTopics': store.ic_topic_scope.names(),
             'stages': store.STAGES, 'tasks': tasks}
 
 

@@ -1,0 +1,218 @@
+{
+  "tasks": {
+    "rtl": {
+      "questions": {
+        "riscv": "可否提供核版本、支持的指令范围和一次完整运行记录？",
+        "formal": "能否选一条指令，演示从参考规范到目标核的证明，并列出尚未覆盖的状态？",
+        "testbench": "能否带一组失败用例和预期输出，在目标核重放并定位偏差？",
+        "reproduction": "能否带上版本清单、脚本和一份测试报告，让另一组人独立复跑？"
+      }
+    },
+    "hbm": {
+      "questions": {
+        "silicon": "能否区分自研样片和现成板卡，提供实测平台、原始记录与复测条件？",
+        "bandwidth": "能否在同一负载下给出持续带宽、测量时长和原始读数？",
+        "efficiency": "能否统一负载、精度和功耗计量范围后再测一次能效？"
+      },
+      "defaultIndicators": [
+        "hbm-pim",
+        "llm",
+        "silicon",
+        "bandwidth",
+        "efficiency"
+      ]
+    }
+  },
+  "methods": [
+    {
+      "task": "rtl",
+      "team": "review-rtl-hbm-xiangshan",
+      "work": "xiangshan-report",
+      "indicator": "reproduction",
+      "title": "香山 DiffTest 官方文档 · Trace 调试支持",
+      "url": "https://docs.xiangshan.cc/zh-cn/latest/tools/difftest/",
+      "reviewedOn": "2026-12-17",
+      "value": "公开了记录验证状态并重放调试的方法。尚需核对目标核适配和可交付报告。",
+      "help": "请香山团队演示如何记录并重放一次验证过程，留存可复查的日志。"
+    }
+  ],
+  "works": {
+    "theoremv": {
+      "level": 3,
+      "relation": "parallel",
+      "evaluation": {
+        "bottleneck": "对照规范验证 RTL 功能",
+        "breadth": "覆盖论文所列指令和模块",
+        "enablement": "可为待测核规范对齐提供参考"
+      },
+      "route": "Lean 与 Sail 规范的形式等价验证"
+    },
+    "codev-r1": {
+      "level": 3,
+      "relation": "parallel",
+      "evaluation": {
+        "bottleneck": "自动构建功能回归测试台",
+        "breadth": "覆盖论文所列 Verilog 基准",
+        "enablement": "可为回归测试设计提供参考"
+      },
+      "route": "大模型辅助 Verilog 生成与测试台构建"
+    },
+    "ibex-agile": {
+      "level": 2,
+      "relation": "alternative",
+      "evaluation": {
+        "bottleneck": "验证指令执行与异常响应",
+        "breadth": "限于论文所列 Ibex 仿真场景",
+        "enablement": "可补充核级回归环境"
+      },
+      "route": "Cocotb 与 Verilator 的核级仿真"
+    },
+    "tokenstack": {
+      "level": 2,
+      "relation": "parallel",
+      "evaluation": {
+        "bottleneck": "评估堆内数据管理与 KV 缓存分层",
+        "breadth": "限于周期级模拟及论文工作负载",
+        "enablement": "可协助架构与运行时评估"
+      },
+      "route": "HBM-PIM 与 KV 缓存分层"
+    },
+    "hpim": {
+      "level": 2,
+      "relation": "alternative",
+      "evaluation": {
+        "bottleneck": "评估存内算子划分与带宽配置",
+        "breadth": "限于模拟配置与论文模型",
+        "enablement": "可协助算子映射和存储设计评估"
+      },
+      "route": "SRAM-PIM 和 HBM-PIM 异构加速",
+      "relatedTopics": [
+        "hbm"
+      ]
+    },
+    "tri-stack": {
+      "level": 2,
+      "relation": "complementary",
+      "evaluation": {
+        "bottleneck": "评估跨层数据通路与注意力调度",
+        "breadth": "限于综合与仿真设置",
+        "enablement": "可协助堆叠接口设计评估"
+      },
+      "route": "三层堆叠近存计算与混合键合"
+    }
+  },
+  "catalogWorks": {
+    "ustc-paper": {
+      "subjectId": "review-rtl-hbm-ustc",
+      "source": "paper",
+      "topic": "rtl",
+      "supports": [
+        "riscv",
+        "formal"
+      ],
+      "boundary": "核级证明以论文所列实现和指令范围为准。",
+      "level": 3,
+      "relation": "parallel",
+      "evaluation": {
+        "bottleneck": "验证处理器设计与参考规范的等价性",
+        "breadth": "覆盖论文样例中的 RISC-V 核和算术模块",
+        "enablement": "可协助规范对齐和证明环境搭建"
+      },
+      "route": "Lean 与 Sail 规范的形式等价证明",
+      "publicSource": {
+        "title": "QiMeng-TheoremV：RTL 形式验证",
+        "url": "https://arxiv.org/html/2611.36857v1",
+        "year": 2026,
+        "stage": "研究与实验"
+      }
+    },
+    "xiangshan-report": {
+      "subjectId": "review-rtl-hbm-xiangshan",
+      "source": "report",
+      "topic": "rtl",
+      "supports": [
+        "riscv",
+        "testbench"
+      ],
+      "boundary": "开源工程记录支持回归能力，端到端形式证明待核实。",
+      "level": 3,
+      "relation": "alternative",
+      "evaluation": {
+        "bottleneck": "定位处理器执行结果偏差",
+        "breadth": "覆盖香山与其参考模型的验证流程",
+        "enablement": "可为核级回归和状态对齐提供参考"
+      },
+      "route": "DiffTest 与 NEMU 的逐指令状态比较"
+    },
+    "hkustgz-lyu-code": {
+      "subjectId": "review-rtl-hbm-hkustgz-lyu",
+      "source": "code",
+      "topic": "rtl",
+      "supports": [
+        "testbench"
+      ],
+      "boundary": "开源论文配套工具的支持范围以仓库所列条件为准。",
+      "level": 3,
+      "relation": "alternative",
+      "evaluation": {
+        "bottleneck": "提高处理器模糊测试的针对性",
+        "breadth": "覆盖成果中公开的处理器与测试环境",
+        "enablement": "可补充回归覆盖和异常触发用例"
+      },
+      "route": "基于代码分析的处理器模糊测试"
+    },
+    "ime-cas-paper": {
+      "subjectId": "review-rtl-hbm-ime-cas",
+      "source": "paper",
+      "topic": "chiplet",
+      "supports": [],
+      "boundary": "公开实验对应 TSV 样件，整栈样片的带宽和系统能效待核实。",
+      "level": 3,
+      "relation": "complementary",
+      "evaluation": {
+        "bottleneck": "处理硅通孔工艺应力与高密度互连问题",
+        "breadth": "证据覆盖公开 TSV 样件与实验条件",
+        "enablement": "可协助堆叠互连的工艺筛选"
+      },
+      "route": "低应力硅通孔结构与工艺样件"
+    },
+    "yongjiang-wan-demo": {
+      "subjectId": "review-rtl-hbm-yongjiang-wan",
+      "source": "demo",
+      "topic": "chiplet",
+      "supports": [],
+      "boundary": "本条阶段及指标限于工艺样件，整栈 HBM 样片指标待核实。",
+      "level": 4,
+      "relation": "complementary",
+      "evaluation": {
+        "bottleneck": "验证薄晶圆上的微小孔径工艺",
+        "breadth": "证据覆盖公开披露的 TSV 工艺原型",
+        "enablement": "可协助堆叠工艺的样件验证"
+      },
+      "route": "超精密 TSV 与晶圆减薄"
+    },
+    "sjtu-paper": {
+      "subjectId": "review-rtl-hbm-sjtu",
+      "source": "paper",
+      "topic": "hbm",
+      "supports": [
+        "llm"
+      ],
+      "boundary": "研究基于现有加速器，任务目标中的自研 HBM 近存架构样片待核实。",
+      "level": 3,
+      "relation": "complementary",
+      "evaluation": {
+        "bottleneck": "评估异构显存设备间的推理分工",
+        "breadth": "覆盖论文所列 GDDR 与 HBM GPU 系统",
+        "enablement": "可补充系统运行时和测试设计"
+      },
+      "route": "GDDR 与 HBM 加速器间的推理调度",
+      "publicSource": {
+        "title": "HMA-Serve：异构加速器推理调度",
+        "url": "https://arxiv.org/html/2606.29986v1",
+        "year": 2026,
+        "stage": "研究与实验"
+      }
+    }
+  }
+}

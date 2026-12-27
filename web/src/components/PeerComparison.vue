@@ -4,24 +4,28 @@ import { computed, nextTick, reactive, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { safeExternalUrl } from '../api/discovery'
 import BenchmarkConditions from './BenchmarkConditions.vue'
+import WorkAssessment from './WorkAssessment.vue'
 import JudgmentSources from './JudgmentSources.vue'
 import IndicatorAdvice from './IndicatorAdvice.vue'
 import TeamRecommendations from './TeamRecommendations.vue'
 import StageChecks from './StageChecks.vue'
 import SubjectName from './SubjectName.vue'
 import { collaborationLabels, subjectCatalog, openSubject, refreshSubjects, subjectTopics } from '../research-subjects'
-import { downloadJudgmentPdf, evidenceMarkdown, evaluationLabels, gradeLabel, judgment, markdown, unitTypes,
+import { downloadJudgmentPdf, evidenceMarkdown, evaluationLabels, gradeLabel, judgment, markdown,
   type Comparison, type Team, type TeamReport, type TopicRecommendation, type Work } from '../ic-judgment'
 
 const props = defineProps<{ taskId: string; related: boolean }>()
-const emit = defineEmits<{ scopeSaved: [title: string, goal: string]; workSaved: [] }>()
+const emit = defineEmits<{
+  taskLoaded: [task: Comparison['task'], topic: string]
+  scopeSaved: [title: string, goal: string]
+}>()
 const route = useRoute()
 const result = ref<Comparison>()
 const report = ref<TeamReport>()
 const matching = ref(false)
 const matchError = ref('')
 const matchRevision = ref(0)
-const advanced = ref<HTMLDetailsElement>()
+const reportRevision = ref(0)
 const editor = ref<HTMLFormElement>()
 const ownerRank = computed(() => new Map([
   ...report.value?.groups.priority ?? [], ...report.value?.groups.potential ?? [],
@@ -41,6 +45,9 @@ watch([() => props.taskId, matchRevision], async ([id], _prior, cleanup) => {
       'POST', undefined, request.signal)
     if (request.signal.aborted) return
     report.value = next
+    // Discovery can have added papers and a newly validated recommendation.
+    // Refresh only the local comparison, never submit the model request again.
+    reportRevision.value++
     const known = new Set(subjectCatalog.value.map(subject => subject.id))
     if (next.search?.works?.some(work => work.id && !known.has(work.id))) {
       try {
@@ -57,12 +64,11 @@ watch([() => props.taskId, matchRevision], async ([id], _prior, cleanup) => {
   }
 }, { immediate: true })
 const selected = ref<string[]>([])
-let manualSelection = false
+const manualSelection = ref(false)
 const editing = ref(false)
 const ownersOnly = ref(false)
 const ownerQuery = ref('')
 const ownerSearch = ref<HTMLInputElement>()
-const adding = ref(false)
 const busy = ref(false)
 const error = ref('')
 const exporting = ref(false)
@@ -77,8 +83,8 @@ const update = ref(0)
 const scope = reactive({ topic: '', owners: [] as string[], indicators: [] as string[], title: '', goal: '' })
 const suggestions = ref<TopicRecommendation[]>()
 const suggesting = ref(false)
-const subjects = computed(() => subjectCatalog.value.filter(subject => subject.collaborationScope !== 'parent'))
-const owningSubjects = computed(() => subjects.value.filter(subject => subject.kind !== 'person' &&
+const owningSubjects = computed(() => subjectCatalog.value.filter(subject =>
+  subject.collaborationScope !== 'parent' && subject.kind !== 'person' &&
   (!IS_STATIC || [...result.value?.owners ?? [], ...result.value?.peers ?? []].some(team => team.id === subject.id))))
 const ownerOptions = computed(() => {
   const query = ownerQuery.value.trim().toLowerCase()
@@ -103,7 +109,17 @@ const columns = computed(() => {
 })
 const comparedIndicators = computed(() => result.value?.indicators ?? [])
 const hasValues = computed(() => columns.value.some(team => coveredCount(team) > 0))
-const peerTeams = computed(() => result.value?.peers.filter(t => t.scope !== 'person') || [])
+const linkedTeams = computed(() => result.value?.peers.filter(t => t.scope !== 'person' && coveredCount(t)) ?? [])
+const linkedIndicators = computed(() => result.value?.decisions?.filter(item => item.offers.length).length ?? 0)
+const supportedIndicators = computed(() => result.value?.decisions?.filter(item => item.offers.some(o => !o.limited)).length ?? 0)
+const suggestedPeers = computed(() => {
+  const ids = linkedTeams.value.map(team => team.id)
+  return (result.value?.defaultPeers ?? ids).filter(id => ids.includes(id)).slice(0, 5)
+})
+function comparable(id: string, indicator: string, url: string) {
+  const team = [...result.value?.owners ?? [], ...linkedTeams.value].find(t => t.id === id)
+  return team?.matrix[indicator]?.some(c => c.evidence.grade !== 'internal' && (c.workUrl || c.evidence.url) === url) ?? false
+}
 const researchers = computed(() => result.value?.peers.filter(t => t.scope === 'person') || [])
 const comparableMetrics = computed(() => (result.value?.task.metrics ?? []).filter(metric =>
   comparedIndicators.value.some(indicator => indicator.id === metric.id) && columns.value.some(team =>
@@ -120,25 +136,18 @@ function indicatorStatus(id: string, matches = result.value?.analysis?.matches ?
 const groups = computed(() => {
   const data = result.value
   if (!data) return []
-  return [...new Set(peerTeams.value.map(row => row.level))].sort((a,b) => b-a)
+  const shown = linkedTeams.value
+  return [...new Set(shown.map(row => row.level))].sort((a,b) => b-a)
     .map(level => ({ id: String(level),
       name: level ? '第 ' + level + ' 级 ' + data.stages[level] : '有公开成果，任务阶段待核实',
-      teams: peerTeams.value.filter(row => row.level === level) }))
+      teams: shown.filter(row => row.level === level) }))
 })
-const form = reactive(makeWork())
 
-function makeWork() {
-  return { subjectId: '', name: '', city: '', affiliation: '', unitType: '', topic: '', title: '', url: '', date: '',
-    grade: 'B', level: 2, relation: 'parallel', reason: '', route: '', boundary: '', partnerId: '', cooperation: '', science: '',
-    evaluation: Object.fromEntries(Object.keys(evaluationLabels).map(key => [key, ''])),
-    values: {} as Record<string, {value: string; status: string}> }
-}
-
-watch([() => props.taskId, () => props.related, update], async ([id, related], previous, cleanup) => {
+watch([() => props.taskId, () => props.related, update, reportRevision], async ([id, related, revision, reportVersion], previous, cleanup) => {
   const controller = new AbortController()
   cleanup(() => controller.abort())
   const changingTask = id !== previous?.[0]
-  if (changingTask) { result.value = undefined; editing.value = false; adding.value = false; notice.value = ''; ownerQuery.value = '' }
+  if (changingTask) { result.value = undefined; editing.value = false; notice.value = ''; ownerQuery.value = '' }
   pending.value = true
   error.value = ''
   try {
@@ -146,46 +155,37 @@ watch([() => props.taskId, () => props.related, update], async ([id, related], p
       'GET', undefined, controller.signal)
     if (controller.signal.aborted) return
     result.value = data
-    if (changingTask || related !== previous?.[1]) manualSelection = false
-    if (manualSelection) selected.value = selected.value.filter(key => data.peers.some(row => row.id === key))
-    else {
+    emit('taskLoaded', data.task, data.config?.topic || data.task.topic)
+    const pool = linkedTeams.value
+    if (changingTask || related !== previous?.[1] || pool.length <= 5) manualSelection.value = false
+    if (manualSelection.value) {
+      selected.value = selected.value.filter(key => pool.some(row => row.id === key))
+      if (!selected.value.length) manualSelection.value = false
+    }
+    if (!manualSelection.value) {
       const desired = route.query.subject
       const focus = typeof route.query.indicator === 'string' ? route.query.indicator : ''
-      const pool = data.peers.filter(row => row.scope !== 'person')
       selected.value = [...new Set([
-        ...pool.filter(t => t.id === desired || (focus && t.matrix[focus]?.length)),
-        ...pool.filter(t => coveredCount(t) > 0), ...pool,
-      ].map(t => t.id))].slice(0, 5)
+        ...pool.filter(t => t.id === desired).map(t => t.id),
+        ...pool.filter(t => focus && t.matrix[focus]?.length).map(t => t.id),
+        ...suggestedPeers.value,
+      ])].slice(0, 5)
     }
-    suggestions.value = undefined
+    if (!editing.value || changingTask || revision !== previous?.[2]) suggestions.value = undefined
     if (!editing.value) Object.assign(scope, savedScope(data))
-    if (changingTask) {
-      await nextTick()
-      if (advanced.value) advanced.value.open = IS_STATIC || Boolean(route.query.indicator || route.query.subject || route.query.addTeam)
-    }
     if (changingTask && route.hash === '#peer-comparison') {
       await nextTick()
       document.getElementById('peer-comparison')?.scrollIntoView({ block: 'start' })
     }
   } catch (cause) {
-    if (!controller.signal.aborted) { result.value = undefined; error.value = (cause as Error).message }
+    if (!controller.signal.aborted) {
+      if (changingTask || related !== previous?.[1] || reportVersion === previous?.[3]) result.value = undefined
+      error.value = (cause as Error).message
+    }
   } finally {
     if (!controller.signal.aborted) pending.value = false
   }
 }, { immediate: true })
-
-watch([() => route.query.addTeam, () => result.value?.task.id], async ([name, task]) => {
-  if (IS_STATIC || !task || typeof name !== 'string' || !name.trim()) return
-  if (adding.value && (form.name || form.title || form.subjectId)) {
-    notice.value = '请先处理正在填写的成果。已保留原有内容。'
-    return
-  }
-  startWork()
-  form.name = name.trim().slice(0, 160)
-  notice.value = '已带入待补充的名称。请先核对任务和专题，登记公开依据后才会入库。'
-  await nextTick()
-  document.getElementById('peer-comparison')?.scrollIntoView({ block: 'start' })
-})
 
 function savedScope(data: Comparison) {
   return { topic: data.config?.topic || data.task.topic, owners: [...data.config?.owners ?? []],
@@ -194,10 +194,8 @@ function savedScope(data: Comparison) {
 
 async function editScope(onlyOwners: boolean) {
   if (busy.value || !result.value) return
-  if (!editing.value) {
-    Object.assign(scope, savedScope(result.value))
-    ownerQuery.value = ''
-  }
+  Object.assign(scope, savedScope(result.value))
+  ownerQuery.value = ''
   ownersOnly.value = onlyOwners
   editing.value = true
   await nextTick()
@@ -227,41 +225,30 @@ async function analyze(refresh = false, verifyOnly = false, source = '') {
   }
 }
 
-function startWork() {
-  if (!result.value) return
-  Object.assign(form, makeWork(), { topic: scope.topic,
-    values: Object.fromEntries(allIndicators.value.map(key => [key.id, { value: '', status: '已公开' }])) })
-  adding.value = true
-  if (advanced.value) advanced.value.open = true
+function relationOf(work: Work) {
+  return work.partnerName ? '与' + work.partnerName + '已合作'
+    : result.value?.relations[work.relation || ''] || '关系待核实'
 }
 
-async function save(kind: 'scope' | 'work') {
+async function saveScope() {
+  if (!result.value || busy.value) return
   const id = props.taskId
+  const assigning = ownersOnly.value
+  const payload = assigning ? { ...savedScope(result.value), owners: scope.owners } : scope
   busy.value = true
   notice.value = ''
   error.value = ''
   try {
-    if (kind === 'scope') {
-      if (!result.value) return
-      const payload = ownersOnly.value ? { ...savedScope(result.value), owners: scope.owners } : scope
-      await judgment('/comparison/' + encodeURIComponent(id), 'PUT', payload)
-      emit('scopeSaved', payload.title, payload.goal)
-      editing.value = false
-      notice.value = ownersOnly.value
-        ? payload.owners.length ? '承担队伍已保存，可在「在研任务」查看。' : '已清空承担队伍。'
-        : '任务研判范围已确认。'
-    } else {
-      const values = Object.fromEntries(Object.entries(form.values).filter(([, cell]) => cell.value.trim()))
-      await judgment('/comparison/' + encodeURIComponent(id) + '/work', 'POST', { ...form, values })
-      adding.value = false
-      notice.value = '成果依据已登记。'
-      emit('workSaved')
-      await refreshSubjects()
-    }
-    if (id === props.taskId) {
-      update.value++
-      if (kind === 'work' || !ownersOnly.value) matchRevision.value++
-    }
+    await judgment('/comparison/' + encodeURIComponent(id), 'PUT', payload)
+    if (id !== props.taskId) return
+    emit('scopeSaved', payload.title, payload.goal)
+    editing.value = false
+    notice.value = assigning
+      ? payload.owners.length ? '承担队伍已保存，可在「在研任务」查看。' : '已清空承担队伍。'
+      : '任务研判范围已确认。'
+    manualSelection.value = false
+    update.value++
+    if (!assigning) matchRevision.value++
   } catch (cause) {
     if (id === props.taskId) error.value = (cause as Error).message
   } finally { busy.value = false }
@@ -288,16 +275,17 @@ function stage(team: Team) {
   return team.level ? '第 ' + team.level + ' 级 ' + result.value?.stages[team.level] : '阶段待核实'
 }
 
-function forIndicator(id: string) {
-  return peerTeams.value.filter(team => team.matrix[id]?.length)
-}
-async function compareIndicator(id: string) {
-  manualSelection = true
-  selected.value = forIndicator(id).slice(0, 5).map(team => team.id)
-  await nextTick()
-  document.getElementById('indicator-' + id)?.scrollIntoView({ block: 'center' })
+function resetComparison() {
+  manualSelection.value = false
+  selected.value = [...suggestedPeers.value]
 }
 
+function basisName(kind?: string) {
+  if (kind === 'review' || kind === 'annotation') return '核对成果摘要'
+  if (kind === 'benchmark') return '核对原实验结果'
+  if (kind === 'method') return '查看方法说明'
+  return '查看依据片段'
+}
 function coveredCount(team: Team) {
   return Object.values(team.matrix).filter(cells => cells.length).length
 }
@@ -344,11 +332,11 @@ async function exportComparison() {
       ...(row.tierReason ? [markdown(row.tierReason)] : []), '',
       ...comparedIndicators.value.flatMap(({ id, label }) => row.matrix[id].map(cell =>
         '- ' + markdown(label) + ' · ' + markdown(cell.status) + '　' + markdown(cell.value)
-        + (cell.quote ? ' 原文 ' + markdown(cell.quote) : '') + ' ' + evidenceMarkdown({...cell.evidence, title:'出处'}))),
+        + (cell.quote ? ' 依据片段 ' + markdown(cell.quote) : '') + ' ' + evidenceMarkdown({...cell.evidence, title:'出处'}))),
       ...row.works.flatMap(work => work.url ? [
         '', '### ' + evidenceMarkdown({ title: work.title, url: work.url, grade: work.grade }),
-        [data.relations[work.relation || ''], work.route].filter(Boolean).map(value => markdown(value!)).join(' · '),
-        markdown(work.boundary || work.reason), ...Object.entries(work.evaluation).map(([key, text]) => evaluationLabels[key] + '　' + markdown(text)),
+        [relationOf(work), work.route || '路线待核实'].map(markdown).join(' · '),
+        markdown(work.boundary || work.reason), ...Object.entries(evaluationLabels).map(([key, label]) => label + '　' + markdown(work.evaluation?.[key] || '待核实')),
       ] : [])])]
   exporting.value = true
   try {
@@ -360,11 +348,6 @@ async function exportComparison() {
   }
 }
 
-function addIndicator(key: string) {
-  startWork()
-  nextTick(() => document.getElementById('work-value-' + key)?.focus())
-}
-
 function teamEvidence(team: Team) {
   return team.stageEvidence.filter((source, index, rows) => rows.findIndex(row => row.url === source.url) === index)
 }
@@ -374,8 +357,9 @@ function teamEvidence(team: Team) {
   <section id="peer-comparison" class="space-y-4 rounded-lg border border-stone-200 p-4 dark:border-stone-700 sm:p-5" aria-labelledby="peer-title">
     <div class="flex flex-wrap items-center justify-between gap-2">
       <h3 id="peer-title" class="font-serif text-xl font-bold">{{ IS_STATIC ? '同向队伍' : '队伍建议' }}</h3>
-      <div v-if="result" class="flex flex-wrap items-center gap-3 text-sm">
-        <button type="button" class="judgment-button" @click="editScope(true)">
+      <div v-if="result && !editing" class="flex flex-wrap items-center gap-3 text-sm">
+        <button v-if="!IS_STATIC" type="button" class="text-accent hover:underline" :disabled="busy" @click="editScope(false)">设置专题和指标</button>
+        <button type="button" class="judgment-button" :disabled="busy" @click="editScope(true)">
           {{ result.owners.length ? '更改承担队伍' : '选定承担队伍' }}
         </button>
         <RouterLink v-if="result.owners.length && route.name !== 'in-progress-tasks'"
@@ -389,8 +373,8 @@ function teamEvidence(team: Team) {
     <p v-if="notice" role="status" class="text-sm">{{ notice }}</p>
     <template v-if="result">
       <div v-if="!IS_STATIC && result.owners.length" class="text-sm">已选承担队伍　{{ result.owners.map(t => t.name).join('、') }}</div>
-      <form v-if="editing" ref="editor" class="space-y-3 rounded border p-3 text-sm dark:border-stone-700" @submit.prevent="save('scope')">
-        <fieldset class="space-y-2">
+      <form v-if="editing" ref="editor" class="space-y-3 rounded border p-3 text-sm dark:border-stone-700" @submit.prevent="saveScope">
+        <fieldset v-if="ownersOnly" class="space-y-2">
           <legend class="font-semibold">当前承担队伍</legend>
           <label class="block">
             搜索队伍名称
@@ -409,7 +393,7 @@ function teamEvidence(team: Team) {
             </label>
           </div>
         </fieldset>
-        <template v-if="!ownersOnly">
+        <template v-else>
           <label class="block">任务名称<input v-model="scope.title" maxlength="160" class="judgment-field block w-full" @input="suggestions = undefined"></label>
           <label class="block">任务目标<textarea v-model="scope.goal" rows="3" maxlength="1200" class="judgment-field block w-full" @input="suggestions = undefined" /></label>
           <button type="button" class="judgment-button" :disabled="suggesting || !(scope.title.trim() || scope.goal.trim())" @click="recommend">推荐技术专题</button>
@@ -436,25 +420,46 @@ function teamEvidence(team: Team) {
           <button type="button" class="text-accent hover:underline" :disabled="busy" @click="editing = false">取消</button>
         </div>
       </form>
+      <section v-if="result.matching" aria-label="本库指标对照"
+        class="rounded-md border border-teal-800/20 bg-teal-50/60 px-4 py-3 text-sm leading-6 dark:bg-teal-950/40">
+        <div class="flex flex-wrap items-baseline gap-x-4 gap-y-1">
+          <h4 class="font-semibold">本库对照　{{ linkedIndicators }} / {{ result.indicators.length }} 项找到队伍线索</h4>
+          <span class="text-stone-600 dark:text-stone-300">核查 {{ result.matching.subjects }} 个国内主体的 {{ result.matching.records }} 条公开成果</span>
+        </div>
+        <p v-if="linkedTeams.length" class="mt-1 text-xs leading-5 text-stone-600 dark:text-stone-300">
+          其中 {{ supportedIndicators }} 项有对照成果，{{ linkedIndicators - supportedIndicators }} 项仅有参考线索。
+        </p>
+        <ul v-if="linkedTeams.length" class="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-xs leading-5">
+          <li v-for="team in linkedTeams" :key="team.id">
+            {{ team.name }}　<span class="font-semibold text-teal-800 dark:text-teal-300">{{ coveredCount(team) }} 项</span>
+          </li>
+        </ul>
+        <p v-else class="mt-1">本库暂无能对应当前指标的国内对照队伍。</p>
+        <details v-if="result.relatedMethods?.length" class="mt-2 border-t border-teal-800/15 pt-2">
+          <summary class="cursor-pointer font-medium">可借鉴的研究方法 · 尚未对应具体指标</summary>
+          <div v-for="lead in result.relatedMethods" :key="lead.url" class="mt-2 space-y-1 text-xs leading-5">
+            <button type="button" class="font-medium text-accent hover:underline" @click="openSubject(lead.id)">{{ lead.name }}</button>
+            <span v-if="lead.byline">　仅核实论文署名</span>
+            <p>相关内容　{{ lead.terms.join(' · ') }}　<a class="text-accent hover:underline" target="_blank"
+              rel="noopener noreferrer" :href="safeExternalUrl(lead.url)">{{ lead.title }} ↗</a></p>
+            <p class="text-stone-600 dark:text-stone-300">{{ lead.text }}</p>
+          </div>
+        </details>
+      </section>
       <template v-if="!IS_STATIC">
         <p v-if="matching" role="status" class="py-3 text-sm leading-6">正在检索论文和项目，核对哪些队伍做过相关实验。首次匹配需要一些时间，离开页面后仍会继续。</p>
         <p v-else-if="matchError" role="alert" class="py-3 text-sm leading-6">
-          队伍建议暂不可用。{{ matchError }}
+          模型分工建议暂不可用，本库对照仍可查看。{{ matchError }}
           <button class="ml-2 text-accent hover:underline" @click="matchRevision++">重试</button>
         </p>
-        <TeamRecommendations v-else-if="report" :report="report" :owners="result.owners.map(t => t.id)" />
+        <TeamRecommendations v-else-if="report" :report="report" :owners="result.owners.map(t => t.id)" :comparable="comparable" />
       </template>
-      <details ref="advanced" class="space-y-4 border-t border-stone-200 pt-3 dark:border-stone-700">
-        <summary class="cursor-pointer text-sm font-medium">逐项核对成果与任务设置</summary>
-        <div class="flex flex-wrap gap-4 text-sm">
-          <button type="button" class="text-accent hover:underline" v-if="!IS_STATIC" @click="editScope(false)">设置专题和指标</button>
-          <button type="button" class="text-accent hover:underline" v-if="!IS_STATIC" @click="adding ? adding = false : startWork()">{{ adding ? '收起登记' : '补充队伍或成果' }}</button>
-          <RouterLink :to="{name:'visit-screening', query:{task:taskId}}" class="text-accent hover:underline">按此任务找合作对象</RouterLink>
-        </div>
+      <details open class="space-y-4 border-t border-stone-200 pt-3 dark:border-stone-700">
+        <summary class="cursor-pointer text-sm font-medium">逐项核对成果</summary>
       <p v-if="report" class="text-sm leading-6 text-stone-600 dark:text-stone-400">
-        这里仅对照已登记或核实的指标结果。上方建议的试验分工不会计为已完成的实验。
+        系统按指标选取有成果依据的对照队伍。方法参考和分工建议均不代表已达标。
       </p>
-      <IndicatorAdvice v-if="result.decisions?.length" :data="result" :report="report" @compare="compareIndicator" @add="addIndicator" />
+      <IndicatorAdvice v-if="result.decisions?.length" :data="result" :report="report" />
       <details v-if="taskId.startsWith('local-')" class="rounded border border-stone-200 p-3 text-sm dark:border-stone-700">
         <summary class="mb-2 cursor-pointer font-medium">检索补充材料与查看原文核对记录</summary>
         <div class="flex flex-wrap items-center justify-between gap-2">
@@ -558,68 +563,13 @@ function teamEvidence(team: Team) {
         <JudgmentSources :sources="[test.source]" />
       </section>
       <p v-if="!result.decisions?.length" class="text-sm leading-6">
-        公开资料 {{ result.coverage }} 条，找到 {{ peerTeams.length }} 支国内对照队伍。依据核对至 {{ result.reviewedOn }}，结果可能不全。
+        公开资料 {{ result.coverage }} 条，找到 {{ linkedTeams.length }} 支有指标线索的国内对照队伍。依据核对至 {{ result.reviewedOn }}，结果可能不全。
         {{ result.owners.length ? '承担队伍为' + result.owners.map(t => t.name + ' · ' + stage(t)).join('、') : '承担队伍待确认。' }}
       </p>
       <p class="text-xs">主专题 {{ topicName(scope.topic) }}<span v-if="!result.config">（待确认）</span>。阶段按公开成果或注明的内部材料确定。</p>
 
-      <form v-if="adding" class="grid gap-3 rounded border p-3 text-sm dark:border-stone-700 sm:grid-cols-2" @submit.prevent="save('work')">
-        <label>主体<select v-model="form.subjectId" class="judgment-field block w-full">
-          <option value="">新建团队</option>
-          <option v-for="row in subjects" :key="row.id" :value="row.id">{{ row.name }}</option>
-        </select></label>
-        <template v-if="!form.subjectId">
-          <label>队伍名称<input v-model="form.name" required maxlength="160" class="judgment-field block w-full"></label>
-          <label>所在城市<input v-model="form.city" required maxlength="40" class="judgment-field block w-full"></label>
-          <label>所属单位<input v-model="form.affiliation" maxlength="160" class="judgment-field block w-full"></label>
-          <label>单位类型<select v-model="form.unitType" class="judgment-field block w-full"><option value="">待核实</option>
-            <option v-for="(label, id) in unitTypes" :key="id" :value="id">{{ label }}</option></select></label>
-        </template>
-        <label>成果专题<select v-model="form.topic" class="judgment-field block w-full">
-          <option v-for="id in topicOptions" :key="id" :value="id">{{ topicName(id) }}</option></select></label>
-        <label>成果或材料名称<input v-model="form.title" required maxlength="280" class="judgment-field block w-full"></label>
-        <label>依据链接<input v-model="form.url" type="url" required maxlength="2000" class="judgment-field block w-full"></label>
-        <label>成果日期<input v-model="form.date" type="date" required class="judgment-field block w-full"></label>
-        <label>依据等级<select v-model="form.grade" class="judgment-field block w-full">
-          <option value="A">A · 可独立核验的一手依据</option><option value="B">B · 有明确范围的一手材料</option>
-          <option value="C">C · 间接报道</option><option value="D">D · 待核实线索</option>
-          <option v-if="result.owners.some(row => row.id === form.subjectId)" value="internal">内部材料</option>
-        </select></label>
-        <label>阶段<select v-model.number="form.level" class="judgment-field block w-full">
-          <option v-for="(label, id) in result.stages" :key="id" :value="Number(id)">{{ label }}</option></select></label>
-        <label>关系<select v-model="form.relation" class="judgment-field block w-full">
-          <option v-for="(label, id) in result.relations" :key="id" :value="id">{{ label }}</option></select></label>
-        <label>技术路线<input v-model="form.route" required maxlength="200" class="judgment-field block w-full"></label>
-        <label>可借力点或成果说明<input v-model="form.reason" required maxlength="400" class="judgment-field block w-full"></label>
-        <label>证据边界<input v-model="form.boundary" maxlength="400" class="judgment-field block w-full"></label>
-        <label>可核实的科学能力<select v-model="form.science" class="judgment-field block w-full">
-          <option value="">未登记</option><option value="publication">高水平论文或成果</option>
-          <option value="national-project">国家级项目</option><option value="award">重要奖项</option>
-        </select></label>
-        <label>实质 AI 合作形式<select v-model="form.cooperation" class="judgment-field block w-full"
-          @change="form.cooperation || (form.partnerId = '')">
-          <option value="">未登记</option><option value="paper">联合发表论文</option><option value="project">联合承担项目</option>
-          <option value="platform">共建平台</option><option value="deployment">产品或系统落地</option>
-        </select></label>
-        <label v-if="form.cooperation">合作对象<select v-model="form.partnerId" required class="judgment-field block w-full">
-          <option value="">请选择已建档主体</option>
-          <option v-for="row in subjects.filter(row => row.id !== form.subjectId)" :key="row.id" :value="row.id">{{ row.name }}</option>
-        </select></label>
-        <label v-for="(label, id) in evaluationLabels" :key="id">{{ label }}
-          <input v-model="form.evaluation[id]" required maxlength="300" class="judgment-field block w-full">
-        </label>
-        <fieldset class="space-y-2 sm:col-span-2">
-          <legend class="font-medium">公开指标值和已核实的优势／缺口</legend>
-          <div v-for="row in allIndicators" :key="row.id" class="flex flex-wrap items-center gap-2">
-            <label class="min-w-0 flex-1">{{ row.label }}<input :id="'work-value-' + row.id" v-model="form.values[row.id].value" maxlength="300" class="judgment-field block w-full"></label>
-            <label><span class="sr-only">{{ row.label }}判断</span><select v-model="form.values[row.id].status" class="judgment-field">
-              <option>已公开</option><option v-if="taskId.startsWith('local-')">已核实同口径</option><option>优势</option><option>缺口</option></select></label>
-          </div>
-        </fieldset>
-        <button type="submit" class="judgment-button justify-self-start" :disabled="busy">登记成果依据</button>
-      </form>
-
-      <div v-if="hasValues" class="max-h-[65vh] overflow-auto rounded border border-stone-200 dark:border-stone-700" tabindex="0" aria-label="滚动查看任务指标对照">
+      <p v-if="!hasValues && columns.length" class="text-sm text-stone-600 dark:text-stone-400">所选队伍暂无可逐项对照的记录。“未见公开”表示缺少可核验的公开材料，不能据此认定存在技术缺口。</p>
+      <div v-if="columns.length && comparedIndicators.length" class="max-h-[65vh] overflow-auto rounded border border-stone-200 dark:border-stone-700" tabindex="0" aria-label="滚动查看任务指标对照">
         <table class="w-full border-collapse text-left text-sm">
           <caption class="sticky left-0 w-fit p-2 text-left font-semibold">任务指标对照 · 可横向滚动</caption>
           <thead class="sticky top-0 z-10 bg-stone-100 dark:bg-stone-800"><tr class="border-b dark:border-stone-700"><th scope="col" class="sticky left-0 bg-stone-100 p-2 dark:bg-stone-800">指标</th>
@@ -628,42 +578,44 @@ function teamEvidence(team: Team) {
               <small v-if="result.owners.some(row => row.id === team.id)" class="block font-normal">承担队伍</small>
             </th></tr></thead>
           <tbody>
-            <tr :id="'indicator-' + indicator.id" v-for="indicator in comparedIndicators" :key="indicator.id" class="border-b dark:border-stone-700">
+            <tr v-for="indicator in comparedIndicators" :key="indicator.id" class="border-b dark:border-stone-700">
               <th scope="row" class="sticky left-0 min-w-24 max-w-36 bg-stone-50 p-2 align-top dark:bg-stone-900 sm:min-w-36">{{ indicator.label }}</th>
               <td v-for="team in columns" :key="team.id" class="p-2 align-top">
+                <p v-if="team.recommended?.[indicator.id]" class="text-xs text-teal-800 dark:text-teal-300">
+                  {{ team.recommended[indicator.id] === 'priority' ? '优先攻关建议' : '潜在分工建议' }}
+                </p>
                 <p v-if="!team.matrix[indicator.id].some(c => c.evidence.grade !== 'internal')" class="text-stone-500 dark:text-stone-400">未见公开</p>
                 <div v-for="(cell, index) in team.matrix[indicator.id]" :key="index" class="mb-2">
                   <p class="font-medium"><span v-if="cell.evidence.grade === 'internal'">内部材料 · </span>{{ cell.status === '同口径未达标' && result.owners.some(row => row.id === team.id) ? '缺口 · 同口径未达标' : cell.status }}</p>
                   <p class="break-words">{{ cell.value }}</p>
                   <a :href="safeExternalUrl(cell.evidence.url)" :title="cell.evidence.title" target="_blank" rel="noopener noreferrer" class="text-xs text-accent hover:underline">{{ gradeLabel(cell.evidence.grade) }}依据 ↗</a>
-                  <details v-if="cell.quote"><summary class="cursor-pointer">查看原文</summary><blockquote class="text-stone-600 dark:text-stone-400">{{ cell.quote }}</blockquote></details>
+                  <details v-if="cell.quote"><summary class="cursor-pointer">{{ basisName(cell.basisKind) }}</summary><blockquote class="text-stone-600 dark:text-stone-400">{{ cell.quote }}</blockquote></details>
                 </div>
               </td>
             </tr>
           </tbody>
         </table>
       </div>
-      <p v-else-if="columns.length" class="text-sm text-stone-600 dark:text-stone-400">所选队伍暂无可逐项比较的实验记录。核实数据后会在这里显示对照表。</p>
-      <p v-else class="rounded bg-stone-100 px-3 py-2 text-sm dark:bg-stone-800">
-        暂无已选队伍。可在下方勾选有依据的队伍，或补充漏掉的团队。
-      </p>
       <p v-if="columns.length && selectedMetrics.length && !comparableMetrics.length" class="text-sm">
         所选队伍暂无同口径量化结果。标注为「不可直接比较」的数据可用于参考测试方案。
       </p>
-      <p v-if="peerTeams.length" class="text-xs">可在下方勾选最多 5 支对照队伍，已选 {{ selected.length }} 支。按成果阶段分组，组内不排名。</p>
+      <div v-if="linkedTeams.length > 5" class="flex flex-wrap items-center gap-3 text-xs">
+        <span>已列出 {{ selected.length }} 支对照队伍，最多 5 支。系统优先选择能覆盖不同指标的组合。</span>
+        <button v-if="manualSelection" type="button" class="text-accent hover:underline" @click="resetComparison">恢复默认组合</button>
+      </div>
       <button v-if="columns.length" type="button" class="judgment-button" :disabled="exporting" @click="exportComparison">
         {{ exporting ? '正在生成 PDF…' : '导出所选对照 PDF' }}
       </button>
-      <StageChecks v-if="!IS_STATIC" :data="result" :related="related" @saved="update++" />
+      <StageChecks v-if="!IS_STATIC && columns.length" :data="result" :related="related" @saved="update++" />
       <details v-if="result.owners.length" class="text-sm">
         <summary class="cursor-pointer font-medium">承担队伍成果与阶段依据</summary>
         <div v-for="team in result.owners" :key="team.id" class="mt-2"><button type="button" class="font-medium text-accent hover:underline" @click="openSubject(team.id)">{{ team.name }}</button> · {{ stage(team) }}
           <JudgmentSources :sources="teamEvidence(team)" />
           <div v-for="work in team.works" :key="work.id" class="my-2">
-            <RouterLink v-if="work.grade !== 'internal' && !work.evidenceOnly" class="text-accent hover:underline" :to="workLink(work)">{{ work.title }}</RouterLink>
+            <RouterLink v-if="work.grade !== 'internal' && (!work.evidenceOnly || work.progress)" class="text-accent hover:underline" :to="workLink(work)">{{ work.title }}</RouterLink>
             <span v-else>{{ work.title }}</span> · {{ gradeLabel(work.grade) }}
             <p>{{ work.route }}　{{ work.reason }}</p>
-            <p v-for="(description, key) in work.evaluation" :key="key">{{ evaluationLabels[key] }}　{{ description }}</p>
+            <WorkAssessment :work="work" />
           </div>
           <JudgmentSources v-if="team.works.some(work => work.evidenceOnly)" :sources="team.works
             .filter(work => work.evidenceOnly && work.url).map(work => ({ title: work.title, url: work.url!, grade: work.grade }))" />
@@ -682,28 +634,26 @@ function teamEvidence(team: Team) {
             </h5>
             <div class="flex flex-wrap items-center gap-2 text-xs">
               <span class="text-stone-600 dark:text-stone-400">{{ coveredCount(team) ? coveredCount(team) + ' 项有指标依据' : '暂无指标依据' }}</span>
-              <label><input v-model="selected" type="checkbox" :value="team.id" @change="manualSelection = true"
-                :disabled="selected.length >= 5 && !selected.includes(team.id)"> 纳入对照</label>
+              <label v-if="linkedTeams.length > 5"><input v-model="selected" type="checkbox" :value="team.id" @change="manualSelection = true"
+                :disabled="selected.includes(team.id) ? selected.length === 1 : selected.length >= 5"> 纳入对照</label>
             </div>
           </div>
-          <p v-if="team.works[0]" class="mt-1">{{ result.relations[team.works[0].relation || ''] }}　{{ team.works[0].evaluation?.enablement || team.works[0].reason }}</p>
+          <p v-if="team.works[0]" class="mt-1">{{ relationOf(team.works[0]) }}　{{ team.works[0].evaluation?.enablement || team.works[0].reason }}</p>
           <details class="mt-2">
             <summary class="cursor-pointer text-accent">技术路线、代表成果与评价（{{ team.works.length }}）</summary>
           <div v-for="work in team.works" :key="work.id" class="mt-2 border-t border-stone-200 pt-2 dark:border-stone-700">
-            <RouterLink v-if="!work.evidenceOnly" :to="workLink(work)" class="font-medium text-accent hover:underline">{{ work.title }}</RouterLink>
+            <RouterLink v-if="!work.evidenceOnly || work.progress" :to="workLink(work)" class="font-medium text-accent hover:underline">{{ work.title }}</RouterLink>
             <RouterLink v-else-if="work.materialId && work.materialLinks?.some(link => link.id === work.materialId && link.kind === 'paper')"
               :to="{ name:'discover-detail', params:{ id:work.materialId } }"
               class="font-medium text-accent hover:underline">{{ work.title }}</RouterLink>
             <a v-else :href="safeExternalUrl(work.url || '')" target="_blank" rel="noopener noreferrer"
               class="font-medium text-accent hover:underline">{{ work.title }}</a>
-            <span class="ml-2 text-xs">{{ work.stage }} · {{ gradeLabel(work.grade) }}</span>
+            <span class="ml-2 text-xs">{{ work.stage || '阶段待核实' }} · {{ gradeLabel(work.grade) }}</span>
             <p v-if="team.scope === 'person' && work.role" class="mt-1">{{ work.role }}</p>
-            <p v-if="work.relation || work.route" class="mt-1">{{ result.relations[work.relation || ''] }}<template v-if="work.route"> · {{ work.route }}</template></p>
+            <p class="mt-1">{{ relationOf(work) }} · {{ work.route || '技术路线待核实' }}</p>
             <p class="mt-1"><strong>{{ work.evidenceOnly ? '成果说明' : '可借力点' }}</strong> {{ work.reason }}</p>
             <p v-if="work.boundary" class="mt-1">{{ work.boundary }}</p>
-            <dl class="mt-2 grid gap-1 sm:grid-cols-3">
-              <div v-for="(value, key) in work.evaluation" :key="key"><dt class="font-medium">{{ evaluationLabels[key] }}</dt><dd>{{ value }}</dd></div>
-            </dl>
+            <WorkAssessment :work="work" />
             <BenchmarkConditions v-if="work.benchmarks?.length" :benchmarks="work.benchmarks" />
             <JudgmentSources v-if="work.url" class="mt-2" :sources="[{ title: work.sourceLabel || work.title, url: work.url, grade: work.grade }]" />
           </div>

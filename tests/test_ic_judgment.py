@@ -358,13 +358,21 @@ def test_benchmark_conditions_follow_the_publication_and_do_not_assert_a_task_me
     assert not result.get('measurements') and not result.get('values')
 
 
-def test_survey_waits_for_a_research_focus_and_lists_task_indicators(local):
+def test_survey_accepts_limits_on_their_own_and_lists_task_indicators(local):
     api.scope('rtl', api.Scope(topic='rtl', owners=['ict-processors-lab'],
                               indicators=['riscv', 'testbench', 'reproduction']))
-    for extra in ({}, {'regions': ['上海']}, {'types': ['university']},
-                  {'scopes': ['person', 'team', 'unit', 'institution'], 'keyword': '  '}):
+    result = api.survey(api.Survey(keyword='  '))
+    assert result['groups'] == {} and not result['recommendations']
+    example = api.add_work('rtl', api.Work(**form(name='地区筛选测试组')))['id']
+    for extra in ({'regions': ['上海']}, {'types': ['university']},
+                  {'types': ['university'], 'regions': ['上海']}, {'scopes': ['team'], 'keyword': '  '}):
         result = api.survey(api.Survey(**extra))
-        assert result['groups'] == {} and not result['recommendations']
+        rows = [item for group in result['groups'].values() for item in group]
+        assert example in {item['id'] for item in rows}
+        for row in rows:
+            assert not extra.get('regions') or '上海' in row['regions']
+            assert not extra.get('types') or row['unitType'] == 'university'
+            assert not extra.get('scopes') or row['scope'] == 'team'
     for task in result['options']['tasks']:
         expected = api.comparison(task['id'])['indicators']
         assert task['indicators'] == [{'id': item['id'], 'label': item['label']} for item in expected]
@@ -379,10 +387,271 @@ def test_survey_research_keyword_must_describe_work_not_just_a_name(local):
     assert any(row['id'] == identity for rows in by_work['groups'].values() for row in rows)
 
 
+@pytest.mark.parametrize('mask', range(1, 16))
+def test_any_combination_scopes_the_same_work(local, mask):
+    lab = api.add_work('rtl', api.Work(**form(
+        title='Optical interconnect scheduling benchmark', science='award',
+        url='https://example.test/scheduling')))['id']
+    filters = [('direction', 'rtl'), ('regions', ['上海']), ('types', ['university']), ('capability', '互连 调度')]
+    chosen = {key: value for i, (key, value) in enumerate(filters) if mask & (1 << i)}
+    data = api.survey(api.Survey(**chosen))
+    rows = [row for group in data['groups'].values() for row in group if row['id'] == lab]
+    assert len(rows) == 1 and rows[0]['group'] == 'potential'
+    assert 2 <= len(rows[0]['issues']) <= 3
+    assert all(issue.get('url') for issue in rows[0]['issues'])
+
+
+def test_survey_no_synthetic_cross_work_match_or_loose_acronyms(local):
+    lab = api.add_work('rtl', api.Work(**form(title='Zircon platform', url='https://example.test/one')))['id']
+    api.add_work('rtl', api.Work(**form(subjectId=lab, title='Pattern classification', url='https://example.test/two')))
+    result = api.survey(api.Survey(subject=lab, keyword='Zircon', capability='classification'))
+    assert not any(result['groups'].values())
+    assert result['relaxCounts']['keyword'] == result['relaxCounts']['capability'] == 1
+    assert not ic_judgment.matches_term('PIM', 'spimote')
+    assert not ic_judgment.matches_term('存内计算', 'spimote')
+    assert ic_judgment.matches_term('PIM 功耗', 'power and performance of 存内计算')
+    assert not ic_judgment.matches_term('存内计算 功耗', 'PIM throughput')
+    assert ic_judgment.matches_term('RTL 仿真日志', 'SystemVerilog simulations with logging')
+    assert not ic_judgment.matches_term('RTL 仿真日志', 'RTL simulation')
+    assert ic_judgment.matches_term('ＫＶ 缓存', 'KV cache')
+
+
+def test_survey_separates_relevant_science_from_unrelated_cooperation(local):
+    owner = api.add_work('rtl', api.Work(**form(name='共建单位', url='https://example.test/partner')))['id']
+    lab = api.add_work('rtl', api.Work(**form(name='合作团队', title='Alpha 联合项目',
+        partnerId=owner, cooperation='project', cooperationIsAI=True, url='https://example.test/joint')))['id']
+    api.add_work('rtl', api.Work(**form(subjectId=lab, title='Beta 实测结果', science='national-project',
+        url='https://example.test/science')))
+    query = lambda word: api.survey(api.Survey(keyword=word, subject=lab))['groups']
+    assert query('alpha')['priority'][0]['sources'][0]['url'].endswith('/joint')
+    beta = query('beta')
+    assert not beta['priority'] and beta['potential'][0]['sources'][0]['url'].endswith('/science')
+    assert all(i['url'].endswith('/science') for i in beta['potential'][0]['issues'])
+    for claim in ('意向合作', 'Plans to build', '合作签约', '撤稿说明', 'Retracted publication'):
+        with pytest.raises(ValueError):
+            api.Work(**form(title=claim, partnerId=owner, cooperation='project', cooperationIsAI=True))
+
+
+def test_partner_is_specific_to_the_current_owner_and_separate_from_ai(local):
+    first, second = [api.add_work('rtl', api.Work(**form(name='承担' + code, url='https://example.test/' + code)))['id']
+                     for code in ('one', 'two')]
+    def assign(owner):
+        api.scope('rtl', api.Scope(topic='rtl', owners=[owner], indicators=['riscv', 'formal', 'testbench']))
+    def peer_work():
+        return next(r for r in api.comparison('rtl')['peers'] if r['id'] == lab)['works'][0]
+    assign(first)
+    lab = api.add_work('rtl', api.Work(**form(name='共同研究单位', title='联合试验',
+        partnerId=first, relation='partner', cooperation='platform', cooperationIsAI=False)))['id']
+    assert peer_work()['relation'] == 'partner' and peer_work()['partnerName'] == '承担one'
+    assert not api.survey(api.Survey(subject=lab))['groups']['priority']
+    assign(second)
+    assert peer_work()['relation'] != 'partner' and not peer_work().get('partnerName')
+    with pytest.raises(HTTPException):
+        api.add_work('rtl', api.Work(**form(subjectId=lab, relation='partner', partnerId=first, cooperation='paper')))
+
+
+def test_legacy_topics_resolve_transitively_and_never_force_ambiguous_names(local):
+    from src import ic_visits
+    _, topics = local
+    history = [*topics, {'id': 'old-a', 'status': 'merged', 'name': '旧标识', 'merged_into': 'old-b'},
+               {'id': 'old-b', 'status': 'merged', 'name': '前身', 'merged_into': 'rtl'},
+               {'id': 'old-c', 'status': 'merged', 'name': '前身', 'merged_into': 'hbm'},
+               {'id': 'cycle1', 'status': 'merged', 'merged_into': 'cycle2'},
+               {'id': 'cycle2', 'status': 'merged', 'merged_into': 'cycle1'}]
+    aliases = ic_visits.direction_routes(history)
+    assert aliases['旧标识'] == aliases['old-a'] == 'rtl'
+    assert not {'前身', 'cycle1', 'cycle2'}.intersection(aliases)
+    api.add_work('rtl', api.Work(**form()))
+    data = ic_judgment.survey({'direction': 'old-a', 'regions': ['上海市']}, topics=history)
+    current = ic_judgment.survey({'direction': 'rtl', 'regions': ['上海']}, topics=history)
+    assert data['groups'] == current['groups'] and any(data['groups'].values())
+
+
+def test_topic_only_cannot_qualify_for_unrelated_task_or_raise_stage(local):
+    topic = 'rtl'
+    task = api.add_task(api.TaskInput(title='材料寿命复测', goal='评估长期工作负载的退化情况', topic=topic,
+                                    criteria=['寿命边界', '独立测试记录', '环境漂移']))['id']
+    original = api.add_work('rtl', api.Work(**form(science='award')))['id']
+    row = api.survey(api.Survey(task=task, subject=original))['groups']['other'][0]
+    assert row['topicOnly'] and not row['matchedIndicators'] and not row['limitedIndicators']
+    assert '专题' in row['reason']
+    assert not any(api.survey(api.Survey(task=task, indicator='criterion-1', subject=original))['groups'].values())
+
+
+def test_subject_updates_and_public_anchors_use_source_identity(local):
+    path, topics = local
+    identity = api.add_work('rtl', api.Work(**form()))['id']
+    api.add_work('rtl', api.Work(**form(subjectId=identity, title='同源勘订', url='https://example.test/public-report#part')))
+    card = api.card(identity)
+    updates = api.subject_updates([identity, 'missing', identity])
+    assert list(updates) == [identity] and len(updates[identity]) == 1
+    assert updates[identity] == card['progress']
+    event = updates[identity][0]
+    assert set(event) == {'key', 'title', 'url', 'date', 'grade', 'level'}
+    api.scope('rtl', api.Scope(topic='rtl', owners=[identity], indicators=['riscv', 'formal', 'testbench']))
+    api.add_work('rtl', api.Work(**form(subjectId=identity, grade='internal', title='私有测试资料',
+        url='https://example.test/internal-report')))
+    api.update_contact(identity, api.Contact(status='contacted', date=date(2026, 12, 1), contact='私有联系人'))
+    assert api.subject_updates([identity]) == updates
+    api.add_work('rtl', api.Work(**form(subjectId=identity, level=4)))
+    upgraded = api.subject_updates([identity])[identity][0]
+    assert upgraded['key'] == event['key'] and upgraded['level'] > event['level']
+    assert '私有' not in str(ic_judgment.topic_progress({**topics[0], 'events': []}, path))
+
+
+def test_public_result_link_and_unreviewed_assessment_do_not_leak_across_topics(local, monkeypatch):
+    from src import ic_result_evidence
+
+    source = {'title': '公开实验记录', 'url': 'https://example.test/material', 'grade': 'B'}
+    work = {'title': '独立工作', 'date': '2026', 'grade': 'B', 'formalTopics': ['rtl'],
+            'reason': '摘要', 'sources': [source], 'evaluation': {},
+            'verifiedAbstract': 'Cost is a critical bottleneck. The benchmarks use two systems. The code is publicly available.'}
+    cards = {'unit': {'results': [work], 'partners': []}}
+    monkeypatch.setattr(ic_judgment, 'evidence_index', lambda *a: (None, cards))
+    rows = list(ic_judgment._local_comparison_evidence({'rtl'}, {'unit': {'collaborationScope': 'unit'}}, [], cards))
+    anchor = rows[0]['progress']
+    assert anchor.startswith('evidence-') and 'https' not in anchor
+    def events(topic, link):
+        record = ic_judgment.topic_progress({'id': topic, 'events': []}, focus=link)
+        return [e for e in record['events'] if e['id'] == anchor]
+    assert not events('hbm', anchor) and not events('rtl', '')
+    assert events('rtl', anchor)[0]['sources'][0]['url'] == source['url']
+    assert not rows[0]['level'] and not rows[0]['evaluation']
+    result = ic_result_evidence.annotated(work)
+    assert len(result['readingAids']) == 3 and not result['evaluation']
+    assert all(r['text'] in work['verifiedAbstract'] for r in result['readingAids'].values())
+    assert not ic_result_evidence.reading_aids({**work, 'grade': 'C'})
+    assert not ic_result_evidence.reading_aids({**work, 'verifiedAbstract': '', 'title': 'A public bottleneck'})
+
+
+def test_handoff_keeps_the_attributed_work_when_a_measurement_has_a_different_url(local, monkeypatch):
+    original = ic_judgment.works
+    report = 'https://example.test/paper'
+    citation = 'https://example.test/supplement/measurements#table-1'
+    team = api.add_work('rtl', api.Work(**form(title='实验报告', url=report, values={})))['id']
+    api.add_work('rtl', api.Work(**form(title='另一项不相干工作', subjectId=team, url=citation, values={})))
+    def with_table(*args, **kwargs):
+        rows = original(*args, **kwargs)
+        for work in rows:
+            if work['url'] == report:
+                work['benchmarks'] = [{'source': {'title': '测量附表', 'url': citation, 'grade': 'B'},
+                    'taskReferences': {'rtl': {'testbench': {'status':'不可直接比较','value':'仅可复用测量方法'}}}}]
+        return rows
+    monkeypatch.setattr(ic_judgment, 'works', with_table)
+    comparison = api.comparison('rtl')
+    item = next(d for d in comparison['decisions'] if d['id'] == 'testbench')
+    offer = next(o for o in item['offers'] if o['id'] == team)
+    assert offer['limited'] and offer['source']['url'] == citation and offer['workUrl'] == report
+    survey = api.survey(api.Survey(task='rtl', indicator='testbench', subject=team))
+    hit = next(row for group in survey['groups'].values() for row in group)
+    assert not hit['matchedIndicators'] and hit['limitedIndicators'] == [item['label']]
+    assert hit['issues'][0]['source']['url'] == citation
+    assert [work['title'] for work in hit['matchedWorks']] == ['实验报告']
+    by_task = api.survey(api.Survey(task='rtl', subject=team))
+    default_hit = next(r for group in by_task['groups'].values() for r in group)
+    assert default_hit['issues'][0]['indicator'] == 'testbench'
+    assert default_hit['issues'][0]['origin'] == '任务指标' and '缺口' not in default_hit['issues'][0]['text']
+
+
+def test_visit_audit_catches_wrong_team_work_citation_and_promotion():
+    from copy import deepcopy
+    from scripts.audit_judgment_visits import check_indicator
+
+    article = {'url': 'https://example.test/article', 'grade': 'B'}
+    table = {'url': 'https://example.test/appendix', 'grade': 'B'}
+    offer = {'id': 'peer', 'status': '不可直接比较', 'limited': True, 'workUrl': article['url'], 'source': table}
+    item = {'id': 'criterion', 'label': '待确认条件', 'offers': [offer]}
+    summary = {'visitCount': 1, 'limitedVisits': 1}
+    row = {'id': 'peer', 'group': 'other', 'topicOnly': False, 'sources': [article],
+           'matchedWorks': [{'sources': [article]}], 'matchedIndicators': [], 'limitedIndicators': [item['label']],
+           'issues': [{'text': '条件如何设置？', 'origin': '任务指标', 'taskId': 'sample',
+                       'indicator': item['id'], 'source': table, 'url': table['url']},
+                      {'text': '如何复现？', 'origin': '代表成果', 'url': article['url']}]}
+    assert not check_indicator('sample', item, summary, {'other': [row]})
+    assert not check_indicator('sample', {**item, 'offers': []}, {'visitCount': 0, 'limitedVisits': 0}, {})
+    assert check_indicator('sample', item, summary, {}) == ['missing_subject']
+    invalid = deepcopy(row)
+    invalid['issues'][0]['taskId'] = 'other-task'
+    invalid['matchedWorks'] = [{'sources': [table]}]
+    invalid['matchedIndicators'] = [item['label']]
+    problems = check_indicator('sample', item, summary, {'other': [invalid, {**row, 'id': 'another'}]})
+    assert set(problems) == {'unexpected_subject', 'wrong_work', 'wrong_indicator_citation', 'reference_promoted'}
+
+
+def test_visit_citations_follow_the_exact_paper_and_not_a_similar_title():
+    from src import ic_visits
+
+    def ref(code):
+        return {'title': '同方向研究', 'url': 'https://doi.org/10.1111/' + code, 'grade': 'B'}
+    def paper(code):
+        return {'grade': 'B', 'venue': 'JSSC', 'sources': [ref(code)]}
+    t = {'id': 'emerging', 'status': 'active', 'events': [{'sources': [{**ref('first'), 'id': 'new'}]}]}
+    events = ic_visits.topic_sources([t], {})
+    assert ic_visits.cited_topics(paper('first#fig2'), events) == {'emerging'}
+    assert not ic_visits.cited_topics(paper('other'), events)
+    people = [{'id': k, 'name': '同名作者'} for k in ('a', 'b', 'c')]
+    evidence = {'a': {'results': [paper('other')]}, 'b': {'results': [paper('first')]},
+                'c': {'results': [{**paper('first'), 'grade': 'internal'}]}}
+    keys = ic_judgment.ic_topic_scope.source_keys(ref('first')['url'])
+    assert [p['id'] for p in ic_visits.authors_for(keys, people, evidence, '', {})] == ['b']
+    assert not ic_visits.authors_for(keys, people, evidence, 'material', {'a'})
+    indexed = {'new': {'assignments': [{'id':'general'}]}}
+    empty = ic_visits.empty_topic(t, {'general':'大方向'}, indexed, {}, {}, set(), set())
+    assert '未关联' in empty['reason'] and empty['alternatives'][0]['id'] == 'general'
+    assert '国内' in ic_visits.empty_topic(t, {}, indexed, {}, {'new': {'a'}}, set(), set())['reason']
+
+
+def test_science_project_requires_attribution_role_and_a_known_start():
+    from src import ic_visits
+    project = {'title': '多层封装平台', 'source': 'https://example.test/funds', 'authority': 'official',
+               'role': '项目负责人', 'proof': '可核验的资助记录', 'period': '2024年3月至2027年9月', 'sponsor': '国家自然科学基金'}
+    def works(**options):
+        return list(ic_visits.project_works({'publicProfile': {'projects': [{**project, **options}]}}))
+    for key in ({'role':'校友'}, {'proof':''}, {'source':'file:///local'}, {'authority':'unknown'}):
+        assert not works(**key)
+    assert works()[0]['date'] == '2024-03'
+    def tier(**kw):
+        return ic_visits.qualify({}, [], works(**kw), set(), date(2026, 12, 24), False)[0]
+    assert tier() == 'potential'
+    assert tier(sponsor='省级科研基金') == tier(authority='corroborated') == tier(period='截至 2026') == 'other'
+    assert tier(period='2021-03 至 2026-03') == tier(period='2028-01') == 'other'
+    assert ic_visits.recent({'date':'2023-12-24'}, date(2026,12,24))
+    assert not ic_visits.recent({'date':'2023-12-23'}, date(2026,12,24))
+
+
+def test_preprint_is_a_lead_until_an_independent_publication_or_project_is_confirmed():
+    from src import ic_visits
+    url = 'https://arxiv.org/abs/2501.12345'
+    proof = {'title': 'Joint research', 'url': url, 'grade': 'B', 'date': '2025-04-01',
+             'studyId': 'arxiv:2501.12345', 'topics': ['scope']}
+    work = {'title': proof['title'], 'grade': 'B', 'sources': [proof], 'date': proof['date'], 'visitStudy': proof['studyId']}
+    partner = {'form':'联合公开预印本', 'topic':'scope','ai':True,'sources':[proof], 'name':'联合团队'}
+    def qualify(partners, works):
+        return ic_visits.qualify({}, partners, works, {'scope'}, date(2026,12,24), True)
+    assert qualify([partner], [work])[0] == 'other'
+    assert qualify([{**partner, 'form':'联合发表论文'}], [work])[0] == 'other'
+    project = {'title':'共同项目记录', 'url':'https://example.test/grant', 'grade':'A', 'date':'2025-05-01'}
+    published = {**partner, 'form':'联合承担项目', 'sources':[project]}
+    tier, _, sources = qualify([partner, published], [work, {**project, 'sources':[project]}])
+    assert tier == 'priority' and sources == [project]
+
+
+def test_visit_order_prefers_source_quality_then_source_date():
+    from src import ic_visits
+    def key(grade, when, latest=''):
+        return ic_visits.visit_order({'latest':latest, 'sources':[{'grade':grade, 'date':when}]}, 'potential')
+    assert key('A','2025') > key('B','2026') > key('C','2026')
+    assert key('B','2025-05') > key('B','2025-04', '2026')
+    assert ic_visits.agenda([{'text':'确定吗？','url':'https://example.test/one'},
+                             {'text':'确定吗?','url':'https://example.test/duplicate'},
+                             {'text':'虚构出处','url':'javascript:alert(1)'}]) == [
+                                {'text':'确定吗？','url':'https://example.test/one'}]
+
+
 def test_survey_grouping_source_requirements_and_name_confirmation(local):
     subject = api.add_work('rtl', api.Work(**form(science='national-project')))['id']
     other = api.add_work('rtl', api.Work(**form(
-        name='合作团队', title='已核对联合项目', partnerId=subject, cooperation='project',
+        name='合作团队', title='已核对联合项目', partnerId=subject, cooperation='project', cooperationIsAI=True,
     )))['id']
     groups = api.survey(api.Survey(direction='rtl', regions=['上海']))['groups']
     assert {item['id'] for item in groups['priority']} == {subject, other}
@@ -567,10 +836,9 @@ def test_task_survey_matches_specific_authors_and_task_evidence(local):
     active = {item['label'] for item in result['options']['indicators']}
     assert result['options']['taskGoal'] == api.comparison('hbm')['task']['question']
     for group in result['groups'].values():
-        order = []
         for row in group:
             assert set(row['matchedIndicators'] + row['limitedIndicators']) <= active
-            order.append(2 if row['matchedIndicators'] else 1 if row['limitedIndicators'] else 0)
+        order = [ic_judgment.ic_visits.visit_order(row, row['group']) for row in group]
         assert order == sorted(order, reverse=True)
     matches = [row for group in result['groups'].values() for row in group]
     assert {'孙广宇', '杨建磊', '翟建旺'} <= {row['name'] for row in matches}

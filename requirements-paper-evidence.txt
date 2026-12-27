@@ -1,0 +1,2 @@
+# Optional batch PDF reader. The web process can read the index without PDFium.
+pypdfium2>=5.5,<6

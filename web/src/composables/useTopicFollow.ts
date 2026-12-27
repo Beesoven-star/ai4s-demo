@@ -10,8 +10,12 @@ export function unreadTopicEvents(events: TechnologyEvent[], seen: string[] | nu
   return seen === null ? [] : events.filter(event => progressKeys(event).some(key => !read.has(key)))
 }
 
+export function followStoragePrefix(kind: 'topic' | 'subject') {
+  return 'ai4s:' + new URL(import.meta.env.BASE_URL, location.href).pathname + ':' + kind + '-follow:v1:'
+}
+
 function storagePrefix() {
-  return `ai4s:${new URL(import.meta.env.BASE_URL, location.href).pathname}:topic-follow:v1:`
+  return followStoragePrefix('topic')
 }
 
 export function followedTopicIds() {

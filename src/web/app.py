@@ -81,6 +81,7 @@ def create_app() -> FastAPI:
         workers = []
         if is_ic:
             from src import ic_topic_scope, research_subjects, task_matching, ic_planning_updates
+            from src.work_sync import AcquisitionWorker
             pilot = task_matching.load_pilot()
             task_matching.install_subjects(pilot)
             research_subjects.install_bibliography()
@@ -96,6 +97,7 @@ def create_app() -> FastAPI:
             service.on_finished = observation_worker.after_collection
             workers = [
                 observation_worker,
+                AcquisitionWorker(),
                 ReadingWorker(service.db_path, ic_paper_analysis.process_next),
                 ReadingWorker(service.db_path, ic_news_analysis.process_next, service.config_path),
                 ReadingWorker(service.db_path, ic_topic_evaluation.process_next, interval=45),

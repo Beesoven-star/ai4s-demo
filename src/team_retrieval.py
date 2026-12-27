@@ -12,7 +12,7 @@ import re
 from urllib.parse import urlsplit
 
 from src import ic_judgment as store, ic_topic_scope
-from src import judgment_team_terms as terms, team_local_rank as local
+from src import judgment_selection, judgment_team_terms as terms, team_local_rank as local, team_haystack
 
 
 @dataclass
@@ -59,7 +59,7 @@ def corpus(records, profiles, catalog, indexed):
         if paper.get('kind') != 'paper' or not title or not _safe(url):
             continue
         # An internal note, summary or a citation in the bibliography is never an excerpt.
-        text = (paper.get('evidence_text') or '') if paper.get('source_excerpt') else ''
+        text = ic_topic_scope.public_abstract(paper)
         doc = docs.setdefault(_key(url, title), Document(title, url, paper=True))
         if len(text) > len(doc.abstract):
             doc.abstract = text
@@ -344,6 +344,8 @@ def _background(docs, scores, catalog):
                 pid = author['id']
                 if catalog[pid]['collaborationScope'] != 'person' or not author.get('attributed'):
                     continue
+                if 'sameWorkTeams' in author and (identity, team['url']) not in author['sameWorkTeams']:
+                    continue
                 prior = best(projects.get(pid, ()))
                 if prior is not None:
                     support.append({**reference(prior), 'kind': 'authorProject', 'name': author['name']})
@@ -421,7 +423,7 @@ def _score_once(docs, request):
     return [votes[i] for i in pointers], unique, votes
 
 
-def retrieve(records, profiles, catalog, indexed, request, topic):
+def retrieve(records, profiles, catalog, indexed, request, topic, *, passages=None):
     docs = corpus(records, profiles, catalog, indexed)
     scores, unique, votes = _score_once(docs, request)
     boost, context, leads = _background(docs, scores, catalog)
@@ -431,21 +433,24 @@ def retrieve(records, profiles, catalog, indexed, request, topic):
             key = team['id'], team['url']
             weights[key] = score['score'] + boost.get(key, 0) + .01 * (topic in team['topics'])
 
-    def sort_key(row):
+    def relevance(row):
         key = row['id'], row['url']
-        return (-int(row['registered']), -int(row['origin']), -weights.get(key, 0),
-                -int(row['paperGroup']), *key)
+        return (-weights.get(key, 0), -int(row['paperGroup']), *key)
 
-    # The work order is the only output affecting the provider. Auxiliary
-    # evidence is displayed locally and kept out of the paid request.
-    ranked = sorted(records, key=sort_key)
+    # Compare the same work bindings, then apply the unchanged registration
+    # policy. Neither document ranker can confer ownership or evidence status.
+    embedding = any(s['dense'] is not None for s in votes)
+    primary = [(r['id'], r['url']) for r in sorted(records, key=relevance)]
+    order, channel = team_haystack.supplement(unique, request, primary, embedding=embedding, passages=passages)
+    ranks = {key: place for place, key in enumerate(order)}
+    ranked = sorted(records, key=lambda r: (not r['registered'], not r['origin'], ranks[r['id'], r['url']]))
     info = {
         'papers': sum(d.paper for d in docs), 'documents': len(unique),
         'people': len({r['id'] for r in profiles if catalog[r['id']]['collaborationScope'] == 'person'}),
         'institutions': len({r['id'] for r in [*profiles, *records]
                              if catalog[r['id']]['collaborationScope'] in ('parent', 'unit', 'institution')}),
         'projects': sum(d.project is not None for d in unique),
-        'embedding': any(s['dense'] is not None for s in votes),
+        'embedding': embedding, 'haystack': channel,
         'reranked': sum(s['cross'] is not None for s in votes),
         'leads': leads,
     }
@@ -465,11 +470,15 @@ _CREDIT = re.compile(r'署名|共同作者|发表于|作者单位|官网列出')
 _BOUNDARY = re.compile(r'不支持|仅限|未能|尚未|不能|无法|仅在|does not|do not|cannot|only when|limited to', re.I)
 
 
-def screen_facts(facts, request):
+def needs_shortening(facts):
+    return len(facts) > 6 and sum(len(s) for s in facts.values()) > 560
+
+
+def screen_facts(facts, request, evidence=(), *, limit=6):
     """Only the repeated first-pass input is shortened. Keep exact source IDs,
     operational sentences and explicit limitations. Review/audit use full rows.
     """
-    if len(facts) <= 6 or sum(len(s) for s in facts.values()) <= 560:
+    if len(facts) <= limit or (limit == 6 and not needs_shortening(facts)):
         return facts
     query = _lexical(terms.task_text(request))[0]
     checks = _questions(request)[3]
@@ -479,9 +488,13 @@ def screen_facts(facts, request):
         shared = _lexical(text)[0].keys() & query.keys()
         technical = sum(w.startswith('@') for w in shared)
         operation = any(re.search(c[3], text, re.I) for c in checks)
+        result = bool(re.search(r'实测|结果表明|测得|报告了|提升了|降低了|下降了|'
+                                r'\b(?:achiev\w*|measured|results? (?:show|indicate)|reduced|observed)\b', text, re.I))
         evidence = (4 * bool(_ACTION.search(text)) + 4 * operation + min(4, technical)
+                    + 3 * result + 2 * (result and bool(re.search(r'\d', text)))
                     + min(3, len(shared)) - 5 * bool(_CREDIT.search(text)))
         return (-int(bool(_BOUNDARY.search(text))), -evidence, int(key))
 
-    chosen = sorted(facts, key=importance)[:6]
+    chosen = judgment_selection.passages(sorted(facts, key=importance), evidence, limit,
+                                          pinned=[k for k in facts if _BOUNDARY.search(facts[k])])
     return {key: value for key, value in facts.items() if key in chosen}

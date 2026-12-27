@@ -1,0 +1,69 @@
+{
+  "malteos/scincl": {
+    "revision": "ebc5348d184ba2fc9beee69b4e394263fce57b2e",
+    "files": {
+      "config.json": {
+        "size": 596,
+        "git_blob": "3af991a41c4487a3d683655be7dbb2803d8104d4"
+      },
+      "model.safetensors": {
+        "size": 439700404,
+        "sha256": "d65da219f67f051fdd065bfec666285c136e23002787603b2565e467bfed3c68"
+      },
+      "special_tokens_map.json": {
+        "size": 112,
+        "git_blob": "e7b0375001f109a6b8873d756ad4f7bbb15fbaa5"
+      },
+      "tokenizer_config.json": {
+        "size": 327,
+        "git_blob": "ceaa319a5cba524d332cf0d19bd06325d8748af8"
+      },
+      "vocab.txt": {
+        "size": 226841,
+        "git_blob": "9c7b764e94bf80beca907b75c9a87a4c465c6905"
+      }
+    }
+  },
+  "allenai/specter2_aug2023refresh": {
+    "revision": "fb592d9375e91b996957c81824b30d32250c1a72",
+    "files": {
+      "adapter_config.json": {
+        "size": 1013,
+        "git_blob": "e38b0eee1f232f680ae995baeaa9be8b04f85f22"
+      },
+      "pytorch_adapter.bin": {
+        "size": 3594533,
+        "sha256": "1a05b0bf9202cf48240617f7f5703cf3e69630cd8555c5c380691cead18f080e"
+      }
+    }
+  },
+  "allenai/specter2_aug2023refresh_base": {
+    "revision": "084e9624d354a1cbc464ef6cc1e3646d236b95d9",
+    "files": {
+      "config.json": {
+        "size": 736,
+        "git_blob": "b7ffcb8988154d916abe18cecb97b5ac27ddd6bd"
+      },
+      "pytorch_model.bin": {
+        "size": 439742253,
+        "sha256": "dcc6b1cdb4545ab794c3d683a0a3e3b467fd740883781d419074434d6b23361a"
+      },
+      "special_tokens_map.json": {
+        "size": 125,
+        "git_blob": "a8b3208c2884c4efb86e49300fdd3dc877220cdf"
+      },
+      "tokenizer.json": {
+        "size": 716830,
+        "git_blob": "e10b7477b7e9cdd39f0758d280ace492674a986c"
+      },
+      "tokenizer_config.json": {
+        "size": 394,
+        "git_blob": "42046bd361a033a24264dc41de1fe6cafd68072f"
+      },
+      "vocab.txt": {
+        "size": 227845,
+        "git_blob": "8a2c6673dbaca55493a7449f60f0bf6c18a7e107"
+      }
+    }
+  }
+}

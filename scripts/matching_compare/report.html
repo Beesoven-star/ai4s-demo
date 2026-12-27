@@ -1,0 +1,120 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>任务匹配对照报告｜AI4S 科研信息工作台</title>
+<style>
+*{box-sizing:border-box}html{color-scheme:light}body{--ink:#17364a;--muted:#4d6573;--paper:#f3f5f4;--a:#11685f;--light:#dfece7;--accent:#a95226;--line:#d4dfdf;margin:0;color:var(--ink);background:var(--paper);font:15px/1.65 "Microsoft YaHei","PingFang SC",system-ui,sans-serif;font-variant-numeric:tabular-nums}a{color:#15668e;overflow-wrap:anywhere;text-underline-offset:.2em}h1,h2,h3,h4,p{margin:0}p+p{margin-top:8px}h1{font-size:clamp(26px,3.1vw,41px);line-height:1.32;letter-spacing:.01em}h2{font-size:22px;margin-bottom:6px}h3{font-size:17px}h4{font-size:15px}small,.sub,.legend{color:var(--muted);font-size:13px}.sub{font-size:14px}main,.top{width:min(1176px,94vw);margin:0 auto}header{background:#14384a;color:#fff;border-bottom:5px solid #b0d6cb}.top{padding:22px 4px 30px}.brand{font-size:13px;letter-spacing:.1em;color:#c4e5e5;display:flex;justify-content:space-between;margin-bottom:15px;gap:9px;flex-wrap:wrap}.top p{font-size:16px;max-width:945px;margin-top:12px;color:#e7f4f6}.facts{display:flex;align-items:center;gap:9px 26px;flex-wrap:wrap;margin-top:14px}.facts b{font-size:22px;font-weight:600;padding-right:5px}.facts span{font-size:14px;color:#f5fbfb}main{margin-bottom:50px}section,.box{background:white;border:1px solid var(--line);border-radius:13px;margin-top:18px;padding:22px 26px}.barhead,.tools,.line,.task{display:flex;gap:12px;flex-wrap:wrap;align-items:center;justify-content:space-between}.choice{display:flex;align-items:center;gap:6px;flex-wrap:wrap}select,button,input{font:inherit;border:1px solid #a9c2c5;border-radius:6px;background:white;color:var(--ink);padding:6px 10px;max-width:100%}select{font-size:14px;max-width:min(310px,100%)}button,summary{cursor:pointer}button:hover,summary:hover{color:var(--a)}:focus-visible{outline:2px solid #ce6833;outline-offset:3px}.scroll{overflow:auto}table{border-collapse:collapse;width:100%;font-size:14px;margin:13px 0 5px;line-height:1.55;min-width:680px}td,th{text-align:right;padding:10px 9px;border-bottom:1px solid #e2e8ea}td:first-child,th:first-child{text-align:left}th{font-size:13px;white-space:nowrap;font-weight:600;background:#ecf1f2;color:#3f5664}td:first-child{font-weight:600}.bar{background:#e6efed;border-radius:2px;height:9px;min-width:82px}.bar b{display:block;height:100%;border-radius:2px;background:var(--a)}.barcol{width:21%}td.num{font-size:19px;min-width:47px;font-weight:650;color:var(--a)}.call{border-left:3px solid #c8854c;background:#fcf6ee;padding:12px 15px;margin-top:16px;color:#633b22}.tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:12px}.tiles article{padding:14px 15px;background:#f3f6f7;border-radius:8px}.tiles h3{font-size:16px;margin-bottom:6px;color:var(--a)}.tiles article p,.card p{font-size:14px}.tools{margin:14px 0}.tools label{display:flex;gap:7px;align-items:center;min-width:0}.tools label span{white-space:nowrap}.task{margin-top:17px;padding:12px 14px;background:#eaf0f0;border-top:2px solid #c5d6d5}.task h3{max-width:85%;line-height:1.6}.task p{width:100%}.metric{border-bottom:1px solid var(--line)}summary{padding:14px 3px;overflow-wrap:anywhere;font-weight:600}summary::marker{color:var(--a)}.metric>summary{display:grid;grid-template-columns:28px minmax(0,1fr) 118px repeat(3,74px) 17px;column-gap:6px;align-items:center;list-style:none;font-weight:500}.metric>summary::-webkit-details-marker{display:none}.metric>summary:after{content:"＋";text-align:right;color:var(--a);font-size:17px}.metric[open]>summary:after{content:"−"}.metric[open]>summary{font-weight:600}.metric[open]{background:#fcfdfd}.rank{text-align:center;font-weight:650;font-size:16px}.yes{color:var(--a)}.no,.nil{color:#677985;font-weight:400}.tag{font-size:12px;text-align:center;padding:3px 5px;border-radius:4px;background:#ebeff1;color:#485d6a}.tag.peer{background:#d6eee5;color:#0c594c}.tag.weak{background:#f8ead9;color:#8d481c}.tag.bound{background:#e4eef4;color:#204b68}.cols{display:grid;grid-template-columns:28px 1fr 118px repeat(3,74px) 17px;gap:6px;padding:7px 3px;color:var(--muted);font-size:12px;text-align:center;border-bottom:1px solid var(--line)}.cols span:nth-child(2){text-align:left}.detail{padding:0 12px 17px}.detail .explain{padding:10px 13px;background:#eef6f3;border-left:3px solid var(--a);margin:9px 0}.detail ul{margin:7px 0 11px 20px;padding:0}.detail li{margin:5px 0;font-size:14px}.card{border-top:1px solid var(--line);padding:9px 0;font-size:13px;overflow-wrap:anywhere}.card a{display:block;margin-top:4px;font-size:13px}.card em{font-size:12px;color:var(--a);font-style:normal;font-weight:bold}.detail summary{padding:8px 0;font-size:14px}.mini{display:none}.numid{color:#668390;font-size:13px}.legend{margin:8px 0}.append{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:12px}.example{border-top:2px solid #bed6d2;padding:10px 0}.example h3{font-size:15px}.example p{font-size:14px;margin:5px 0}.append .ranklist{font-size:13px;color:#3b5d67}.last{margin-top:15px;padding:0 4px;font-size:12px;color:var(--muted);overflow-wrap:anywhere}.smallgap{margin-top:8px}.detailsWrap>summary{padding:6px 0}.info{max-width:95ch}.report{color:var(--a);font-weight:600}.button-link{background:none;border:0;font-size:14px;color:var(--a);padding:0 6px}.toplink{color:white}.space{height:6px}
+@media(max-width:840px){section,.box{padding:14px}.tiles,.append{grid-template-columns:1fr}.task h3{max-width:100%}.metric>summary{grid-template-columns:25px minmax(0,1fr) 16px;row-gap:6px;column-gap:4px}.metric>summary:after{grid-row:1;grid-column:3}.metric .tag{grid-column:2;justify-self:start}.metric>summary>.rank{display:none}.mini{display:block;color:var(--muted);grid-column:2;font-size:13px}.cols{display:none}.detail{padding:0 4px 14px}h2{font-size:19px}.tools label{width:100%}.tools select{flex:1;width:75%}.tiles{gap:8px}.facts{gap:6px 15px}.facts b{font-size:18px}.top p{font-size:15px}.top{padding-bottom:20px}}
+@media print{body{background:white;font-size:11pt}.top,main{width:100%}header{color:#122e40;background:white}.brand,.top p,.facts span{color:#122e40}section{break-inside:auto;border:0;margin:0;padding:12px 0}.tools,.choice,button{display:none}.metric{break-inside:avoid}.tiles article,.example,table{break-inside:avoid}.scroll{overflow:visible}a{color:#204b68}table{min-width:auto;font-size:9pt}th{font-size:9pt}}
+</style>
+<header><div class="top"><div class="brand"><span>AI4S 科研信息工作台　/　离线实验</span><span id="run"></span></div><h1>更换检索引擎，能多找到合适的队伍吗？</h1><p id="lead"></p><div class="facts" id="facts"></div></div></header>
+<main>
+<section><div class="barhead"><h2>按指标查找队伍</h2><div class="choice"><label for="limit">每项查看</label><select id="limit"><option value="1">前 1 支</option><option value="3">前 3 支</option><option value="5" selected>前 5 支</option><option value="10">前 10 支</option></select><label><input id="more" type="checkbox"> 全部配置</label></div></div>
+<p class="sub" id="what"></p><div class="scroll" id="results"></div><p id="guide" class="legend"></p><div class="call" id="control"></div></section>
+<section><h2>哪些环节值得替换</h2><div class="tiles" id="decisions"></div>
+<details class="detailsWrap smallgap"><summary>分开看整任务选材与逐项检索</summary><div class="scroll" id="stages"></div><div class="sub" id="explain"></div></details>
+<details class="detailsWrap"><summary>排除历史标记、查询扩展等因素后的变化</summary><div id="sensitivity"></div></details>
+<details id="fusedWrap" class="detailsWrap"><summary>保持名额不变，合并排序能多找回几项？</summary><div id="fusion"></div></details>
+<details id="speedWrap" class="detailsWrap"><summary>单独替换向量检索的耗时</summary><div id="speed"></div></details></section>
+<section><h2>逐项核对</h2><p class="sub">展开指标可查看各方法的前五支队伍、候选成果、引用材料、具体缺口和调研问题。</p><div class="tools"><label><span>任务</span><select id="filter"><option value="">全部任务</option></select></label>
+<label><span>查看排名</span><select id="target"><option value="lead">调研线索</option><option value="direct">直接依据</option><option value="peer">可对照队伍</option><option value="sourceRank">全库参考材料</option></select></label><label><input type="checkbox" id="gaps"> 只看缺少直接依据的指标</label></div>
+<p class="legend" id="key"></p><div id="rows"></div></section>
+<section id="extra"><h2>值得再问的成果</h2><p class="sub">以下为读过原始材料后补充的调研建议。未纳入历史调研命中统计，也未回填算法。作者署名和平台相似都需核对实际分工。</p><div class="append" id="examples"></div></section>
+<section><h2>怎样理解这次结果</h2><div id="limits" class="info"></div></section><div class="last" id="finger"></div>
+</main>
+<script type="application/json" id="payload">__MATCH_DATA__</script>
+<script>
+'use strict';
+const $=id=>document.getElementById(id), d=JSON.parse($('payload').textContent), p=d.primary,A=d.available,F=d.forensic,T=d.totals,R=d.report;
+const esc=x=>String(x??'').replace(/[&<>"']/g,s=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[s]));
+function link(x,label){return /^https?:\/\//i.test(x.url)?'<a target="_blank" rel="noreferrer noopener" href="'+esc(x.url)+'">'+esc(label||x.title)+'</a>':esc(label||x.title)}
+const fraction=(n,a)=>a?n+' / '+a:'—';
+const count=(n,z)=>'<span><b>'+n+'</b>'+z+'</span>', num=x=>x==null?'—':x, rname={current:'现有',expertise:'Expertise',haystack:'Haystack'}, bg=(x,y)=>'<div class="bar"><b style="width:'+((x/Math.max(y,1))*100)+'%"></b></div>';
+const cells=(v,tag='td')=>'<tr>'+v.map(x=>'<'+tag+'>'+x+'</'+tag+'>').join('')+'</tr>', table=(h,b)=>'<table><thead>'+cells(h,'th')+'</thead><tbody>'+b+'</tbody></table>';
+const rowtext=x=>x.note?.short||x.label, lookup=id=>d.candidates[id], percent=(a,b)=>(a*100/Math.max(b,1)).toFixed(1)+'%';
+$('run').textContent='快照 '+d.snapshot.slice(0,10)+'　/　'+d.queries+' 次查询';
+$('lead').textContent=R.lead||'同一批任务、同一份资料库。分别检查检索排名与证据核验后的选材结果。';
+const sizes=[...new Set(d.tasks.map(t=>t.documents))].map(n=>n.toLocaleString()).join(' / ');
+$('facts').innerHTML=count(d.tasks.length,'个任务')+count(d.rows.length,'项指标')+count(sizes,'份去重材料')+count(A.offer_pairs,'项有调研线索')+count(A.direct,'项有直接依据')+count(A.peer,'项可独立对照');
+$('what').textContent='每支国内队伍只看排名最高的一项成果。只有队伍和成果都与该指标的既有记录相符才计入，每项指标最多计一次。';
+function render(){
+ const k=+$('limit').value, names=$('more').checked?Object.keys(T):p;
+ let body='';
+ for(const n of names){
+ const x=T[n].metrics['raw'+k], sel=T[n].metrics.reading;
+ body+='<tr><td>'+esc(T[n].label)+'</td><td class="barcol">'+bg(x.offer_pairs,A.offer_pairs)+'</td><td class="num">'+(A.offer_pairs?x.offer_pairs+'<small> / '+A.offer_pairs+'</small>':'—')+'</td><td>'+fraction(x.direct,A.direct)+'</td><td>'+fraction(x.peer,A.peer)+'</td><td>'+fraction(sel.offer_pairs,A.offer_pairs)+'</td></tr>'
+ }
+ $('results').innerHTML='<table><thead>'+cells(['检索方案','','调研线索','直接依据','可对照队伍','整任务精读线索'],'th')+'</thead><tbody>'+body+'</tbody></table>';
+ $('guide').textContent='前三个计数取逐指标前 '+k+' 支队伍，分母是有相应历史记录的指标数。最右列改用整任务查询，并加入登记优先、保留证据和去重规则。各列不可相加。';
+}
+$('more').onchange=render;$('limit').onchange=render;render();
+const C=d.controls;
+if(C){const c=C.results, span=o=>o.lo===o.hi?o.lo:o.lo+' 至 '+o.hi;
+$('control').innerHTML='<b>打乱顺序还能保留多少依据？</b>　'+C.n+' 次随机排序，每项任务取前十条国内成果，平均找回 '+c.raw.offer_pairs.mean.toFixed(2)+' 项历史线索。应用同一套保留规则后，精读材料覆盖 '+span(c.reading.offer_pairs)+' 项线索、'+span(c.reading.direct)+' 项直接依据和 '+span(c.reading.peer)+' 项可对照指标。最终覆盖数会掩盖排序差异。';
+}else{$('control').hidden=true}
+const defaults=[['向量检索','仅更换 Haystack 向量接口后，有 '+T.hs_dense.same10+' / '+d.queries+' 次查询的前十条顺序一致。'],['关键词检索','单换关键词分数后，有 '+T.hs_keyword.sameSets+' / '+d.tasks.length+' 份选材集合保持一致。'],['队伍归属','工作台保留了 '+A.direct+' 项直接依据。其中有 '+A.peer+' 项能独立对照。请结合指标逐项查看。']];
+$('decisions').innerHTML=(R.actions||defaults).map(([h,t])=>'<article><h3>'+esc(h)+'</h3><p>'+esc(t)+'</p></article>').join('');
+$('stages').innerHTML=table(['配置','逐项前 3 支','逐项前 5 支','整任务前 10 条','精读后线索','清单内容相同的任务'],Object.values(T).map(t=>{const m=t.metrics;return cells([esc(t.label),m.raw3.offer_pairs,m.raw5.offer_pairs,m.full_works10.offer_pairs,m.reading.offer_pairs,t.sameSets+' / '+d.tasks.length])}).join(''));
+$('explain').textContent='表中计数均为找回已知调研线索的指标数。整任务前十条按国内成果取，允许同一队伍的不同成果。最后一列比较国内及其他参考资料的完整精读集合。'+(R.budget||'');
+const S=d.sensitivity, sn={no_flags:'关闭登记和来源标记',or_expanded:'OpenReview 使用相同扩展查询',hs_both:'同时更换 Haystack 两路检索'};
+if(S){$('sensitivity').innerHTML='<div class="scroll">'+table(['附加检查','前 1 支找回','前 3 支找回','前 5 支找回','前 10 条顺序相同'],Object.entries(S).map(([n,z])=>cells([sn[n],z.values.raw1.offer_pairs,z.values.raw3.offer_pairs,z.values.raw5.offer_pairs,z.unchanged.top10+' / '+d.queries])).join(''))+'</div><p class="sub">以上保留工作台其余步骤。最后一列按完整候选顺序比较前十条，涵盖国内和境外材料。相同覆盖数不代表推荐顺序相同。关闭标记后，语料内仍保留公开事实和历史摘要。</p>'}
+else{$('sensitivity').closest('details').hidden=true}
+const extraCounts=Object.values(d.checks.fusion||{}),runs=d.checks.timings||[];
+$('fusedWrap').hidden=!extraCounts.length;
+if(extraCounts.length){
+ const b=T.current.metrics, all=[{label:'现有算法',values:{raw3:b.raw3,raw5:b.raw5,full10:b.full_works10}}, ...extraCounts];
+ $('fusion').innerHTML='<div class="scroll">'+table(['合并方案','前 3 线索','前 5 线索','前 5 依据','前 5 对照','整任务前 10 线索'],all.map(r=>{const a=r.values;return cells([esc(r.label),a.raw3.offer_pairs,a.raw5.offer_pairs,a.raw5.direct,a.raw5.peer,a.full10.offer_pairs])}).join(''))+'</div><p class="sub">附加探索。将不同引擎的完整队伍与成果排序交给 Haystack 等权倒数排名融合，再按同样规则取前几支队伍或前十条国内成果。未增加名额，也未按指标调权。'+esc(R.fusion||'')+'</p>'
+}
+$('speedWrap').hidden=!runs.length;
+if(runs.length){
+ const kinds={workbench:'工作台现有向量检索',haystack:'Haystack 内存向量检索',matrix:'预存向量矩阵实验'};
+ const z=runs[0], fmt=x=>x.toFixed(1);
+ $('speed').innerHTML='<div class="scroll">'+table(['返回全库分数','中位耗时（毫秒）','第 90 百分位（毫秒）'],Object.entries(kinds).map(([k,label])=>cells([label,...['median','p90'].map(stat=>runs.map(r=>fmt(r.summary_ms[k][stat])).join(' / '))])).join(''))+'</div><p class="sub">本机 CPU 实测。'+(runs.length>1?'斜线依次分隔各轮测量。':'')+'每轮对 '+z.n+' 个查询预热后各重复 '+z.repeats+' 次，轮换执行次序。三者使用相同的 E5 查询缓存和文档向量。工作台从 SQLite 取出文档向量，Haystack 使用预建内存索引，矩阵实验预先载入同一组文档向量。只计向量检索及输出全部分数所需时间，不含首次编码、建库、重排与核验。结果不代表端到端耗时或其他向量库性能。</p>'
+}
+const which={lead:'对应既有调研线索的队伍及成果',direct:'对应直接依据的队伍及成果',peer:'有明确对照资格的队伍及对应成果',sourceRank:'现有参照中任一引用材料在全库的排名'};
+const status=row=>row.peer.length?['peer','可独立对照']:row.direct.length?['weak','仅有直接依据']:row.offer_pairs.length?['bound','调研线索']:row.ranks.current.sourceRank?['','仅有参考材料']:['','缺少对应记录'];
+function badge(r){const [cls,txt]=status(r);return '<span class="tag '+cls+'">'+txt+'</span>'}
+function rank(x){return '<span class="rank '+(x&&x<=5?'yes':'no')+'">'+num(x)+'</span>'}
+function card(id,r,j){let item=lookup(id),label=r.peer.includes(id)?'可独立对照':r.direct.includes(id)?'有直接依据':r.offer_pairs.includes(id)?'有调研线索':item.paperGroup?'作者组，分工待核':'未记为该项依据';return '<div class="card"><b>'+(j+1)+'. '+esc(item.name)+'</b>　<em>'+label+'</em>'+link(item)+'</div>'}
+function inner(r){
+ let s='<div class="detail">'+(r.note&&r.label!==r.note.short?'<p><b>原指标</b>　'+esc(r.label)+'</p>':'');
+ if(r.conditions.length)s+='<p class="sub">继承条件　'+esc(r.conditions.join('，'))+'</p>';
+ if(r.note)s+='<div class="explain"><p>'+esc(r.note.reason)+'</p><p><b>建议追问</b>　'+esc(r.note.ask)+'</p><p class="sub">核对材料　'+link(r.note.source)+'</p></div>';
+ else s+='<p>'+esc(r.ask)+'</p>';
+ if(r.evidence.length)s+='<h4>直接依据的归属</h4><ul>'+r.evidence.map(y=>'<li><b>'+esc(lookup(y.rid).name)+'</b>　'+(y.kind==='record'?'引用原文':'已核对定性摘要')+'，'+(y.peer?'可独立对照':y.attribution?'仅核实署名':'对照资格待核')+(y.assigned?'，已是任务责任方':'')+'。'+link(y,'原始来源')+'</li>').join('')+'</ul>';
+ if(r.offer_pairs.length)s+='<p><b>历史调研线索</b>　'+r.offer_pairs.map(k=>link(lookup(k),lookup(k).name)).join('、')+'</p>';
+ const q=r.ranks;
+ s+='<div class="scroll">'+table(['方案','线索排名','依据排名','对照排名','全库参考排名','整任务成果排名'],[...p,'haystack_domain','expertise_mt'].map(n=>cells([esc(T[n].label),...['lead','direct','peer','sourceRank','full'].map(k=>num(q[n][k]))])).join(''))+'</div>';
+ s+='<p class="legend">整任务成果排名按该任务的国内成果排序，取首次出现的已知调研线索。全库排名包括未关联队伍的论文、个人主页资料及境外参考。</p>';
+ s+='<details><summary>三种方案的前五支队伍及对应成果</summary><div class="tiles">'+p.map(n=>'<article><h4>'+esc(T[n].label)+'</h4>'+q[n].top.map((id,i)=>card(id,r,i)).join('')+'</article>').join('')+'</div></details>';
+ return s+'</div>'
+}
+function showRows(){
+ let filter=$('filter').value, k=$('target').value, out='', numrows=0;
+ $('key').textContent='数字表示首次命中的名次，越小越靠前。当前查看'+which[k]+'。横线表示没有可匹配的参照，或该队首篇成果未对应目标。';
+ for(const t of d.tasks){
+  if(filter&&filter!==t.id)continue;
+  const rs=d.rows.filter(r=>r.task===t.id&&(!$('gaps').checked||!r.direct.length));
+  if(!rs.length)continue;
+  numrows+=rs.length;
+  out+='<div class="task"><h3>'+esc(t.name)+'</h3><span class="sub">'+rs.length+' 项</span></div><div class="cols"><span></span><span>指标</span><span>现有核验</span><span>现有</span><span>Expertise</span><span>Haystack</span><span></span></div>';
+  out+=rs.map(r=>'<details class="metric" data-key="'+esc(r.id)+'"><summary><span class="numid">'+String(r.number).padStart(2,'0')+'</span><span>'+esc(rowtext(r))+'</span>'+badge(r)+p.map(n=>rank(r.ranks[n][k])).join('')+'<span class="mini">'+p.map(n=>rname[n]+' '+num(r.ranks[n][k])).join('　')+'</span></summary>'+inner(r)+'</details>').join('')
+ }
+ $('rows').innerHTML=numrows?out:'<p class="sub">该范围内没有符合条件的指标。</p>';
+}
+d.tasks.forEach(t=>$('filter').add(new Option(t.name,t.id)));['filter','target','gaps'].forEach(i=>$(i).onchange=showRows);showRows();
+const extras=d.rows.filter(r=>r.example);
+$('extra').hidden=!extras.length;
+$('examples').innerHTML=extras.map(r=>{let x=r.example,w=lookup(x.rid);return '<article class="example"><h3>'+esc(rowtext(r))+'　'+esc(w.name)+'</h3><p>'+esc(x.why)+'</p><p>'+link(w)+'</p><p class="ranklist">按队伍首篇成果排名　'+p.map(k=>rname[k]+' '+num(x.rank[k])).join('，')+'，英译探索 '+num(x.rank.expertise_mt)+'</p><small>'+(x.reading?'已进入现有整任务精读材料':'未进入现有精读材料')+'，没有列为该项的调研成果。</small></article>'}).join('');
+const orderTest=d.checks.source_order, raw=d.checks.expertise.specter, mt=d.checks.expertise_mt.specter;
+$('limits').innerHTML='<p>本轮用工作台历史记录作为参照。'+A.offer_pairs+' 项线索共对应 '+F.offers+' 次引用，涉及 '+F.works+' 个不同的队伍与成果组合。同一论文可服务于多项指标，样本之间并不独立。</p>'+
+'<p>直接依据包含已核对的定性摘要。'+F.proofs+' 条依据中有 '+F.annotations+' 条来自摘要，其中 '+F.overlap+' 条原句也出现在检索材料里。若只认原始记录，覆盖 '+F.recorded+' 项。再要求能落实到独立对照队伍，剩 '+F.strict+' 项。可对照意味着能讨论同类工作，不能据此判定具备全部交付条件。</p>'+
+'<p>算法都使用同一快照，逐任务共享相同文本和归属表。现有基础排名去掉了最后的历史优先排序，前置重排仍可使用登记和来源信息。没有新增联网材料或重新调用付费模型。这是一轮回顾性比较，无法测量未知任务的真实准确率。</p>'+
+'<p>'+link({url:'https://github.com/openreview/openreview-expertise'},'OpenReview Expertise')+' 使用 SPECTER2 和 SciNCL，按历年成果估算队伍相关度。两路分词器在原查询中的未知词占比均为 '+percent(raw.unknown,raw.tokens)+'。'+link({url:'https://huggingface.co/Helsinki-NLP/opus-mt-zh-en'},'OPUS-MT 自动英译')+'后为 '+percent(mt.unknown,mt.tokens)+'，译文仍存在术语错误。英译结果仅供排查语言影响。</p>'+
+'<p>'+link({url:'https://docs.haystack.deepset.ai/docs/documentjoiner'},'Haystack')+' 采用 BM25Okapi、与现有算法相同的多语言 E5 向量、等权倒数排名融合。双语分词版也复用原词表和标题加权。此处只评价这套配置。</p>'+
+'<p>单换 OpenReview 语义分数的主试验使用完整问题，扩展查询对照另列。把一项指标的相关论文排到前面，仍需核对队伍、角色、实验条件和结果。</p>'+
+(d.checks.single?'<p>固定两路模型向量，让 OpenReview 逐个问题独立评分。与批量评分相比，有 '+d.checks.single.same+' / '+d.queries+' 次查询的前五支国内队伍及对应成果顺序相同。</p>':'')+
+(orderTest?'<p>材料顺序检查。倒置多份材料的关联顺序，有 '+orderTest.changed+' 组候选的主题标签发生变化。仅改变主题加分后，受影响的 '+orderTest.affected+' 次查询中，完整排名变化 '+orderTest.reordered+' 次，前五支国内队伍变化 '+orderTest.domestic_diff+' 次，精读清单变化 '+orderTest.read_diff+' 份。正式实验固定了处理顺序。</p>':'')+
+(d.checks.warm_cold?.runs?'<p class="report">独立冷启动复跑完成。输入、主试验分数、排名与随机对照均已核对一致。</p>':'');
+$('finger').textContent='AI4S　离线评测　/　数据校验值 '+d.dataset;
+</script></html>

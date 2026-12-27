@@ -19,6 +19,8 @@ const unreadIds = ref<string[]>([])
 const selectingEvidence = ref(false)
 const selectedEvents = ref<string[]>([])
 const route = useRoute()
+const requestedWork = computed(() => typeof route.query.progress === 'string' && route.query.progress.startsWith('evidence-')
+  ? route.query.progress : '')
 const { followed, seen, error: followError, setFollowed, markViewed } = useTopicFollow(() => props.topicId)
 let controller: AbortController | undefined
 
@@ -29,14 +31,14 @@ async function load() {
   error.value = ''
   topic.value = null
   try {
-    const data = await getTechnologyTopic(props.topicId, request.signal)
+    const data = await getTechnologyTopic(props.topicId, request.signal, requestedWork.value)
     if (!request.signal.aborted) topic.value = data
   }
   catch (cause) {
     if (!request.signal.aborted) error.value = cause instanceof Error ? cause.message : '读取专题失败'
   }
 }
-watch(() => props.topicId, () => {
+watch([() => props.topicId, requestedWork], () => {
   selectingEvidence.value = false
   selectedEvents.value = []
   void load()
@@ -44,8 +46,9 @@ watch(() => props.topicId, () => {
 watch([topic, followed], ([record, isFollowed]) => {
   unreadIds.value = []
   if (!record || record.id !== props.topicId || !isFollowed) return
-  unreadIds.value = unreadTopicEvents(record.events, seen.value).map(event => event.id)
-  markViewed(record.events)
+  const timeline = record.events.filter(event => !event.comparison_only)
+  unreadIds.value = unreadTopicEvents(timeline, seen.value).map(event => event.id)
+  markViewed(timeline)
 })
 watch([topic, () => route.query.progress], async ([record, progress]) => {
   if (typeof progress !== 'string' || !record?.events.some(event => event.id === progress)) return
@@ -58,7 +61,7 @@ watch([topic, () => route.query.progress], async ([record, progress]) => {
 
 function evidenceUrl(event: TechnologyEvent, sourceId: string) {
   const source = event.sources.find(row => row.id === sourceId)
-  return source ? safeExternalUrl(source.url) : null
+  return source ? safeExternalUrl(source.url) : undefined
 }
 
 function exportEvidence() {

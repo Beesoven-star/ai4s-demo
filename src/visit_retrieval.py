@@ -48,6 +48,8 @@ def _purpose(filters, topics, material):
         if selected not in request['indicators']:
             raise ValueError('该指标不在当前任务中，请重新选择。')
         request['indicators'] = {selected: request['indicators'][selected]}
+        if 'conditions' in request:
+            request['conditions'] = {k: v for k, v in request['conditions'].items() if k == selected}
     direction = filters.get('direction', '')
     names = ic_topic_scope.names() | TRACKS | {
         t['id']: t['name'] for t in topics if t['status'] == 'active'}
@@ -103,6 +105,7 @@ def _in_scope(work, filters, event_links, material, identities, identity):
             return False
     if direction:
         topics = set(work.get('formalTopics', work.get('topics', ())))
+        topics.update(ic_visits.cited_topics(work, event_links))
         if 'formalTopics' not in work and work.get('topic'):
             topics.add(work['topic'])
         for link in links:
@@ -182,9 +185,9 @@ def _snippets(record, request):
     """Prefer the method and its observations over bylines and generic motivation."""
     terms_in_query = retrieval._lexical(terms.task_text(request))[0]
     choices = {}
-    for fact in record['facts']:
+    for fact in fit._citable(record).values():
         text = fact['text']
-        if (not text or len(text) > 470 or retrieval._CREDIT.search(text)
+        if (not text or fact.get('kind') == 'condition' or len(text) > 470 or retrieval._CREDIT.search(text)
                 or re.search(r'署名|前述|工作人员核对|内部记录|@|https?://', text, re.I)):
             continue
         matches = terms_in_query.keys() & retrieval._lexical(text)[0].keys()
@@ -202,9 +205,12 @@ def _snippets(record, request):
 
 
 def _paper(record, request):
+    passages = _snippets(record, request)
+    summaries = {f['text']: f.get('reviewedFor', []) for f in fit._citable(record).values()
+                 if f['kind'] == 'summary' and f['text'] in passages}
     return {
         'title': record['title'], 'url': record['url'], 'kind': 'record', 'grade': record['grade'],
-        'date': record['date'], 'facts': _snippets(record, request),
+        'date': record['date'], 'facts': passages, **({'summaries': summaries} if summaries else {}),
         'byline': bool(record['paperGroup'] or record.get('attributed')),
         'boundary': record['limit'][:160],
     }
@@ -310,6 +316,9 @@ def _baseline(task, indexed):
 
 def prepare(filters):
     topics = ic_topics.get_topics()
+    if filters.get('direction'):
+        routes = store.ic_visits.direction_routes(topics)
+        filters = {**filters, 'direction': routes.get(filters['direction'], filters['direction'])}
     graph, cards = store.evidence_index()
     indexed, supplemental, _ = graph
     mid = filters.get('material')

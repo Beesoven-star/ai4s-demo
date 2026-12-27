@@ -13,7 +13,7 @@ from unittest.mock import patch
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from src import ic_decisions, ic_judgment, ic_topic_scope, research_subjects, task_matching
+from src import ic_decisions, ic_judgment, ic_result_evidence, ic_topic_scope, research_subjects, task_matching
 from scripts import expand_ic_campus
 
 
@@ -90,7 +90,9 @@ def public_content(snapshot):
                 if key.startswith('topic/') or key in focuses:
                     survey.pop('options', None)
                 directions[key] = survey
-            return {'subjects': catalog, 'cards': cards, 'comparisons': comparisons,
+            public_cards = {key: {**card, 'results': ic_result_evidence.representative(card['results'])}
+                            for key, card in cards.items()}
+            return {'subjects': catalog, 'cards': public_cards, 'comparisons': comparisons,
                     'surveys': directions, 'progress': progress, 'asOf': today.isoformat()}
 
 

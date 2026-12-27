@@ -82,14 +82,21 @@ def visit_table(block, body, width, *, matrix=False):
             rows.append([Paragraph(paragraph_markup(item), header if item.name == 'th' else cell) for item in cells])
     if not rows:
         return None
+    split_rows = 1
     if matrix:
         shares = [0.22] + [0.78 / (len(rows[0]) - 1)] * (len(rows[0]) - 1)
-    elif len(rows[0]) == 5:
-        shares = (0.23, 0.36, 0.09, 0.17, 0.15)
+    elif len(rows[0]) == 5 or [p.getPlainText() for p in rows[0]] == ['调研对象', '任务与指标', '调研理由', '具体问题']:
+        # Use the wider columns for the reason and the actual question. Keep support
+        # for earlier exports while allowing unusually long entries to span pages.
+        shares = (0.19, 0.20, 0.315, 0.295) if len(rows[0]) == 4 else (0.22, 0.33, 0.075, 0.25, 0.125)
+        def row_height(row):
+            return 16 + max(p.wrap(width * part - 12, A4[1])[1] for p, part in zip(row, shares))
+        available = A4[1] - 63 - 48 - 12 - 9 - row_height(rows[0])
+        split_rows = int(any(row_height(row) > available for row in rows[1:]))
     else:
         shares = (0.37, 0.13, 0.24, 0.26)
     table = Table(rows, colWidths=[width * fraction for fraction in shares],
-                  repeatRows=1, splitInRow=1, hAlign='LEFT', spaceBefore=9)
+                  repeatRows=1, splitInRow=split_rows, hAlign='LEFT', spaceBefore=9)
     table.setStyle(TableStyle([
         ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#15564f')),
         ('ROWBACKGROUNDS', (0, 1), (-1, -1), [colors.whitesmoke, colors.white]),

@@ -1,30 +1,23 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { safeExternalUrl } from '../api/discovery'
-import { openSubject } from '../research-subjects'
-import type { Visit, VisitAdvice } from '../ic-judgment'
+import type { VisitAdvice } from '../ic-judgment'
+import PaperReadings from './PaperReadings.vue'
 
-const props = defineProps<{
-  result?: VisitAdvice; pending: boolean; analyzing: boolean; error: string; selected: Record<string, Visit>
-}>()
-defineEmits<{ run: []; toggle: [row: Visit] }>()
+const props = defineProps<{ result?: VisitAdvice; pending: boolean; analyzing: boolean; error: string }>()
+defineEmits<{ run: [] }>()
 const stats = computed(() => props.result?.retrieval)
 const failure = computed(() => props.error || props.result?.error)
-const direct = computed(() => props.result?.rows.filter(row => !row.advice.partial) ?? [])
-const groups = computed(() => [
-  { partial: false, rows: direct.value },
-  { partial: true, rows: props.result?.rows.filter(row => row.advice.partial) ?? [] },
-].filter(group => group.rows.length))
 </script>
 
 <template>
-  <section aria-label="拜访建议" class="space-y-4 [text-autospace:normal]">
+  <section aria-label="补充调研问题" class="space-y-4 [text-autospace:normal]">
     <p v-if="pending" role="status" class="py-2 text-sm leading-6 text-stone-600 dark:text-stone-300">
       {{ analyzing ? '正在检索论文和项目，并核对每个对象能回答的问题…' : '正在核对本地研究资料和已有建议…' }}
     </p>
     <div v-else-if="failure" role="alert" class="flex flex-wrap items-center gap-3 text-sm">
       <p class="text-red-700 dark:text-red-300">{{ failure }}</p>
-      <button type="button" class="text-accent hover:underline" @click="$emit('run')">重新分析</button>
+      <button type="button" class="text-accent hover:underline" @click="$emit('run')">重新分析（可能产生费用）</button>
     </div>
     <template v-else-if="result">
       <p v-if="!stats?.reviewable" role="status" class="leading-7">
@@ -32,70 +25,37 @@ const groups = computed(() => [
       </p>
       <div v-else-if="!result.analyzed" class="flex flex-wrap items-center justify-between gap-3">
         <div class="min-w-0 flex-1 basis-80">
-          <h3 class="font-serif text-xl font-bold">哪些人值得先联系？</h3>
+          <h3 class="font-serif text-xl font-bold">根据成果片段补充提问</h3>
           <p class="mt-1 text-sm leading-6 text-stone-600 dark:text-stone-300">
             生成建议会将调研问题、任务要求和公开成果片段发送给已配置的模型，可能产生费用。
           </p>
         </div>
-        <button v-if="result.available" type="button" class="judgment-button" @click="$emit('run')">生成拜访建议</button>
+        <button v-if="result.available" type="button" class="judgment-button" @click="$emit('run')">生成补充问题</button>
         <RouterLink v-else :to="{ name:'settings' }" class="text-sm text-accent hover:underline">配置模型接口 →</RouterLink>
       </div>
       <template v-else>
-        <div v-if="direct.length" class="space-y-1">
-          <h3 class="font-serif text-xl font-bold">建议先联系（{{ direct.length }}）</h3>
-          <p class="text-sm leading-6 text-stone-600 dark:text-stone-400">{{ direct[0].advice.indicator ? '按本次问题筛选。能否达到任务指标，仍需核实。' : '根据公开成果选择。个人分工和可提供的资料需向对方核实。' }}</p>
-        </div>
-        <p v-else-if="result.rows.length" role="status" class="leading-7">目前只找到部分做法可以借鉴的对象，建议先核实适用条件。</p>
-        <p v-else role="status" class="leading-7">现有资料与调研问题的联系还不够具体，暂不建议安排拜访。</p>
-        <component v-for="group in groups" :key="String(group.partial)" :is="group.partial ? 'details' : 'div'">
-          <summary v-if="group.partial" class="mb-2 cursor-pointer text-sm font-medium">只匹配部分条件，可作方法参考（{{ group.rows.length }}）</summary>
-          <ol class="divide-y divide-stone-200 border-y border-stone-200 dark:divide-stone-700 dark:border-stone-700">
-            <li v-for="row in group.rows" :key="row.id" class="space-y-3 break-words py-5 text-sm leading-6">
-              <div class="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
-                <div class="min-w-0 flex-1 basis-64">
-                  <h4 class="text-lg font-semibold leading-7">
-                    <button type="button" class="text-left hover:text-accent hover:underline" @click="openSubject(row.id)">{{ row.name }}</button>
-                    <span v-if="row.unit && !row.name.includes(row.unit)" class="ml-2 text-sm font-normal text-stone-600 dark:text-stone-400">{{ row.unit }}</span>
-                  </h4>
-                  <p class="mt-1 font-medium text-teal-800 dark:text-teal-300">{{ row.advice.focus }}</p>
-                </div>
-                <label class="inline-flex cursor-pointer items-center gap-2 pt-1">
-                  <input type="checkbox" :checked="!!selected[row.id]" :aria-label="'将' + row.name + '加入拜访清单'" @change="$emit('toggle', row)">
-                  {{ selected[row.id] ? '已在清单' : '加入拜访清单' }}
-                </label>
-              </div>
-              <dl class="grid gap-x-5 gap-y-1.5 sm:grid-cols-[auto_minmax(0,1fr)]">
-                <dt class="font-semibold">为什么去</dt><dd>{{ row.reason }}</dd>
-                <dt class="font-semibold">现场问</dt><dd>{{ row.issues[0].text }}</dd>
-                <dt class="font-semibold">希望带回</dt><dd>{{ row.advice.takeaway }}</dd>
-              </dl>
-              <details class="text-stone-600 dark:text-stone-300">
-                <summary class="cursor-pointer hover:underline">依据与待核实条件</summary>
-                <div class="mt-2 space-y-2 border-l-2 border-stone-200 pl-4 dark:border-stone-700">
-                  <p v-if="row.advice.label">关联问题　{{ row.advice.label }}</p>
-                  <p>{{ row.advice.limit }}</p>
-                  <p v-if="row.advice.byline">论文署名可以核实，个人分工和资源条件需向对方了解。</p>
-                  <p v-else-if="row.advice.boundary">{{ row.advice.boundary }}</p>
-                  <a :href="safeExternalUrl(row.sources[0].url)" target="_blank" rel="noopener noreferrer" class="block text-accent hover:underline">
-                    {{ row.advice.kind === 'project' ? '项目' : '成果' }}　{{ row.sources[0].title }} ↗
-                  </a>
-                  <p v-for="fact in row.advice.facts" :key="fact" class="text-xs leading-5">{{ fact }}</p>
-                  <template v-for="source in row.sources.slice(1)" :key="source.url">
-                    <p>同一对象的相关{{ source.projectRole ? '项目' : '成果' }}　
-                      <a :href="safeExternalUrl(source.url)" target="_blank" rel="noopener noreferrer" class="text-accent hover:underline">{{ source.title }} ↗</a>
-                    </p>
-                    <p v-if="source.projectRole" class="text-xs leading-5">{{ source.projectRole }} · {{ source.date }}。项目记录只用于核实研究经历。</p>
-                  </template>
-                  <slot name="contact" :row="row" />
-                </div>
-              </details>
-            </li>
-          </ol>
-        </component>
-        <p v-if="result.uncovered?.length && result.rows.length" class="text-sm leading-6">
+        <p role="status" class="text-sm leading-6">
+          {{ result.rows.length ? '已为 ' + result.rows.length + ' 个对象补充提问与核实要点。合作分组仍依据公开记录。' : '没有可补充的问题，仍可查看下方的资料和议题。' }}
+        </p>
+        <p v-if="result.uncovered?.length" class="text-sm leading-6">
           <strong>还需另找线索　</strong>{{ result.uncovered.join('、') }}
         </p>
       </template>
     </template>
+    <div v-if="!pending && result?.examples?.length" class="border-t border-stone-200 pt-4 dark:border-stone-700">
+      <h3 class="font-serif text-lg font-bold">可先核对的公开材料</h3>
+      <p class="mt-1 text-sm leading-6 text-stone-600 dark:text-stone-400">
+        本机检索到 {{ stats?.reviewable }} 个相关对象。以下仅列出部分出处，实际分工和可提供的资料仍需核实。
+      </p>
+      <ul class="mt-2 divide-y divide-stone-200 text-sm leading-6 [overflow-wrap:anywhere] dark:divide-stone-700">
+        <li v-for="entry in result.examples" :key="entry.name + entry.url" class="py-3">
+          <h4 class="font-semibold">{{ entry.name }}</h4>
+          <a :href="safeExternalUrl(entry.url)" class="text-accent hover:underline" target="_blank" rel="noopener noreferrer">{{ entry.title }} ↗</a>
+          <p class="mt-1 text-stone-700 dark:text-stone-300"><span v-if="entry.summary">成果摘要　</span>{{ entry.excerpt }}</p>
+          <p v-if="entry.boundary" class="mt-1 text-amber-800 dark:text-amber-300">{{ entry.boundary }}</p>
+          <PaperReadings v-if="entry.paperId" :key="entry.paperId" :paper-id="entry.paperId" visit />
+        </li>
+      </ul>
+    </div>
   </section>
 </template>

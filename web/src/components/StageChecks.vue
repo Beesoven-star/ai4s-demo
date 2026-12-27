@@ -34,6 +34,7 @@ async function save(team: Team, event: Event) {
       <template v-else>尚未抽查，{{ data.audit.total }} 支可核对</template>
     </summary>
     <p class="my-2 text-xs leading-5">请按专家实际意见登记，选择后自动保存。仅统计当前任务、阶段和依据一致的记录，登记结果不会改写系统判定。</p>
+    <p class="mb-2 text-xs leading-5">建议一致率约 80%，以已抽查的队伍为分母。{{ data.audit.checked ? '请同时查看抽查覆盖数。' : '暂无专家记录，尚无法计算一致率。' }}</p>
     <p v-if="data.audit.outdated">{{ data.audit.outdated }} 支的依据或范围已变化，请重新核对。</p>
     <p v-if="error" role="alert">{{ error }}</p>
     <div v-for="team in candidates" :key="team.id" class="flex flex-wrap items-start justify-between gap-2 border-t border-stone-200 py-2 dark:border-stone-700">

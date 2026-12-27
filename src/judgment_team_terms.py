@@ -27,7 +27,7 @@ METHODS = (
     ('routing', '路由', '布线'), ('quantization', '量化'), ('placement', '布局'),
     ('interconnect', '互连'), ('thermal management', '散热', '热管理', '冷却', '温升'),
     ('defect detection', '缺陷检测'), ('fabrication', '制造工艺'), ('debugging', '调试'),
-    ('formal verification', '形式验证', '形式化验证'), ('training', '模型训练'),
+    ('formal verification', '形式验证', '形式化验证'), ('training', '模型训练', '训练'),
 )
 DETAILS = (
     ('logging', '日志', 'printf', '打印', 'log messages', 'log output'),

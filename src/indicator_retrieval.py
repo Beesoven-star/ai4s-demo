@@ -1,4 +1,5 @@
 """Metric-specific retrieval and conservative local experiment references."""
+from functools import lru_cache
 import re
 
 # Only controlled vocabulary is ever sent to public search.
@@ -29,6 +30,32 @@ def metric(label):
 def direction(label):
     hits=[code for code,pattern in DIRECTIONS if re.search(pattern,label,re.I)]
     return hits[0] if len(hits)==1 else ''
+
+
+# A rate is only comparable to another rate of the same physical quantity.
+# This is an exclusion guard, not a unit conversion or a threshold check.
+_RATE_UNITS = (
+    r'(?<![a-z])[kmgtpe]?i?b(?:its?|ytes?)?(?:ps|/s(?:ec)?)\b',
+    r'(?<![a-z])(?:[kmgtpe]?teps|edges?/s)\b',
+    r'(?<![a-z])(?:fps|frames?/s(?:ec)?)\b',
+    r'(?<![a-z])tokens?/s(?:ec)?\b',
+    r'(?<![a-z])[kmgtpe]?(?:flops|ops)(?:/s)?\b(?!/w)',
+    r'(?<![a-z])[kmgtpe]?(?:flops|ops)/w\b',
+    r'(?<![a-z])tokens?/j\b',
+)
+
+
+@lru_cache(maxsize=4096)
+def _rates(text):
+    compact = re.sub(r'\s*/\s*', '/', text)
+    return frozenset(n for n, rx in enumerate(_RATE_UNITS) if re.search(rx, compact, re.I | re.ASCII))
+
+
+def compatible_metric(label, statement):
+    expected = _rates(label)
+    if not expected and re.search(r'带宽|bandwidth', label, re.I):
+        expected = {0}
+    return not expected or not (actual := _rates(statement)) or bool(expected & actual)
 
 
 def affinity(label,text):
@@ -93,6 +120,8 @@ def local_reference(task, indicator, row):
         return
     for statement in re.split(r'[;；。]|(?<=\.)\s+',quote):
         if not re.search(pattern,statement,re.I) or not re.search(r'\d+(?:\.\d+)?\s*(?:%|[kmgt]i?b(?:ps|/s)|[numμµ]s\b|GTEPS|[tg]flops/w|tops/w|tokens?/s|×)',statement,re.I):
+            continue
+        if not compatible_metric(label, statement):
             continue
         ambiguous = direction(label) and direction(statement)!=direction(label)
         if ambiguous and (direction(statement) or not re.search(r'读|写|read|writ',statement,re.I)):

@@ -1,0 +1,110 @@
+// Exercise the real client logic, without uploading records or using a live server.
+import assert from 'node:assert/strict'
+import { createServer } from 'vite'
+const server = await createServer({ server: { middlewareMode: true, hmr: false }, appType: 'custom' })
+try {
+  const {csv,template,checkPairs,formatFigure} = await server.ssrLoadModule('/src/experiment-review.ts')
+  const {readTable, compareRows, publishedRows, sampleCoverage} = await server.ssrLoadModule('/src/paper-table.ts')
+  const flat = readTable('| 方法 | 模型 | 成功率（%） | 时间 | 方差 |\n|---|---|---|---|---|\n| A | K | 44.2 | 1 ms | 2 ± 1 |\n| B | K | 55.5 | 2 ms | 5 |\n| C | Z | 60 | 2 s | — |')
+  const diff = compareRows(flat, 2, 0, 1)
+  assert.deepEqual(diff.changed, ['方法'])
+  assert.equal(diff.differences[0].delta, '+11.3 个百分点')
+  assert.equal(diff.differences[1].delta, '+1 ms')
+  const exported = publishedRows('试验', 'https://example.org', '表 2', { data:diff, base:0, trial:1 }, ['20','15','12'])
+  assert.equal(exported.length,5)
+  assert(exported.every(row => row.length===exported[0].length))
+  assert(exported.slice(1).every(row=>row[2]==='表 2' && row[0]==='试验'))
+  assert.equal(exported[4][18],'75%')
+  assert.match(exported[2][6],/模型=K/)
+  assert.equal(exported[1][12],'+11.3 个百分点')
+  assert.match(diff.differences[2].note, /缺值/)
+  const confounded = compareRows(flat, 2, 0, 2)
+  assert.match(confounded.warning, /多项变化/)
+  assert.match(confounded.differences[1].note, /单位/)
+  assert.throws(()=>compareRows(flat, 1, 0, 0),/不同/)
+  assert.throws(()=>readTable('方法|参数|数值\nA|1|2\nB|2'), /列数/)
+  assert.throws(()=>readTable('方法|数值|数值\nA|1|2\nB|2|5'), /合并/)
+  assert.throws(()=>compareRows(readTable('a\tb\tc\n1\t\tx\n2\t3\t5'),2,0,1),/合并/)
+  assert.match(compareRows(readTable('a\tb(%)\n1\t2 ms\n2\t3 ms'),1,0,1).differences[0].note,/不一致/)
+  assert.equal(compareRows(readTable('a\tb\nA\t9%\nB\t6%'),1,0,1).differences[0].delta,'-3 个百分点')
+  assert.deepEqual(sampleCoverage('20','15','12'),{left:5,coverage:'75%',rate:'80%'})
+  assert.equal(sampleCoverage('40','0','0').rate,'无可比样本')
+  assert.equal(sampleCoverage('100000','99999','99999').coverage,'>99.99%')
+  for (const entry of [['0','0','0'],['10','11','5'],['10','5','6'],['10','-1','0'],['1.5','1','0']])
+    assert.throws(()=>sampleCoverage(...entry))
+  const key='plan-8df9'
+  const a={id:'metric-A',label:'相同设置下，平均功耗不超过 5 W',unit:'W',settings:['温度 25 °C'],observations:['平均功耗'],factors:[],relation:''}
+  const b={id:'metric-B',label:'情形 "甲",\n随温度或负载增加收益不反转',unit:'',settings:[],observations:['收益'],factors:['温度','负载'],relation:'series'}
+  const [header,blank]=template(key,[a])
+  function fill(row,level='',repeat='R1',num='2.5'){
+    const conf='输入=甲；环境=C1；预算=5秒；温度='+(level||'25')+'；负载=12；方式='
+    const unit=row[1]==='metric-A'?'W':'%'
+    return [...row.slice(0,6),repeat,'方式',conf+'原',conf+'新','3',num,unit,unit,'记录表 "A",1','记录表 "A",2','完成','完成','']
+  }
+  const pair=fill(blank)
+  const run=(r,p=[a])=>checkPairs(csv([header,...r]),key,p)
+  assert.equal(run([pair]).pairs[0].delta,'-0.5 W')
+  const code=csv([header,pair])
+  assert.equal(checkPairs(code.replace(/^\ufeff/,'').replaceAll('\r\n','\n'),key,[a]).pairs.length,1)
+  assert.throws(()=>checkPairs(code,'other',[a]),/版本/)
+  assert.throws(()=>checkPairs(code,key,[{...a,settings:[]}]),/版本/)
+  assert.throws(()=>checkPairs(code+'""bad',key,[a]),/引号/)
+  assert.throws(()=>checkPairs(code+'"tail',key,[a]),/引号/)
+  assert.throws(()=>checkPairs(code+'\nabc,def',key,[a]),/列数/)
+  assert.throws(()=>run([blank]),/没有填写/)
+  assert.throws(()=>checkPairs('something else',key,[a]),/表头/)
+  assert(run([pair,pair]).pairs.every(p=>p.error.includes('重复')&&!p.delta))
+  const bad=(i,v)=>{const row=[...pair];row[i]=v;return run([row]).pairs[0].error}
+  assert.match(bad(9,pair[9].replace('环境=C1','环境=C2')),/环境、方式|方式、环境/)
+  assert.match(bad(9,pair[8]),/相同/)
+  assert.match(bad(9,pair[9].replace('环境=C1；','')),/环境/)
+  assert.match(bad(9,pair[9]+'；环境=C2'),/重复/)
+  assert.match(bad(9,pair[9].replace('预算=5秒','预算=')),/空值/)
+  assert.match(bad(13,'w'),/单位/)
+  assert.match(bad(14,pair[15]),/不同位置/)
+  assert.match(bad(15,''),/原始记录/)
+  assert.match(bad(16,''),/状态/)
+  assert.match(bad(17,'超时'),/未配对原因/)
+  assert.match(bad(18,'故障'),/两组都标为完成/)
+  const timeout = [...pair]
+  timeout[6] = 'R2'
+  timeout[11] = ''
+  timeout[17] = '超时'
+  timeout[18] = '重复超时'
+  const pending = run([pair, timeout]).pairs[1]
+  assert.equal(pending.error, '')
+  assert.equal(pending.excluded, '重复超时')
+  assert.equal(pending.delta, '')
+  assert(run([timeout,timeout]).pairs.every(p=>p.error && !p.excluded))
+  for(const v of ['','NaN','Infinity','1e999','1.2ms','0x10','=10+2','1234567890123456'])assert.match(bad(11,v),/有效数字/)
+  assert.equal(run([[...pair.slice(0,10),'0','0',...pair.slice(12)]]).pairs[0].delta,'0 W')
+  const t=template(key,[b])
+  assert.equal(t.length,5)
+  assert.deepEqual(t.slice(1).map(row=>row[4]),['温度','温度','负载','负载'])
+  const first=fill(t[1],'25'), last=fill(t[2],'35','R2','4')
+  let result=run([first,last,t[3],t[4]],[b])
+  assert.equal(result.skipped,2)
+  assert.equal(result.pairs[1].delta,'+1 个百分点')
+  assert.match(result.warnings.join(','),/反转/)
+  assert.match(result.warnings.join(','),/负载.*缺少/)
+  assert.match(run([first],[b]).warnings.join(','),/一个档位/)
+  const jitter = fill(t[2], '25', 'R2', '4')
+  const mixed = run([first,jitter],[b])
+  assert.match(mixed.warnings.join(','),/重复性/)
+  assert(!mixed.warnings.join(',').includes('反转样例'))
+  const multi = {...b,observations:['耗电','错误率']}
+  const one = template(key,[multi])
+  const x = fill(one[1],'25'), y = fill(one[5],'25')
+  assert.match(run([x],[multi]).warnings.join(''),/缺少同次观测的错误率/)
+  assert.match(run([x,fill(one[5],'30')],[multi]).warnings.join(''),/同次复测.*不同设置/)
+  assert(!run([x,y],[multi]).warnings.join('').includes('同次'))
+  assert.throws(()=>checkPairs(code,'history-'+key,[a]),/版本/)
+  const changed=last.map(val=>val.replace('负载=12','负载=20'))
+  result=run([first,changed],[b])
+  assert.match(result.warnings.join(','),/还有设置/)
+  assert(!result.warnings.some(w=>w.includes('反转样例')))
+  assert.match(run([[...first.slice(0,7),'温度',...first.slice(8)]],[b]).pairs[0].error,/分档因素/)
+  for(const v of ['=2+2',' +SUM(A1)','-Cmd','@X','＋E','\n=1'])assert(csv([[v]]).includes('"\''))
+  assert.equal(formatFigure({text:'4.86 \\times',kind:'ratio',unit:'×'}),'4.86 ×')
+  console.log('Verified table differences, denominators, incomplete runs, template identity, CSV round trips, changed factors, repeats, units, quantities, reversals and export safety.')
+} finally { await server.close() }

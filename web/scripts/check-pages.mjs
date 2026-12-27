@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 const snapshot = JSON.parse(readFileSync(new URL('../public-pages/data/snapshot.json', import.meta.url), 'utf8'))
 const publicJudgment = readFileSync(new URL('../public-pages/data/judgment.json', import.meta.url),'utf8')
 const examples = JSON.parse(publicJudgment)
-if (/"(?:contact|internal|check|stageSignature|audit|planning)"\s*:|"grade"\s*:\s*"internal"|"taskId"\s*:\s*"local-/.test(publicJudgment) ||
+if (/"(?:contact|internal|check|stageSignature|audit|planning|visitProgress|visitScope|visitError|visitPlan)"\s*:|"grade"\s*:\s*"internal"|"taskId"\s*:\s*"local-/.test(publicJudgment) ||
     Object.values(examples.comparisons).some(c => c.owners.length || c.config)) throw new Error('Private fields in public task examples.')
 if (examples.asOf && examples.asOf !== snapshot.facets.today) throw new Error('Rebuild public task examples from this snapshot.')
 if (snapshot.schema_version !== 1 || !Array.isArray(snapshot.items) || !Array.isArray(snapshot.reports)) throw new Error('Run npm run export:pages before building Pages.')

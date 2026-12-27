@@ -1,6 +1,7 @@
 import { visitForStudy, type Capability, type Comparison, type SurveyResult, type Visit, type VisitGroup } from '../ic-judgment'
 import type { ResearchSubject } from '../research-subjects'
 import type { TechnologyEvent } from './ic-editor'
+import { canScreen, emptyFilters, filterKeys, withoutFilter, type Filters } from '../visit-screening'
 
 interface Snapshot {
   subjects: ResearchSubject[]
@@ -42,11 +43,6 @@ function comparison(data: Snapshot, id: string) {
     topic: base.task.topic, indicators: base.indicators.map(row => row.id) } }
 }
 
-interface Filters {
-  indicator: string
-  task: string; types: string[]; scopes: string[]; regions: string[]; keyword: string
-  capability: string; direction: string; subject: string; organization: string; material: string
-}
 function includesTerm(text: string, value: string) {
   const term = value.trim().toLowerCase()
   if (term === '大模型推理') return /大模型推理|大模型解码|大语言模型推理|llm[ -](inference|decoding|serving)|large language model inference/i.test(text)
@@ -75,8 +71,10 @@ function refineStudy(row: Visit, f: Filters, scoped?: SurveyResult): Visit[] {
   return [{ ...lead, sources, matchedWorks: row.matchedWorks.filter(w => sources.some(s => s.studyId === w.studyId)) }]
 }
 
-function survey(data: Snapshot, f: Filters): SurveyResult {
-  const task = f.task === 'rtl' || f.task === 'hbm' ? comparison(data, f.task) : undefined
+function survey(data: Snapshot, f: Filters, explain = true): SurveyResult {
+  const routes = data.surveys.all.options?.directionRoutes
+  if (routes && Object.prototype.hasOwnProperty.call(routes, f.direction)) f = { ...f, direction: routes[f.direction] }
+  const task = Object.prototype.hasOwnProperty.call(data.comparisons, f.task) ? comparison(data, f.task) : undefined
   const focus = task?.decisions?.find(item => item.id === f.indicator)
   const scoped = f.direction ? data.surveys['topic/' + f.direction] : undefined
   const scopeIds = scoped && new Set(Object.values(scoped.groups).flat().map(t => t.id))
@@ -87,12 +85,11 @@ function survey(data: Snapshot, f: Filters): SurveyResult {
   const groups: SurveyResult['groups'] = {}
   if (f.task && !task) return { ...groupSet, options, groups, relax: ['task'] }
   if (f.indicator && !focused) return { ...groupSet, options: { ...options, indicators: task?.indicators }, groups, relax: ['indicator'] }
-  if (f.task || f.direction || f.keyword || f.capability || f.material || f.subject || f.organization) {
+  if (canScreen(f)) {
+    const subjects = new Map(data.subjects.map(s => [s.id, s]))
     for (const key of Object.keys(groupSet.groups) as VisitGroup[]) {
       groups[key] = groupSet.groups[key]!.filter(row => {
-        const subject = data.subjects.find(s => s.id === row.id)
-        const text = [...row.matchedIndicators, ...row.limitedIndicators,
-          ...row.matchedWorks.flatMap(w => [w.title, w.reason, w.role])].join(' ').toLowerCase()
+        const subject = subjects.get(row.id)
         return (!f.subject || f.subject === row.id)
           && (!f.indicator || focus?.offers.some(offer => offer.id === row.id))
           && (!f.organization || row.organizationIds?.includes(f.organization) || subject?.parentId === f.organization)
@@ -101,19 +98,41 @@ function survey(data: Snapshot, f: Filters): SurveyResult {
           && (!f.regions.length || f.regions.some(r => row.regions?.includes(r) || r === row.city))
           && (!f.scopes.length || f.scopes.includes(row.scope))
           && (!f.direction || (scopeIds ? scopeIds.has(row.id) : row.matchedWorks.some(w => w.formalTopics?.includes(f.direction))))
-          && (key === 'priority' && row.sources.some(s => s.studyId) || [f.keyword, f.capability].every(s => includesTerm(text, s)))
+          && (key === 'priority' && row.sources.some(s => s.studyId)
+            || !(f.keyword || f.capability || f.material) || row.matchedWorks.some(work => {
+              if (f.material && work.materialId !== f.material) return false
+              if (f.direction && f.task && !work.formalTopics?.includes(f.direction)
+                && !Object.values(scoped?.groups || {}).flat().some(peer => peer.id === row.id &&
+                  peer.matchedWorks.some(other => work.sources.some(a => other.sources.some(b => b.url === a.url))))) return false
+              const text = [work.title, work.reason, work.role, work.stage].join(' ')
+              if (!includesTerm(text, f.keyword)) return false
+              if (/^(流片验证|样片实测|硅后实测|板级实测|板级测试)$/.test(f.capability)) {
+                return ['A','B'].includes(work.grade || work.sources[0]?.grade || '') && !/预计|计划|待核|尚未|未见/.test(work.stage || '')
+                  && (work.stage || '').includes(f.capability)
+              }
+              return includesTerm(text, f.capability)
+            }))
       }).flatMap(row => key === 'priority' ? refineStudy(row, f, scoped) : [row])
-        .map(row => ({ ...row, contact: { status: 'unknown' as const, date: '', contact: '' } }))
+        .map(row => ({ ...row, group: key, contact: { status: 'unknown' as const, date: '', contact: '' } }))
     }
   }
-  return { ...groupSet, options: { ...options, indicators:task?.indicators }, groups }
+  const relaxCounts: Record<string, number> = {}
+  if (explain && canScreen(f) && !Object.values(groups).some(rows => rows.length)) {
+    for (const key of filterKeys.filter(k => f[k].length)) {
+      const alternate = withoutFilter(f, key)
+      if (!canScreen(alternate)) continue
+      const count = Object.values(survey(data, alternate, false).groups).flat().length
+      if (count) relaxCounts[key] = count
+    }
+  }
+  return { ...groupSet, options: { ...options, indicators:task?.indicators }, groups, relax: Object.keys(relaxCounts), relaxCounts }
 }
 
 export async function publicJudgment(path: string, method: string, body: unknown) {
   const data = await publicData()
   const entries = Object.values(data.comparisons)
   if (path === '/tasks') return { tasks: entries.map(c => c.task), topics: entries[0].formalTopics }
-  if (path === '/survey') return survey(data, body as Filters)
+  if (path === '/survey') return survey(data, { ...emptyFilters(), ...body as Partial<Filters> })
   if (path === '/in-progress') return { tasks: entries.map(c => comparison(data, c.task.id))
     .filter(c => c.owners.length).map(c => ({ ...c.task, goal: c.task.question, topicName: c.formalTopics[c.task.topic],
       indicators: c.indicators, owners: c.owners.map(o => ({ id: o.id, name: o.name, stage: c.stages[o.level],
@@ -130,4 +149,3 @@ export async function publicJudgment(path: string, method: string, body: unknown
   }
   throw new Error('此操作需要本地完整版。')
 }
-
