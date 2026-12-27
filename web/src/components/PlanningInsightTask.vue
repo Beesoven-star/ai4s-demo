@@ -10,15 +10,17 @@ const { row, board } = props
 const busy = ref(false)
 const failure = ref('')
 const saved = ref(false)
+const review = board.feasibility[row.id]
+const ready = review.stage === 'ready'
 const draft = ref({
   topic: board.topics[row.topic] ? row.topic : 'independent',
-  title: row.question,
-  goal: [row.hypothesis, '对照方案　' + row.baseline, ...row.steps.map((s, i) => (i + 1) + '. ' + s),
-    '暂停条件　' + row.stop].join('\n'),
-  criteria: row.criteria.join('\n'),
+  ...review.draft!,
+  criteria: review.draft!.criteria.join('\n'),
 })
 const original = JSON.stringify(draft.value)
 const dirty = computed(() => !saved.value && original !== JSON.stringify(draft.value))
+const planChanged = computed(() => draft.value.title !== review.draft!.title || draft.value.goal !== review.draft!.goal ||
+  draft.value.criteria.split('\n').map(v => v.trim()).filter(Boolean).join('\n') !== review.draft!.criteria.join('\n'))
 function guard() {
   return !busy.value && (!dirty.value || window.confirm('任务草稿尚未保存，确定放弃修改吗？'))
 }
@@ -38,7 +40,7 @@ async function save() {
   try {
     const result = await judgment<{id:string}>(endpoint + '/' + row.id + '/task', 'POST', {
       ...draft.value, criteria: draft.value.criteria.split('\n').map(v => v.trim()).filter(Boolean),
-      days: board.days, version: board.report!.version,
+      days: board.days, version: board.report!.version, revision: review.revision, signature: review.signature,
     })
     saved.value = true
     busy.value = false
@@ -52,9 +54,11 @@ async function save() {
 </script>
 
 <template>
-  <h2 class="plan-title">拟定任务</h2>
+  <h2 class="plan-title">{{ ready ? '拟定验证任务' : '拟定补证任务' }}</h2>
   <p v-if="board.stale || board.holds.includes(row.topic) || board.linked[row.id]" class="my-4" role="alert">这条建议已变更、暂缓或已转任务，请返回查看最新状态。</p>
   <form v-else class="mt-5 space-y-5 leading-6" @submit.prevent="save">
+    <p class="plan-panel"><strong>{{ review.label }}</strong>　{{ ready ? '原方案的实验条件已逐项核对。新任务的分工须另行确认。' : '本轮先收集缺少的依据。保留原验证指标用于匹配队伍，建项后可继续核对。' }}</p>
+    <p v-if="planChanged" class="text-amber-800 dark:text-amber-300">修改名称、目标或指标后将先建为补证任务，需重新核对条件。</p>
     <p class="plan-muted">创建后保存建项依据，用公开技术词查论文，核实后补入库。任务名称、目标、指标和公开成果会发给已配置的模型匹配队伍，消耗 API 额度。承担队伍由你确认。</p>
     <label class="block">要解决的问题
       <input v-model.trim="draft.title" class="judgment-field block w-full" required maxlength="160">

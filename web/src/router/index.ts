@@ -1,5 +1,6 @@
 import { createRouter, createWebHistory, createWebHashHistory } from 'vue-router'
 import { IS_STATIC } from '../static-mode'
+import { visitSearchQuery } from '../visit-screening'
 import SectionStreamView from '../views/SectionStreamView.vue'
 import WorkDocsView from '../views/WorkDocsView.vue'
 import ReportListView from '../views/ReportListView.vue'
@@ -119,7 +120,10 @@ router.beforeEach(async (to) => {
   await loadWorkspace()
   if (['planning', 'task-matching', 'subject-directory', 'visit-screening', 'in-progress-tasks'].includes(String(to.name))
     && workspace.domain !== 'ic') return { name: 'home', replace: true }
-  // Old bookmarks must neither open a global ranking nor add someone to a shortlist.
+  // Keep the search filters in old bookmarks, without opening retired views or adding anyone.
+  if (to.name === 'visit-screening' && 'view' in to.query && to.query.view !== 'book') {
+    return { name: to.name, query: visitSearchQuery(to.query), replace: true }
+  }
   if (to.name === 'visit-screening' && ('all' in to.query || 'add' in to.query)) {
     const { all, add, ...query } = to.query
     return { name: to.name, query, replace: true }

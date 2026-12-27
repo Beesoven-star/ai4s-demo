@@ -98,7 +98,7 @@ export async function getTechnologyTopics(signal?: AbortSignal): Promise<Technol
   return request<TechnologyTopics>('/topics', { signal })
 }
 
-export async function getTechnologyTopic(id: string, signal?: AbortSignal): Promise<TechnologyTopicDetail> {
+export async function getTechnologyTopic(id: string, signal?: AbortSignal, progress = ''): Promise<TechnologyTopicDetail> {
   if (IS_STATIC) {
     const details = (await loadSnapshot(signal)).ic_topics?.details
     if (!details || !Object.prototype.hasOwnProperty.call(details, id)) throw new Error('此专题未收录于本期展示')
@@ -106,7 +106,8 @@ export async function getTechnologyTopic(id: string, signal?: AbortSignal): Prom
     const appended = (await publicData()).progress?.[id] || []
     return { ...details[id]!, events: [...details[id]!.events, ...appended] }
   }
-  return request<TechnologyTopicDetail>(`/topics/${encodeURIComponent(id)}`, { signal })
+  const focus = /^evidence-[0-9a-f]{24}$/.test(progress) ? '?progress=' + progress : ''
+  return request<TechnologyTopicDetail>('/topics/' + encodeURIComponent(id) + focus, { signal })
 }
 
 export function getTopicMaterials(id: string, kind: string, offset: number, q: string, subjectStatus: SubjectLinkStatus, signal: AbortSignal) {

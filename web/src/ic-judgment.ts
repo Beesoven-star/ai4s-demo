@@ -16,6 +16,8 @@ export interface Benchmark {
 export interface Work {
   id?: string; title: string; year: number; date: string; stage?: string; level?: number; reason: string; role?: string
   topic?: string; grade: EvidenceGrade; route?: string; relation?: string; boundary?: string; url?: string
+  partnerName?: string; reviewedOn?: string
+  readingAids?: Record<string, { text: string; url: string; kind: string }>
   progress?: string; evaluation: Record<string, string>; sources?: Evidence[]; sourceLabel?: string
   evidenceOnly?: boolean
   benchmarks?: Benchmark[]
@@ -23,7 +25,9 @@ export interface Work {
   materialLinks?: { id: string; title: string; kind: 'paper' | 'news' }[]
 }
 export interface TopicRecommendation { id: string; name: string; terms: string[]; scope: string; materials: number }
+export interface SubjectProgress extends Evidence { key: string; level: number }
 export interface Capability {
+  progress?: SubjectProgress[]
   results: Work[]
   partners: { id: string; name: string; form: string; sources: Evidence[]; topic: string }[]
   formalTopics?: Record<string, string>
@@ -33,7 +37,7 @@ export interface Capability {
 export interface Contact {
   status: 'unknown' | 'contacted' | 'uncontacted'; date: string; contact: string; updated?: string
 }
-export interface Cell { value: string; status: string; evidence: Evidence; quote?: string }
+export interface Cell { value: string; status: string; evidence: Evidence; quote?: string; basisKind?: string; workUrl?: string }
 export type TeamFit = 'priority' | 'potential' | 'reference'
 interface PublicWork { title: string; url: string }
 interface PriorProject extends PublicWork {
@@ -43,14 +47,26 @@ export interface TeamLead {
   id: string; name: string; url?: string; title?: string; grade?: string
   indicator?: string; label?: string; term?: string; project?: PriorProject
 }
-export interface TeamSuggestion {
+export type SupportType = 'direct' | 'observation' | 'environment' | 'byline' | 'unconfirmed' | 'reference'
+export interface TeamContribution {
+  attribution?: WorkAttribution
   id: string; name: string; group: TeamFit; role: string; why: string; check: string
-  links: { indicator: string; label: string; use: string }[]
-  facts: { kind: 'record' | 'excerpt' | 'experiment'; text: string }[]
+  links: { indicator: string; label: string; use: string; gap?: string; supportType?: SupportType; cautions?: string[]; sourceUrl?: string; group?: TeamFit }[]
+  facts: { kind: 'record' | 'excerpt' | 'experiment' | 'condition' | 'summary'; text: string }[]
   source: Evidence & { origin: boolean }
   background?: (PublicWork & { name: string; role?: string; kind: 'project' | 'authorProject' | 'record' })[]
 }
+export interface TeamSuggestion extends TeamContribution {
+  contributions?: TeamContribution[]
+}
+export function teamContributions(team: TeamSuggestion): TeamContribution[] {
+  return team.contributions?.length ? team.contributions : [team]
+}
 export interface TeamReport {
+  portfolio?: { id: string; name: string
+    steps: { indicator: string; label: string; role: string; source: Evidence; cautions: string[] }[] }[]
+  coverage?: { indicator: string; label: string; direct: string[]; partial: string[]; reason: string; ask?: string
+    sources?: { name: string; title: string; url: string; quotes: string[]; related?: string[]; basisLabel?: string; missing: string[]; reason: string; supportType?: SupportType; cautions?: string[] }[] }[]
   groups: Record<TeamFit, TeamSuggestion[]>
   model: string; created: string; reviewed: number; screened: number; available: number; teams: number
   omitted: number; uncovered: string[]; usage: { calls?: number; total_tokens?: number; rechecked?: number }
@@ -87,6 +103,7 @@ export interface TaskAnalysis {
   matches: { indicator: string; quote: string; relevance: string; fit?: 'result' | 'method'; differentGeneration?: boolean; excerptKind?: string; subjects: string[]; source: Evidence }[]
 }
 export interface Team {
+  recommended?: Record<string, TeamFit>; candidateRank?: number | null
   assessment?: Record<string, IndicatorDecision['owners'][number]>
   tier?: VisitGroup; tierReason?: string
   publicLevel?: number; internalLevel?: number; publicStageEvidence?: Evidence[]
@@ -94,11 +111,23 @@ export interface Team {
   id: string; name: string; unit: string; scope: SubjectScope; level: number; stageEvidence: Evidence[];
   works: Work[]; matrix: Record<string, Cell[]>
 }
+export interface ContactUnit { id: string; name: string; url: string; reviewed: string }
+export interface WorkAttribution {
+  document?: string
+  projectEvidence?: { title: string; quote: string; url: string; catalogue: string; location: string; marker: string }
+  people: { id: string; name: string; url: string; author?: string; contact?: ContactUnit }[]
+  roles: { name: string; role: string; quote: string; page?: number; url: string; via: string
+    execution: boolean; affiliation?: string; affiliationUrl?: string; teamId?: string; personId?: string }[]
+}
 export interface IndicatorDecision {
   id: string; label: string; question: string; action: string
+  conditions?: Record<string, string | number>
   owners: { id: string; name: string; state: string; label: string; basis: Cell[]; internal: string
     conflict: boolean; reports: Cell[] }[]
-  offers: { id: string; name: string; hint: string; action: string; relation: string; limited: boolean
+  contacts?: { id: string; name: string; unit: ContactUnit; source: Evidence; excerpt: string }[]
+  offers: { id: string; name: string; hint: string; action: string; relation: string; partnerName?: string; limited: boolean
+    attribution?: WorkAttribution
+    excerpt?: string; basisKind?: string
     status: string; source: Evidence }[]
 }
 const reviewOrder = ['conflict', 'gap', 'missing', 'limited', 'reference', 'pass', 'strength']
@@ -129,7 +158,10 @@ export function decisionOverview(items: IndicatorDecision[]) {
 }
 
 export interface Comparison {
-  task: { id: string; title: string; question: string; topic: string; relatedTopics: string[];
+  defaultPeers?: string[]
+  relatedMethods?: { id: string; name: string; title: string; url: string; terms: string[]; text: string; byline: boolean }[]
+  matching?: { records: number; subjects: number; screened: number; embedding: boolean; reranked: number; recommended: number }
+  task: { id: string; title: string; question: string; topic: string; relatedTopics: string[]; protocolScope?: string;
     criteria: { id: string; label: string }[]; metrics: { id: string; label: string }[] }
   config: { owners: string[]; topic: string; indicators: string[]; title?: string; goal?: string } | null
   analysis?: TaskAnalysis | null
@@ -143,25 +175,36 @@ export interface Comparison {
 }
 export interface Issue { text: string; origin: string; topic?: string; topicName?: string; progress?: string; taskId?: string; indicator?: string; url?: string; source?: Evidence; hint?: string; grade?: EvidenceGrade }
 export interface Visit {
+  studyFocus?: string
+  paperId?: string
   purpose?: string
+  group?: VisitGroup
+  topicOnly?: boolean
+  fromCard?: boolean
   advice?: VisitReason
+  adviceSource?: Evidence
+  adviceReason?: string
   regions?: string[]; organizationIds?: string[]
   id: string; name: string; unit: string; city: string; latest: string; unitType: string
   scope: SubjectScope; publicationUnit: string; matchedIndicators: string[]; limitedIndicators: string[]
   matchedWorks: { title: string; reason: string; role: string; sources: Evidence[]; materialId?: string; studyId?: string;
+    attribution?: WorkAttribution
+    matchedIndicators?: string[]; limitedIndicators?: string[];
     formalTopics?: string[]; benchmarks?: Benchmark[]; stage?: string; grade?: EvidenceGrade }[]
   reason: string; taskTitle?: string; taskFit?: string; sources: Evidence[]; issues: Issue[]; contact: Contact; people: { id: string; name: string }[]
-  publicationPeople?: { id: string; name: string }[]
+  publicationPeople?: { id: string; name: string; url?: string }[]
 }
 export interface VisitReason {
   partial: boolean
+  gap?: string
   focus: string; indicator: string; label: string; kind: 'project' | 'record'
-  takeaway: string; limit: string; excerpt: string; facts: string[]; boundary: string; byline: boolean
+  takeaway: string; limit: string; excerpt: string; facts: string[]; boundary: string; byline: boolean; summary?: boolean
 }
 interface VisitUsage {
   calls?: number; total_tokens?: number; prompt_tokens?: number; completion_tokens?: number; prompt_cache_hit_tokens?: number
 }
 export interface VisitAdvice {
+  examples?: { name: string; title: string; url: string; excerpt: string; boundary: string; summary?: boolean; paperId?: string }[]
   rows: (Visit & { advice: VisitReason })[]
   origin?: { title: string; url: string }
   available: boolean; analyzed: boolean; cached: boolean; shared?: boolean; error: string; model: string
@@ -192,28 +235,44 @@ export function visitForStudy(row: Visit, source: Evidence): Visit {
   if (!source.studyId || !source.question) return row
   const selection = row.sources.find(item => item.studyId === source.studyId)
   if (!selection) return row
-  const questions = row.issues.filter(issue => issue.taskId || issue.url === source.url)
+  const questions = row.issues.filter(issue => issue.url === source.url || issue.source?.url === source.url)
   if (!questions.some(issue => issue.text === source.question))
     questions.push({ text: source.question, url: source.url, grade: source.grade, origin: 'AI 合作论文' })
   if (questions.length < 2) questions.push({ text: '双方分别承担了哪些工作？哪些条件可以用于联合复测？',
-    url: source.bylineUrl, grade: source.grade, origin: '合作分工' })
+    url: source.bylineUrl || source.url, grade: source.grade, origin: '合作分工' })
   const others = source.parties?.filter(p => p.id !== row.id).map(p => p.name)
-  return { ...row, sources: [selection], issues: questions.slice(0, 3),
-    reason: '与' + others?.join('、') + (source.studyId.startsWith('arxiv:') ? '联合公开预印本。' : '联合发表论文。') + source.aiUse,
-    matchedWorks: row.matchedWorks.filter(w => w.studyId === source.studyId || w.sources.some(s => s.url === source.url)) }
+  const keepAdvice = row.adviceSource?.url === source.url
+  const matchedWorks = row.matchedWorks.filter(w => w.studyId === source.studyId || w.sources.some(s => s.url === source.url))
+  const sameStudy = row.sources[0]?.studyId === source.studyId
+  const retained = (value: string[] | undefined) => Array.from(new Set(value || []))
+  const linked = questions.filter(q => q.taskId && q.indicator)
+  const extra = questions.filter(q => !q.taskId || !q.indicator).slice(0, Math.max(1, 3 - linked.length))
+  return { ...row, studyFocus: source.studyId, sources: [selection], issues: [...linked,...extra], matchedWorks,
+    latest: source.date || '', taskFit: sameStudy ? row.taskFit : '',
+    matchedIndicators: sameStudy ? row.matchedIndicators : retained(matchedWorks.flatMap(w => w.matchedIndicators || [])),
+    limitedIndicators: sameStudy ? row.limitedIndicators : retained(matchedWorks.flatMap(w => w.limitedIndicators || [])),
+    publicationPeople: row.publicationPeople?.filter(p => p.url
+      ? matchedWorks.some(w => w.sources.some(s => s.url === p.url)) : sameStudy),
+    ...(!keepAdvice ? { advice: undefined, adviceReason: undefined, adviceSource: undefined, paperId: undefined } : {}),
+    reason: (others?.length ? '与' + others.join('、') : '') + (source.studyId.startsWith('arxiv:') ? '联合公开预印本。' : '联合发表论文。') + (source.aiUse || '') }
 }
 export const taskTiers = [
   { id: 'priority', name: '直接对照队伍', hint: '至少一项同口径结果已经核实' },
   { id: 'potential', name: '潜在承担队伍', hint: '已有相关研发成果，需补核测试条件' },
   { id: 'other', name: '技术互补队伍', hint: '可协助具体环节，承担能力待确认' },
 ] as const
-export const visitShortlist = shallowReactive<Record<string, Visit>>({})
+export const visitShortlist = shallowReactive<Record<string, Visit>>(Object.create(null))
 export interface SurveyResult {
-  options: { topics: { id: string; name: string; emerging?: boolean }[]; regions: string[];
+  visitPlan?: import('./visit-book').AgendaPlan
+  options: { topics: { id: string; name: string; emerging?: boolean }[]; regions: string[]; directionRoutes?: Record<string, string>;
     coverage?: { catalog: number; outside: number; parents: number; eligible: number; strongResults?: number }
     indicators?: { id: string; label: string }[]
     tasks: { id: string; title: string; indicators?: { id: string; label: string }[] }[]; taskGoal?: string; organization?: string; material?: string }
   groups: Partial<Record<VisitGroup, Visit[]>>; relax: string[]
+  relaxCounts?: Record<string, number>; withSuggestions?: boolean
+  emptyContext?: { reason: string; topic?: string; sourceCount?: number; task?: string; indicator?: string;
+    alternatives?: { id: string; name: string; sources: number }[] } | null
+  nearMiss?: string[]
   taskAnalysis?: { references: number } | null
   recommendations?: TopicRecommendation[]
 }

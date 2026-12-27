@@ -1,4 +1,4 @@
-import { readonly, shallowReadonly, shallowRef } from 'vue'
+import { readonly, shallowReadonly, shallowRef, type DeepReadonly } from 'vue'
 import pilot from './data/research-subjects.json'
 import { IS_STATIC } from './static-mode'
 import { judgment } from './ic-judgment'
@@ -40,7 +40,7 @@ export interface PublicProfile {
   notices: { title: string; source: string; label: string; checkedOn: string }[]
 }
 
-export function publicSummary(profile?: PublicProfile) {
+export function publicSummary(profile?: DeepReadonly<PublicProfile>) {
   if (!profile) return ''
   return [profile.sites.length && '主页 ' + profile.sites.length,
     profile.projects.length && '项目 ' + profile.projects.length,
@@ -205,7 +205,7 @@ export function findSubject(id: string) {
   return subjects.value.find(subject => subject.id === id)
 }
 
-export function subjectSources(ids: string[], ownSources?: Record<string, { title: string; url: string }>) {
+export function subjectSources(ids: readonly string[], ownSources?: Record<string, { title: string; url: string }>) {
   return ids.flatMap(id => {
     const source = ownSources?.[id] ?? sources[id]
     return source ? [{ id, ...source }] : []

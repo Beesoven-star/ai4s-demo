@@ -1,30 +1,36 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import { type Comparison, type TeamReport, decisionFocus, decisionOverview, decisionState as state, gradeLabel } from '../ic-judgment'
+import { type Comparison, type TeamReport, decisionFocus, decisionOverview, decisionState as state, gradeLabel, teamContributions } from '../ic-judgment'
 import { openSubject } from '../research-subjects'
 import { safeExternalUrl } from '../api/discovery'
 import JudgmentSources from './JudgmentSources.vue'
-import { IS_STATIC } from '../static-mode'
+import WorkAttribution from './WorkAttribution.vue'
 
 const props = defineProps<{ data: Comparison; compact?: boolean; report?: TeamReport }>()
-const emit = defineEmits<{ compare: [key: string]; add: [key: string] }>()
 const route = useRoute()
 const selected = ref('')
 const items = computed(() => props.data.decisions ?? [])
 const peers = computed(() => props.data.peers.filter(t => t.scope !== 'person'))
+const withIndicators = computed(() => peers.value.filter(team =>
+  Object.values(team.matrix).some(cells => cells.some(cell => ['A','B'].includes(cell.evidence.grade || '')))).length)
 const personal = computed(() => props.data.peers.length - peers.value.length)
 const current = computed(() => decisionFocus(props.data, selected.value))
 const overview = computed(() => decisionOverview(items.value))
 const support = computed(() => current.value?.offers ?? [])
 const possibleTeams = computed(() => [...props.report?.groups.priority ?? [], ...props.report?.groups.potential ?? []])
 function proposedFor(id?: string) {
-  return possibleTeams.value.filter(team => team.links.some(link => link.indicator === id))
+  return possibleTeams.value.flatMap(team => {
+    const works = teamContributions(team).filter(w => w.links.some(link => link.indicator === id))
+    const primary = works.find(w => w.group === 'priority' && w.links.some(l => l.indicator === id && !l.gap)) ?? works[0]
+    return primary ? [{ ...primary, role: [...new Set(works.map(work => work.role))].join('、') }] : []
+  })
 }
 const proposals = computed(() => proposedFor(current.value?.id))
 function statusFor(item: NonNullable<Comparison['decisions']>[number]) {
+  if (item.owners.length || item.offers.length) return state(item).label
   const count = proposedFor(item.id).length
-  return !item.offers.length && !item.owners.length && count ? count + ' 支待核实' : state(item).label
+  return count ? count + ' 支待核实' : '暂无对照依据'
 }
 const showMore = ref(false)
 watch([() => props.data.task.id, () => route.query.indicator], ([, key]) => {
@@ -34,11 +40,11 @@ watch(current, () => { showMore.value = false })
 </script>
 
 <template>
-  <section v-if="current" class="min-w-0 space-y-3 text-sm leading-6" aria-label="逐项判断与调研建议">
+  <section v-if="current" class="min-w-0 space-y-3 text-sm leading-6" aria-label="逐项判断与成果依据">
     <div v-if="!compact" class="space-y-1">
-      <p><strong>找到 {{ peers.length }} 支国内对照队伍</strong>
-        <span v-if="personal">，另有 {{ personal }} 位相关人员</span>。公开依据 {{ data.coverage }} 条，核对至 {{ data.reviewedOn }}，本库覆盖可能不全。</p>
-      <p v-if="!data.owners.length">还没有选定承担队伍。可先按指标查看谁有相关成果，再确认由谁承担。</p>
+      <p class="text-stone-600 dark:text-stone-400">
+        {{ withIndicators }} 支队伍有指标线索<span v-if="personal">，另有 {{ personal }} 位相关人员</span>。公开依据 {{ data.coverage }} 条，核对至 {{ data.reviewedOn }}。
+      </p>
       <div v-for="team in data.owners" :key="team.id">
         <button type="button" class="text-left font-medium text-accent hover:underline" @click="openSubject(team.id)">{{ team.name }}</button>
         <template v-if="team.publicLevel"> · 公开成果处于第 {{ team.publicLevel }} 级 {{ data.stages[team.publicLevel] }}
@@ -74,7 +80,12 @@ watch(current, () => { showMore.value = false })
       <div class="min-w-0 space-y-2 bg-white p-4 dark:bg-stone-950" aria-live="polite">
         <p v-if="compact" class="text-xs font-medium text-stone-600 dark:text-stone-300">已有任务 · {{ data.task.title }}</p>
         <p v-if="compact && data.owners.length === 1">{{ overview }}。</p>
-        <h4 class="font-bold">{{ !support.length && proposals.length && !current.owners.length ? '先核实试验条件' : current.action }} · {{ current.label }}</h4>
+        <h4 class="font-bold"><template v-if="compact">{{ current.action }} · </template>{{ current.label }}</h4>
+        <p v-if="compact && current.question">{{ current.question }}</p>
+        <p v-if="current.conditions && Object.keys(current.conditions).length" class="text-xs leading-5 text-stone-600 dark:text-stone-300">
+          <strong>{{ data.task.protocolScope ? '沿用同一任务定义的测试条件' : '要求的测试条件' }}</strong>
+          {{ Object.values(current.conditions).join(' · ') }}
+        </p>
         <div v-for="owner in current.owners" :key="owner.id">
           <button type="button" class="text-left text-accent hover:underline" @click="openSubject(owner.id)">{{ owner.name }}</button>
           <strong class="ml-2">{{ owner.label }}</strong>
@@ -84,27 +95,33 @@ watch(current, () => { showMore.value = false })
             <JudgmentSources :sources="[cell.evidence]" />
           </template>
         </div>
-        <p v-if="current.owners.some(o => o.state === 'missing')" class="text-xs leading-5 text-stone-600 dark:text-stone-300">本库还没找到这项的公开材料，暂时无法判断是否达标。</p>
-        <p v-if="proposals.length && !support.length && !current.owners.length" class="border-l-2 border-teal-600 pl-3">
-          <strong>先向{{ proposals[0].name }}核实</strong>　{{ proposals[0].check }}
+        <p v-if="current.owners.some(o => o.conflict)" class="text-amber-800 dark:text-amber-300">现有记录有分歧，暂时无法判断是否达标。</p>
+        <p v-else-if="current.owners.some(o => o.state === 'missing')" class="text-sm text-stone-600 dark:text-stone-300">暂未找到承担队伍在这一项上的公开依据。</p>
+        <p v-if="!current.owners.length && !support.length && proposals.length" class="text-stone-600 dark:text-stone-300">
+          有相关队伍线索，尚缺可逐项对照的成果。
         </p>
-        <p v-else class="border-l-2 border-teal-600 pl-3"><strong>建议问</strong>　{{ current.question }}</p>
         <div v-for="offer in support.slice(0, showMore ? undefined : compact ? 1 : 2)" :key="offer.id" class="border-t border-stone-100 pt-2 dark:border-stone-800">
           <button type="button" class="text-left font-medium text-accent hover:underline" @click="openSubject(offer.id)">{{ offer.name }}</button>
-          <span class="ml-1 text-xs text-stone-600 dark:text-stone-400">{{ data.relations[offer.relation] }}{{ offer.limited ? ' · 仅供参考' : '' }}</span>
+          <span class="ml-1 text-xs text-stone-600 dark:text-stone-400">{{ offer.partnerName ? '与' + offer.partnerName + '已合作' : data.relations[offer.relation] || '关系待核实' }}{{ offer.limited ? ' · 仅供参考' : '' }}</span>
+          <p v-if="offer.excerpt && !compact" class="break-words">{{ offer.excerpt }}</p>
           <p>{{ offer.hint }}</p>
+          <WorkAttribution v-if="offer.attribution && !compact" :proof="offer.attribution" :subject="offer.name" />
           <p v-if="!compact" class="text-xs leading-5 text-stone-600 dark:text-stone-400">{{ offer.action }} · {{ gradeLabel(offer.source.grade) }}</p>
           <a :href="safeExternalUrl(offer.source.url)" target="_blank" rel="noopener noreferrer" class="break-words text-accent hover:underline">{{ offer.source.title }} ↗</a>
         </div>
         <p v-if="proposals.length"><strong>建议分工</strong>　{{ proposals.map(team => team.name + '（' + team.role + '）').join('、') }}。</p>
-        <p v-if="!support.length && !proposals.length">暂未找到其他队伍可直接对照的指标结果。可先补充原始报告或公开论文。</p>
-        <button v-if="support.length > (compact ? 1 : 2)" type="button" class="text-accent hover:underline" @click="showMore = !showMore">{{ showMore ? '收起' : '查看全部 ' + support.length + ' 支参考队伍' }}</button>
-        <div class="flex flex-wrap items-center gap-x-4 gap-y-2 pt-1">
-          <RouterLink v-if="support.length || proposals.length" class="judgment-button" :to="{ name:'visit-screening', query:{task:data.task.id,indicator:current.id} }">带这项去调研</RouterLink>
-          <button v-if="!compact && !support.length && !IS_STATIC" class="judgment-button" type="button" @click="emit('add',current.id)">补充这项依据</button>
-          <RouterLink v-if="compact" class="text-accent hover:underline" :to="{name:'task-matching', params:{taskId:data.task.id},query:{indicator:current.id}, hash:'#peer-comparison'}">查看全部 {{ items.length }} 项对照</RouterLink>
-          <button v-else-if="support.length || data.owners.length" class="text-accent hover:underline" type="button" @click="emit('compare',current.id)">定位到对照表 ↓</button>
+        <p v-if="!support.length && !proposals.length">{{ current.owners.length ? '暂无其他队伍的可比成果。' : '本库暂未找到能对应这项指标的队伍成果。' }}</p>
+        <div v-if="!compact && !support.some(o => !o.limited) && current.contacts?.length" class="space-y-1 text-sm">
+          <p class="font-semibold">可向论文作者核实分工与测试条件</p>
+          <p v-for="person in current.contacts" :key="person.id">
+            {{ person.name }} ·
+            <a :href="safeExternalUrl(person.unit.url)" target="_blank" rel="noopener noreferrer" class="text-accent hover:underline">{{ person.unit.name }} ↗</a>
+            　<a :href="safeExternalUrl(person.source.url)" target="_blank" rel="noopener noreferrer" class="text-accent hover:underline">{{ person.source.title }} ↗</a>
+          </p>
         </div>
+        <button v-if="support.length > (compact ? 1 : 2)" type="button" class="text-accent hover:underline" @click="showMore = !showMore">{{ showMore ? '收起' : '查看全部 ' + support.length + ' 支参考队伍' }}</button>
+        <RouterLink v-if="compact" class="inline-block pt-1 text-accent hover:underline"
+          :to="{name:'task-matching', params:{taskId:data.task.id},query:{indicator:current.id}, hash:'#peer-comparison'}">查看全部 {{ items.length }} 项对照</RouterLink>
       </div>
     </div>
   </section>

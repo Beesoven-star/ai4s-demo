@@ -53,9 +53,19 @@ if (!process.env.PAGES_TEST_STORE) {
     const { publicJudgment } = await server.ssrLoadModule('/src/api/public-judgment.ts')
     const { visitStudies, visitForStudy } = await server.ssrLoadModule('/src/ic-judgment.ts')
     const visitQuery = { task: '', indicator: '', direction: '', subject: '', organization: '', material: '',
-      keyword: '', capability: '', regions: [], types: [], scopes: ['person','team','unit','institution'] }
+      keyword: '', capability: '', regions: [], types: [], scopes: [] }
     const initial = await publicJudgment('/survey', 'POST', visitQuery)
-    assert.deepEqual(initial.groups, {}, 'Object types alone cannot trigger a general ranking')
+    assert.deepEqual(initial.groups, {}, 'A blank form does not rank subjects')
+    const pilot = Object.values(judgment.surveys.all.groups).flat().find(r => r.regions?.length && r.unitType)
+    assert(pilot)
+    for (const facet of [{ regions: pilot.regions.slice(0,1) }, { types: [pilot.unitType] },
+      { regions: pilot.regions.slice(0,1), types: [pilot.unitType] }]) {
+      const filtered = await publicJudgment('/survey', 'POST', { ...visitQuery, ...facet })
+      const entries = Object.values(filtered.groups).flat()
+      assert(entries.some(t => t.id === pilot.id))
+      assert(entries.every(t => (!facet.regions || t.regions.includes(facet.regions[0])) &&
+        (!facet.types || facet.types.includes(t.unitType)) && !t.contact.contact))
+    }
     assert(initial.options.tasks.every(task => task.indicators?.length))
     const coverage = initial.options.coverage
     assert.equal(coverage.catalog, judgment.subjects.length)
@@ -148,7 +158,28 @@ if (!process.env.PAGES_TEST_STORE) {
         news_scope: 'main', research_track: '', topic: '', keyword: '' }
       const preview = await analysis.analysisRequest('/preview', filters)
       assert(preview.total > 0, 'Static analysis must return selectable materials')
-      assert.equal(preview.counts.paper + preview.counts.news, preview.total)
+      // As in the Python Counter response, absent categories have no key.
+      // Compare each kind with the actual rows, including one-kind and empty results.
+      function verifyCounts(result) {
+        const papers = result.sources.filter(row => row.content_type === 'paper').length
+        const news = result.sources.filter(row => row.content_type === 'news').length
+        assert.equal(result.counts.paper ?? 0, papers)
+        assert.equal(result.counts.news ?? 0, news)
+        assert.equal(papers + news, result.total)
+        assert.equal(result.sources.length, result.total)
+      }
+      verifyCounts(preview)
+      for (const kind of ['paper', 'news']) {
+        const day = kind === 'paper' ? snapshot.facets.latest_paper_dates?.main : undefined
+        const single = await analysis.analysisRequest('/preview', { ...filters,
+          date_from: day || filters.date_from, include_papers: kind === 'paper', include_news: kind === 'news' })
+        verifyCounts(single)
+        assert(single.sources.every(row => row.content_type === kind))
+        if (day || preview.counts[kind]) assert(single.total > 0)
+      }
+      const empty = await analysis.analysisRequest('/preview', { ...filters, keyword: '__no_matching_public_material_for_test__' })
+      verifyCounts(empty)
+      assert.equal(empty.total, 0)
       assert(preview.sources.every(source => source.published_at >= filters.date_from && source.published_at <= filters.date_to))
       const collectedPreview = await analysis.analysisRequest('/preview', { ...filters, date_basis: 'collected', literature_scope: 'all' })
       const { collectionDay } = await server.ssrLoadModule('/src/api/static-data.ts')

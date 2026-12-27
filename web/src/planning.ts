@@ -37,6 +37,7 @@ export interface Board {
   days: number; current: Period; previous: Period; rows: Proposal[]; totals: { news: number; papers: number; extra: number }
 }
 export interface Origin {
+  criteria?: string[]
   days: number; topic: string; focus: string; status: string; from: string; date: string; rationale: string; stop: string
   events: number | null; previous: number | null; media: number | null; news: Link[]; papers: Link[]; resources: Link[]; gaps: string[]
   lead?: string; basis?: string; hypothesis?: string; baseline?: string; steps?: string[]; model?: string

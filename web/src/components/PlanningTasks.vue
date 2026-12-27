@@ -5,6 +5,7 @@ import { judgment, type Comparison } from '../ic-judgment'
 import IndicatorAdvice from './IndicatorAdvice.vue'
 import { type Proposal } from '../planning'
 import { usePlanningNav } from '../planning-nav'
+import { IS_STATIC } from '../static-mode'
 
 const props = defineProps<{ row: Proposal }>()
 const { page, taskId } = usePlanningNav()
@@ -48,6 +49,7 @@ watch(() => selectedTask.value?.assigned ? selectedTask.value.id : undefined, as
         <RouterLink v-if="selectedTask.assigned" class="judgment-button" :to="{name:'in-progress-tasks',query:{task:selectedTask.id}}">查看在研进度</RouterLink>
         <RouterLink :class="selectedTask.assigned ? 'plan-secondary' : 'judgment-button'" :to="{name:'task-matching',params:{taskId:selectedTask.id}}">任务匹配</RouterLink>
         <RouterLink class="plan-link" :to="{name:'task-matching',params:{taskId:selectedTask.id},hash:'#peer-comparison'}">逐项对照队伍</RouterLink>
+        <RouterLink v-if="!IS_STATIC" class="plan-link" :to="{name:'task-matching',params:{taskId:selectedTask.id},query:{evidence:'1'}}">查原句与实验记录</RouterLink>
       </div>
     </section>
   </div>
